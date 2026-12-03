@@ -44,7 +44,7 @@ Rectangle {
             LogosText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "A row in a list or grouped settings; the whole row is the tap target. Public API: title, subtitle, subtitleWraps, value, iconSource, showChevron, showSeparator, destructive, selected, accessory, clicked(). A tap on the row toggles its accessory."
+                text: "A row in a list or grouped settings; the whole row is the tap target. Public API: title, subtitle, subtitleWraps, subtitleElide, value, valueElide, iconSource, showChevron, showSeparator, destructive, selected, accessory, clicked(). A tap on the row toggles its accessory."
                 font.pixelSize: Theme.typography.secondaryText
                 color: Theme.palette.textSecondary
             }
@@ -84,6 +84,29 @@ Rectangle {
                 subtitle: "Downloads come from the storage network. Turn this off to download from GitHub releases instead."
                 subtitleWraps: true
                 accessory: LogosSwitch {}
+            }
+        }
+
+        Section {
+            title: "Addresses: elided in the middle"
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 300
+                spacing: 0
+                LogosListRow {
+                    Layout.fillWidth: true
+                    title: "Stake"
+                    subtitle: "5f10a9b2553e1c8a8a4e3d0f9c7b6a5f4e3d2c1b0a99887766554433221100ff"
+                    subtitleElide: Text.ElideMiddle
+                    accessory: LogosCopyButton { value: "5f10a9b2553e1c8a8a4e3d0f9c7b6a5f4e3d2c1b0a99887766554433221100ff" }
+                }
+                LogosListRow {
+                    Layout.fillWidth: true
+                    title: "Block"
+                    value: "9ce7d48838885f0aa1b2c3d4e5f60718293a4b5c6d7e8f9007885fe8e75e04"
+                    valueElide: Text.ElideMiddle
+                    showSeparator: false
+                }
             }
         }
 

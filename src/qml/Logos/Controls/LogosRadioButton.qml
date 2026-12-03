@@ -84,6 +84,9 @@ RadioButton {
 
     contentItem: LogosText {
         id: label
+        // A control narrower than its label wraps it rather than running past
+        // its edge.
+        wrapMode: Text.Wrap
         leftPadding: root.indicator.width + root.spacing
         verticalAlignment: Text.AlignVCenter
         text: root.text

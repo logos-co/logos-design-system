@@ -206,6 +206,19 @@ LogosItemLayout {
 - **`LogosPaginator`**: short of room it drops the page-size selector, then
   the info text, then shows ‹ 4 / 10 › instead of the page numbers.
 - **`LogosSearchToggle`**: a search that folds into an icon, for a bar.
+- **`LogosTabBar`**: tabs share the bar equally while each label fits its
+  share. Short of room a tab keeps its label's width, and when the tabs
+  don't fit at all the bar scrolls sideways, keeping the current tab in
+  view, clear of the ‹ and › that say there is more. No label is cut. A tab
+  given a width of its own keeps it.
+- **`LogosStageLane`**: when a stage's label doesn't fit its segment, a lane
+  that only shows progress names one stage: the current one (the first
+  before any starts, the last once all are done), with a ✓ on the completed
+  ones it leaves room for. An interactive lane cuts each label to its own
+  segment instead, so a tap lands on the stage it reads. The labels never
+  overlap.
+- **`LogosListRow`**: `subtitleElide` / `valueElide: Text.ElideMiddle` keep
+  both ends of an address or a hash when the row narrows.
 
 ## Don't
 

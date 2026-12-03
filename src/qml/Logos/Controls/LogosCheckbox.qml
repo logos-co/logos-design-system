@@ -106,6 +106,9 @@ CheckBox {
 
     contentItem: LogosText {
         id: labelText
+        // A control narrower than its label wraps it rather than running past
+        // its edge.
+        wrapMode: Text.Wrap
 
         text: root.text
         font: root.font

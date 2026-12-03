@@ -137,6 +137,67 @@ Rectangle {
             }
         }
 
+        // Narrow
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.spacing.medium
+
+            LogosText {
+                text: "Narrow"
+                font.pixelSize: Theme.typography.primaryText
+                font.weight: Theme.typography.weightBold
+                color: Theme.palette.text
+            }
+            Rectangle {
+                Layout.fillWidth: true; height: 1
+                color: Theme.palette.borderHairline
+            }
+            LogosText {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                wrapMode: Text.Wrap
+                text: "Six stages in a phone-wide lane: the labels don't fit their segments, so the lane names the current stage and keeps the ✓ it has room for."
+                font.pixelSize: Theme.typography.secondaryText
+                color: Theme.palette.textTertiary
+            }
+            LogosStageLane {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 330
+                currentIndex: 2
+                busy: true
+                stages: [
+                    LogosStage { label: "Started" },
+                    LogosStage { label: "Online" },
+                    LogosStage { label: "Funded"; busyLabel: "Fund your wallet" },
+                    LogosStage { label: "Aged" },
+                    LogosStage { label: "Proposing" },
+                    LogosStage { label: "Earning" }
+                ]
+            }
+            LogosText {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                wrapMode: Text.Wrap
+                text: "The same lane, interactive: each label is cut to its own segment, so a tap lands on the stage it reads."
+                font.pixelSize: Theme.typography.secondaryText
+                color: Theme.palette.textTertiary
+            }
+            LogosStageLane {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 330
+                currentIndex: 2
+                interactive: true
+                stages: [
+                    LogosStage { label: "Started" },
+                    LogosStage { label: "Online" },
+                    LogosStage { label: "Funded" },
+                    LogosStage { label: "Aged" },
+                    LogosStage { label: "Proposing" },
+                    LogosStage { label: "Earning" }
+                ]
+            }
+        }
+
         // Interactive knobs
         ColumnLayout {
             Layout.fillWidth: true

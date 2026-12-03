@@ -21,6 +21,9 @@ import Logos.Controls
 // Public API:
 //     title, subtitle, value     text; value is the current setting, right-aligned
 //     subtitleWraps              let the subtitle wrap instead of eliding
+//     subtitleElide, valueElide  where a long subtitle or value is cut
+//                                (Text.ElideRight by default; Text.ElideMiddle
+//                                keeps both ends of an address or a hash)
 //     caption                    a third line, e.g. an inbox row's preview
 //     iconSource                 a leading icon
 //     showChevron                a trailing ›
@@ -44,6 +47,8 @@ LogosAbstractButton {
     property string subtitle: ""
     property string caption: ""
     property bool subtitleWraps: false
+    property int subtitleElide: Text.ElideRight
+    property int valueElide: Text.ElideRight
     property string value: ""
     property url iconSource: ""
     property bool showChevron: false
@@ -128,7 +133,7 @@ LogosAbstractButton {
                 Layout.fillWidth: true
                 visible: root.subtitle !== ""
                 text: root.subtitle
-                elide: root.subtitleWraps ? Text.ElideNone : Text.ElideRight
+                elide: root.subtitleWraps ? Text.ElideNone : root.subtitleElide
                 wrapMode: root.subtitleWraps ? Text.Wrap : Text.NoWrap
                 font.pixelSize: Theme.typography.secondaryText
                 color: Theme.palette.textSecondary
@@ -149,7 +154,7 @@ LogosAbstractButton {
             visible: root.value !== ""
             Layout.maximumWidth: root.width * 0.4
             text: root.value
-            elide: Text.ElideRight
+            elide: root.valueElide
             color: Theme.palette.textSecondary
         }
 

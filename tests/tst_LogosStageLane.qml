@@ -10,6 +10,9 @@ TestCase {
     name: "LogosStageLane"
     width: 600
     height: 200
+    // The narrow-lane tests read which labels are drawn, and nothing in an
+    // invisible TestCase, the default, reads as visible.
+    visible: true
     when: windowShown
 
     LogosStageLane {
@@ -50,6 +53,23 @@ TestCase {
             LogosStage { label: "One" },
             LogosStage { label: "Two" },
             LogosStage { label: "Three" }
+        ]
+    }
+
+    // Six stages in a phone-wide lane: not every label fits its segment.
+    LogosStageLane {
+        id: narrow
+        width: 330
+        height: 30
+        pulseDuration: 0
+        currentIndex: 2
+        stages: [
+            LogosStage { label: "Started" },
+            LogosStage { label: "Online"; busyLabel: "Syncing…" },
+            LogosStage { label: "Fund your wallet" },
+            LogosStage { label: "Aged" },
+            LogosStage { label: "Waiting for a slot" },
+            LogosStage { label: "Earning" }
         ]
     }
 
@@ -266,6 +286,144 @@ TestCase {
         const last = lane.hitAreaAt(lane.count - 1)
         fuzzyCompare(last.x + last.width, lane.width, 0.5)
         lane.height = 30
+    }
+
+    // ---- Narrow lanes ----
+
+    // Every text the lane draws, as {x, width, text} in lane coordinates.
+    function drawnTexts(l) {
+        const out = []
+        for (let i = 0; i < l.count; ++i) {
+            const row = l.labelItemAt(i)
+            for (let c = 0; c < row.children.length; ++c) {
+                const t = row.children[c]
+                if (!t.visible || t.width <= 0 || t.text === undefined || t.text === "")
+                    continue
+                const p = t.mapToItem(l, 0, 0)
+                out.push({ x: p.x, width: t.width, text: t.text, stage: i })
+            }
+        }
+        return out
+    }
+
+    function verifyApart(l) {
+        const texts = drawnTexts(l)
+        for (let i = 0; i < texts.length; ++i) {
+            const a = texts[i]
+            verify(a.x >= -0.5 && a.x + a.width <= l.width + 0.5,
+                   "\"" + a.text + "\" leaves the lane at " + a.x)
+            for (let j = i + 1; j < texts.length; ++j) {
+                const b = texts[j]
+                verify(a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5,
+                       "\"" + a.text + "\" overlaps \"" + b.text + "\"")
+            }
+        }
+        return texts
+    }
+
+    function test_labels_never_overlap_in_a_narrow_lane_data() {
+        const rows = []
+        for (const interactive of [false, true]) {
+            for (let i = -1; i <= 6; ++i)
+                rows.push({ tag: (interactive ? "interactive, " : "") + "current " + i, index: i, interactive })
+        }
+        return rows
+    }
+
+    function test_labels_never_overlap_in_a_narrow_lane(data) {
+        failOnWarning(/Binding loop/)
+        narrow.interactive = data.interactive
+        narrow.currentIndex = data.index
+        narrow.busy = data.index === 1
+        waitForRendering(narrow)
+        verifyApart(narrow)
+        narrow.busy = false
+        narrow.interactive = false
+    }
+
+    // Before the first stage starts a narrow lane names the first, what comes
+    // next; once every stage is done, the last, with its ✓.
+    function test_a_narrow_lane_names_a_stage_before_and_after_data() {
+        return [
+            { tag: "nothing started", index: -1, stage: 0, text: "Started" },
+            { tag: "every stage done", index: 6, stage: 5, text: "Earning" }
+        ]
+    }
+
+    function test_a_narrow_lane_names_a_stage_before_and_after(data) {
+        narrow.currentIndex = data.index
+        waitForRendering(narrow)
+        const texts = verifyApart(narrow)
+        const shown = texts.filter(t => t.text === data.text)
+        compare(shown.length, 1, data.text + " drawn")
+        verify(!narrow.labelItemAt(data.stage).children[1].truncated, "whole, not elided")
+        if (data.index === narrow.count)
+            verify(texts.some(t => t.stage === data.stage && t.text === "✓"), "with its ✓")
+        narrow.currentIndex = 2
+    }
+
+    Component {
+        id: spyComp
+        SignalSpy { signalName: "stageClicked" }
+    }
+
+    // A narrow lane that takes taps keeps every label in its own segment, cut
+    // to fit, so a tap on what a label reads picks that stage, and names each
+    // stage to assistive tech.
+    function test_a_narrow_interactive_lane_labels_each_stage_where_it_is_tapped() {
+        const spy = createTemporaryObject(spyComp, root, { target: narrow })
+        narrow.interactive = true
+        narrow.currentIndex = 2
+        waitForRendering(narrow)
+        const texts = verifyApart(narrow)
+        for (let i = 0; i < narrow.count; ++i) {
+            const mine = texts.filter(t => t.stage === i && t.text !== "✓")
+            compare(mine.length, 1, "stage " + i + " labelled")
+            const hit = narrow.hitAreaAt(i)
+            for (const t of texts.filter(t => t.stage === i)) {
+                verify(t.x >= hit.x - 0.5 && t.x + t.width <= hit.x + hit.width + 0.5,
+                       "\"" + t.text + "\" inside stage " + i + "'s tap area")
+            }
+            compare(hit.Accessible.name, narrow.stages[i].label)
+            mouseClick(narrow, mine[0].x + mine[0].width / 2, narrow.height / 2)
+            compare(spy.signalArguments[spy.count - 1][0], i, "a tap on its label picks stage " + i)
+        }
+        narrow.interactive = false
+    }
+
+    // In a narrow lane the current stage's label is the one drawn, whole.
+    function test_a_narrow_lane_names_the_current_stage() {
+        narrow.currentIndex = 4
+        waitForRendering(narrow)
+        const shown = verifyApart(narrow).filter(function(t) { return t.text === "Waiting for a slot" })
+        compare(shown.length, 1, "the current stage's label is drawn")
+        verify(!narrow.labelItemAt(4).children[1].truncated, "whole, not elided")
+        narrow.currentIndex = 2
+    }
+
+    // Completed stages keep their ✓ where the current label leaves room.
+    function test_a_narrow_lane_keeps_the_checks_it_has_room_for() {
+        narrow.currentIndex = 4
+        waitForRendering(narrow)
+        verify(narrow.labelItemAt(0).children[0].visible, "the first stage's ✓")
+        narrow.currentIndex = 2
+    }
+
+    // A lane wide enough draws every label, as before.
+    function test_a_wide_lane_draws_every_label() {
+        narrow.width = 1200
+        narrow.currentIndex = 2
+        waitForRendering(narrow)
+        const labels = verifyApart(narrow).filter(function(t) { return t.text !== "✓" })
+        compare(labels.length, narrow.count)
+        narrow.width = 330
+    }
+
+    // The stages a narrow lane doesn't draw are still named to assistive tech.
+    function test_the_description_names_every_stage() {
+        const description = narrow.Accessible.description
+        for (let i = 0; i < narrow.count; ++i)
+            verify(description.indexOf(narrow.stages[i].label) >= 0, narrow.stages[i].label)
     }
 
     // ---- Density and touch ----

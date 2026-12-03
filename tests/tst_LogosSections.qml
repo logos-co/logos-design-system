@@ -261,6 +261,7 @@ TestCase {
         verify(!s.phoneListItem.visible)
         verify(!s.titleItem.visible, "the back row names the page instead")
         verify(s.backRowItem.visible)
+        verify(s.backIconItem.visible, "a ‹ before it")
         verify(s.backRowItem.height >= Theme.size.touchTarget)
         verify(s.searchItem.visible, "the section's search")
         verify(within(s.searchItem, s))
@@ -268,6 +269,31 @@ TestCase {
         mouseClick(s.backRowItem)
         verify(!s.showingSection)
         verify(s.phoneListItem.visible)
+    }
+
+    // On a phone opening a section keeps the title where it was: the back
+    // row names the page in the title's place, at its size, a ‹ before it.
+    function test_phone_opening_a_section_moves_the_title_nothing_up_or_down() {
+        const s = create(390)
+        const title = s.titleItem
+        const y = title.mapToItem(s, 0, 0).y, x = title.mapToItem(s, 0, 0).x
+        const line = title.height
+        mouseClick(findChild(s.phoneListItem, "sectionRow1"))
+        verify(s.showingSection)
+        waitForRendering(s)
+        const label = s.backRowItem.labelItem
+        compare(s.backRowItem.label, s.title)
+        compare(label.font.pixelSize, title.font.pixelSize, "the title's size")
+        compare(label.font.weight, title.font.weight)
+        compare(s.backRowItem.mapToItem(s, 0, 0).y, y, "the title's line")
+        compare(s.backRowItem.height, line, "as tall")
+        fuzzyCompare(label.mapToItem(s, 0, label.height / 2).y,
+                     title.mapToItem(s, 0, title.height / 2).y, 1, "the text not up or down")
+        verify(label.mapToItem(s, 0, 0).x > x, "after the ‹")
+        mouseClick(s.backRowItem)
+        verify(!s.showingSection)
+        waitForRendering(s)
+        compare(title.mapToItem(s, 0, 0).y, y, "back where it was")
     }
 
     // On a phone the search never takes a row of its own: a 🔍 at the end of

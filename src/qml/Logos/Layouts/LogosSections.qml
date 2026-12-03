@@ -10,8 +10,10 @@ import Logos.Icons
 // card beside it. From tablet width up, measured on itself, the list is
 // beside the section (200 wide, 168 on a tablet). On a phone the list is the
 // page, a card of rows; a tap opens the section under a "‹ Title" row that
-// goes back to the list, as Esc and the phone's Back key do. There is no
-// drawer: on a phone, navigation that hides behind ☰ is easy to miss.
+// goes back to the list, as Esc and the phone's Back key do. That row takes
+// the title's place at the title's size, a ‹ before it, both on a 44 px line,
+// so opening a section moves the title nothing up or down. There is no drawer: on a
+// phone, navigation that hides behind ☰ is easy to miss.
 //
 // A section that goes a level deeper (a row's detail, a page of its own)
 // says so with canGoBack: the same row then names where back goes,
@@ -52,8 +54,9 @@ import Logos.Icons
 //                         one at currentIndex, e.g. with a StackLayout (below)
 //
 // Read-only inspection aliases: titleItem, subtitleItem, listItem,
-// phoneListItem, backRowItem (on a phone), sectionBackRowItem (in the card,
-// beside the list), sectionItem, searchItem.
+// phoneListItem, backRowItem (on a phone; its label names where back goes),
+// backIconItem (its ‹), sectionBackRowItem (in the card, beside the list),
+// sectionItem, searchItem.
 //
 // Example:
 //     LogosSections {
@@ -99,6 +102,7 @@ Item {
     readonly property alias listItem: list
     readonly property alias phoneListItem: phoneList
     readonly property alias backRowItem: backRow
+    readonly property alias backIconItem: backRow.iconItem
     readonly property alias sectionBackRowItem: cardBackRow
     readonly property alias sectionItem: sectionCard
     readonly property alias searchItem: search
@@ -177,8 +181,12 @@ Item {
         id: backButton
 
         property string label: ""
+        // In the title's place: its size, wrapping as it does.
+        property bool asTitle: false
+        readonly property alias iconItem: backIcon
+        readonly property alias labelItem: backLabel
 
-        implicitHeight: Theme.size.touchTarget
+        implicitHeight: Math.max(Theme.size.touchTarget, asTitle ? contentItem.implicitHeight : 0)
         Accessible.name: qsTr("Back to %1").arg(label)
 
         background: Rectangle {
@@ -188,17 +196,20 @@ Item {
         contentItem: RowLayout {
             spacing: Theme.spacing.tiny
             LogosIcon {
-                Layout.leftMargin: Theme.spacing.small
+                id: backIcon
+                Layout.leftMargin: backButton.asTitle ? 0 : Theme.spacing.small
                 Layout.preferredWidth: Theme.size.iconMedium
                 Layout.preferredHeight: Theme.size.iconMedium
                 source: LogosIcons.back
             }
             LogosText {
+                id: backLabel
                 Layout.fillWidth: true
                 text: backButton.label
-                elide: Text.ElideRight
-                font.pixelSize: Theme.typography.primaryText
-                font.weight: Theme.typography.weightMedium
+                elide: backButton.asTitle ? Text.ElideNone : Text.ElideRight
+                wrapMode: backButton.asTitle ? Text.Wrap : Text.NoWrap
+                font.pixelSize: backButton.asTitle ? Theme.typography.pageTitleText : Theme.typography.primaryText
+                font.weight: backButton.asTitle ? Theme.typography.weightBold : Theme.typography.weightMedium
             }
         }
     }
@@ -226,32 +237,36 @@ Item {
 
         // The page's first row: the title and subtitle, with the search on
         // their right beside the list; on a phone, with a section open, the
-        // back row with the search folded at its end.
+        // back row in the title's place and the search folded at its end.
         RowLayout {
             id: header
             Layout.fillWidth: true
             visible: root.showingSection || d.titleShown || d.searchShown
             spacing: root.twoPane ? Theme.spacing.xlarge : Theme.spacing.tiny
 
-            BackRow {
-                id: backRow
-                visible: root.showingSection && !d.searching
-                Layout.fillWidth: true
-                Layout.leftMargin: -Theme.spacing.small
-                label: d.backLabel
-                onClicked: d.goBack()
-            }
-
             ColumnLayout {
                 id: titleBlock
-                visible: d.titleShown && !d.searching
+                visible: (root.showingSection || d.titleShown) && !d.searching
                 Layout.fillWidth: true
                 spacing: Theme.spacing.tiny
 
+                // On a phone, with a section open, in the title's place. Each
+                // is a 44 px line on a phone, as in LogosPageHeader, so opening
+                // a section moves the title nothing up or down.
+                BackRow {
+                    id: backRow
+                    visible: root.showingSection
+                    Layout.fillWidth: true
+                    asTitle: true
+                    label: d.backLabel
+                    onClicked: d.goBack()
+                }
                 LogosText {
                     id: titleText
-                    visible: text !== ""
+                    visible: text !== "" && !root.showingSection
                     Layout.fillWidth: true
+                    Layout.minimumHeight: root.twoPane ? 0 : Theme.size.touchTarget
+                    verticalAlignment: Text.AlignVCenter
                     text: root.title
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.typography.pageTitleText
@@ -259,7 +274,7 @@ Item {
                 }
                 LogosText {
                     id: subtitleText
-                    visible: text !== ""
+                    visible: text !== "" && !root.showingSection
                     Layout.fillWidth: true
                     text: root.subtitle
                     wrapMode: Text.Wrap
