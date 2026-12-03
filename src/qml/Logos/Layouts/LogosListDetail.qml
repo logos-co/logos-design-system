@@ -21,12 +21,16 @@ import Logos.Theme
 //     detail          the detail pane's item
 //     detailOpen      the user opened an item (matters at phone width)
 //     listWidth       the list pane's width beside the detail
+//     spacing         the space between the list and the detail beside it
+//                     (default 0)
+//     divider         a hairline down the list's side beside the detail
+//                     (default true); off for panes framed as cards
 //     twoPane         read-only; list and detail side by side
 //     showingDetail   read-only; the detail fills the page (phone width)
 //     detailActions   the detail's buttons, the main one first
 //
 // Read-only inspection aliases: listPaneItem, detailPaneItem, actionRowItem,
-// actionBarItem.
+// actionBarItem, dividerItem.
 //
 // Example:
 //     LogosListDetail {
@@ -44,6 +48,8 @@ Item {
     property list<Item> detailActions
     property int listWidth: Theme.windowClass(width) === "tablet" ? Theme.layouts.listDetail.tabletListWidth
                                                                   : Theme.layouts.listDetail.desktopListWidth
+    property real spacing: 0
+    property bool divider: true
     readonly property bool twoPane: Theme.windowClass(width) !== "phone"
     readonly property bool showingDetail: !twoPane && detailOpen
 
@@ -52,6 +58,7 @@ Item {
     readonly property alias detailPaneItem: detailPane.areaItem
     readonly property alias actionRowItem: detailPane.rowItem
     readonly property alias actionBarItem: detailPane.barItem
+    readonly property alias dividerItem: dividerLine
 
     onListChanged: {
         if (d.shownList && d.shownList !== list) {
@@ -92,7 +99,8 @@ Item {
         clip: true
 
         Rectangle {
-            visible: root.twoPane
+            id: dividerLine
+            visible: root.twoPane && root.divider
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -105,6 +113,7 @@ Item {
         id: detailPane
         visible: root.twoPane || root.detailOpen
         anchors.left: root.twoPane ? listPane.right : parent.left
+        anchors.leftMargin: root.twoPane ? root.spacing : 0
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
