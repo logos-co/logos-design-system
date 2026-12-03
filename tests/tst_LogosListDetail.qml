@@ -121,6 +121,30 @@ TestCase {
         compare(v.listPaneItem.width, 390)
     }
 
+    // Beside the list, panes framed as cards keep a space between them and
+    // need no hairline; on a phone, as the page, each fills the width.
+    function test_spacing_and_divider() {
+        const listWidth = Theme.layouts.listDetail.desktopListWidth
+        const v = createTemporaryObject(listDetail, root, { width: 1000, spacing: 12, divider: false })
+        compare(v.listPaneItem.width, listWidth)
+        compare(v.detailPaneItem.mapToItem(v, 0, 0).x, listWidth + 12)
+        compare(v.detailPaneItem.width, 1000 - listWidth - 12)
+        verify(!v.dividerItem.visible)
+        v.width = 390
+        compare(v.listPaneItem.width, 390)
+        v.detailOpen = true
+        compare(v.detailPaneItem.mapToItem(v, 0, 0).x, 0)
+        compare(v.detailPaneItem.width, 390)
+    }
+
+    function test_a_hairline_beside_the_detail_by_default() {
+        const v = create(1000)
+        verify(v.dividerItem.visible)
+        compare(v.detailPaneItem.mapToItem(v, 0, 0).x, Theme.layouts.listDetail.desktopListWidth)
+        v.width = 390
+        verify(!v.dividerItem.visible)
+    }
+
     function test_escape_and_back_close_the_detail_data() {
         return [
             { tag: "escape", key: Qt.Key_Escape },
