@@ -56,6 +56,16 @@ import Logos.Controls
 // on everything already passed — completed stages are neutral with a check, so
 // the eye lands on where the process currently is.
 //
+// Narrow lanes: each stage's label sits in its own segment. When any label
+// doesn't fit its segment, a lane that only shows progress draws one label,
+// centred on its segment and kept inside the lane: the current stage's; before
+// the first starts, the first's; once every stage is done, the last's. It
+// keeps a check on each completed stage the label leaves room for. An
+// interactive lane instead cuts each label to its own segment, so a tap lands
+// on the stage it reads, and drops a cut label's check. The labels never
+// overlap. Every stage stays named in the lane's accessible description, and
+// an interactive lane's stages each by name.
+//
 // Example:
 //     LogosStageLane {
 //         currentIndex: 1
@@ -119,6 +129,12 @@ Item {
                                                 .arg(root.count)
                                                 .arg(d.labelAt(root.currentIndex))
                      : qsTr("%1 stages").arg(root.count)
+    Accessible.description: {
+        const names = []
+        for (let i = 0; i < root.count; ++i)
+            names.push(root.stages[i].label)
+        return names.join(", ")
+    }
 
     QtObject {
         id: d
@@ -154,11 +170,48 @@ Item {
         function left(i) { return i * (segmentWidth - depth + gap) }
         function right(i) { return left(i) + segmentWidth }
 
-        // Centre of the readable area — between this chevron's notch and its point.
+        // The readable area — between this chevron's notch and its point.
         function labelCentre(i) {
             const l = left(i) + (i > 0 ? depth : 0)
             const r = right(i) - (i < root.count - 1 ? depth : 0)
             return (l + r) / 2
+        }
+        function labelRoom(i) {
+            const l = left(i) + (i > 0 ? depth : 0)
+            const r = right(i) - (i < root.count - 1 ? depth : 0)
+            return r - l - 2 * Theme.spacing.tiny
+        }
+
+        // Some label doesn't fit its segment: draw only the current one, or
+        // in an interactive lane, cut each to its segment.
+        readonly property bool compact: {
+            for (let i = 0; i < labelRepeater.count; ++i) {
+                const row = labelRepeater.itemAt(i)
+                if (row && !row.fits)
+                    return true
+            }
+            return false
+        }
+
+        // The one label a compact lane that only shows progress draws.
+        readonly property bool single: compact && !root.interactive
+        // Its stage: the current one; before the first starts, the first;
+        // once every stage is done, the last.
+        readonly property int named: Math.max(0, Math.min(root.count - 1, root.currentIndex))
+
+        // Where that label goes: centred on its segment, kept inside the lane.
+        function currentX(i, width) {
+            return Math.max(0, Math.min(root.width - width, labelCentre(i) - width / 2))
+        }
+
+        // That label would cover a check `width` wide on stage i.
+        function covers(i, width) {
+            const current = i !== named ? labelRepeater.itemAt(named) : null
+            if (!current)
+                return false
+            const l = labelCentre(i) - width / 2 - Theme.spacing.tiny
+            const r = labelCentre(i) + width / 2 + Theme.spacing.tiny
+            return r > current.x && l < current.x + current.width
         }
 
         // Chevron outline for stage `index`, in that segment's own coordinates,
@@ -321,14 +374,25 @@ Item {
                 // labelItemAt(i) hands back something readable.
                 readonly property string label: d.labelAt(index)
                 readonly property int stageState: root.stateAt(index)
+                readonly property bool named: !d.single || index === d.named
+
+                // Whether its ✓ and label fit the segment, measured as drawn
+                // whole whatever is drawn now.
+                readonly property bool fits:
+                    (stageState === LogosStageLane.Done ? check.implicitWidth + spacing : 0)
+                    + labelText.implicitWidth <= d.labelRoom(index)
 
                 spacing: Theme.spacing.tiny
-                x: d.labelCentre(index) - width / 2
+                x: d.single && named ? d.currentX(index, width) : d.labelCentre(index) - width / 2
                 y: (root.height - height) / 2
 
                 LogosText {
+                    id: check
                     anchors.verticalCenter: parent.verticalCenter
                     visible: stageRow.stageState === LogosStageLane.Done
+                             && !(d.single && d.covers(stageRow.index, implicitWidth))
+                             // Cut to its segment, the name before the ✓.
+                             && !(d.compact && root.interactive && !stageRow.fits)
                     text: "✓"
                     color: d.activeColor
                     font.pixelSize: Theme.typography.secondaryText
@@ -336,7 +400,15 @@ Item {
                 }
 
                 LogosText {
+                    id: labelText
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: stageRow.named
+                    // Cut to its segment in an interactive lane, to the lane
+                    // in one that names a single stage.
+                    width: Math.max(0, Math.min(implicitWidth, d.compact && root.interactive
+                        ? d.labelRoom(stageRow.index) - (check.visible ? check.implicitWidth + stageRow.spacing : 0)
+                        : root.width))
+                    elide: Text.ElideRight
                     text: stageRow.label
                     color: d.textFor(stageRow.stageState)
                     font.pixelSize: Theme.typography.secondaryText
@@ -367,6 +439,8 @@ Item {
                 height: root.height
                 enabled: hit.modelData.enabled
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                Accessible.role: Accessible.Button
+                Accessible.name: hit.modelData.label
                 onClicked: root.stageClicked(hit.index)
             }
         }

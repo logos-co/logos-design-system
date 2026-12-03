@@ -66,6 +66,43 @@ Rectangle {
             }
         }
 
+        // Short of room: no label is cut, the tabs scroll
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.spacing.medium
+
+            LogosText {
+                text: "Narrow"
+                font.pixelSize: Theme.typography.primaryText
+                font.weight: Theme.typography.weightBold
+                color: Theme.palette.text
+            }
+            LogosText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: "Six sections in a phone-wide bar: each tab keeps its label's width "
+                      + "and the bar scrolls, keeping the current tab in view."
+                font.pixelSize: Theme.typography.secondaryText
+                color: Theme.palette.textSecondary
+            }
+            Rectangle {
+                Layout.fillWidth: true; height: 1
+                color: Theme.palette.borderHairline
+            }
+
+            LogosTabBar {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 280
+
+                LogosTabButton { text: "Node" }
+                LogosTabButton { text: "Rewards" }
+                LogosTabButton { text: "Explorer" }
+                LogosTabButton { text: "Wallet" }
+                LogosTabButton { text: "Mining" }
+                LogosTabButton { text: "Settings" }
+            }
+        }
+
         // Configurable indicator
         ColumnLayout {
             Layout.fillWidth: true

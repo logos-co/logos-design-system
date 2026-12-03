@@ -39,6 +39,17 @@ TestCase {
         }
     }
     Component { id: spyComponent; SignalSpy {} }
+    Component {
+        id: addressRow
+        LogosListRow {
+            width: 240
+            title: "Stake"
+            subtitle: "5f10a9b2553e1c8a8a4e3d0f9c7b6a5f4e3d2c1b0a99887766554433221100ff"
+            value: "9ce7d48838885f0aa1b2c3d4e5f60718293a4b5c6d7e8f9007885fe8e75e04"
+            subtitleElide: Text.ElideMiddle
+            valueElide: Text.ElideMiddle
+        }
+    }
 
     function createRendered(component) {
         const item = createTemporaryObject(component, root)
@@ -63,6 +74,29 @@ TestCase {
         ThemeManager.setDensity(data.density)
         compare(createRendered(row).implicitHeight, data.plain)
         compare(createRendered(rowWithSubtitle).implicitHeight, data.withSubtitle)
+    }
+
+    // An address keeps both ends: the subtitle and value elide where asked.
+    function test_subtitle_and_value_elide_where_asked() {
+        const r = createRendered(addressRow)
+        compare(r.subtitleItem.elide, Text.ElideMiddle)
+        compare(r.valueItem.elide, Text.ElideMiddle)
+        verify(r.subtitleItem.truncated, "the subtitle is too long for the row")
+    }
+
+    function test_elide_at_the_end_by_default() {
+        const r = createRendered(rowWithSubtitle)
+        compare(r.subtitleElide, Text.ElideRight)
+        compare(r.valueElide, Text.ElideRight)
+        compare(r.subtitleItem.elide, Text.ElideRight)
+        compare(r.valueItem.elide, Text.ElideRight)
+    }
+
+    // A wrapping subtitle wraps whatever its elide says.
+    function test_a_wrapping_subtitle_does_not_elide() {
+        const r = createRendered(addressRow)
+        r.subtitleWraps = true
+        compare(r.subtitleItem.elide, Text.ElideNone)
     }
 
     function test_shows_value_and_chevron() {

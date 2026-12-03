@@ -205,4 +205,22 @@ TestCase {
         compare(spy.count, 1)
         verify(!c.tip.opened)
     }
+
+    Component {
+        id: narrowLabelled
+        LogosCheckbox {
+            width: 140
+            text: "I've backed up my keys somewhere safe"
+        }
+    }
+
+    // A label longer than the control is wide wraps inside it instead of
+    // running past its edge.
+    function test_a_long_label_wraps_inside_the_control() {
+        const c = createTemporaryObject(narrowLabelled, root)
+        waitForRendering(c)
+        verify(c.labelItem.lineCount > 1, "wrapped, in " + c.labelItem.lineCount + " line(s)")
+        verify(c.labelItem.leftPadding + c.labelItem.contentWidth <= c.availableWidth + 0.5,
+               "inside the control")
+    }
 }

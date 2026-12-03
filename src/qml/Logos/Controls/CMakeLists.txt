@@ -19,6 +19,9 @@ qt_add_qml_module(logos_controls_qml
     RESOURCE_PREFIX /qt/qml
     OUTPUT_TARGETS logos_controls_extra_targets
     IMPORTS Logos.Theme Logos.Icons
+    SOURCES
+        ItemSizing.h
+        ItemSizing.cpp
     QML_FILES
         LogosListView.qml
         LogosAbstractButton.qml
@@ -79,6 +82,6 @@ qt_add_qml_module(logos_controls_qml
         LogosStateView.qml
 )
 
-target_link_libraries(logos_controls_qml PRIVATE logos_theme_qml logos_icons_qml)
+target_link_libraries(logos_controls_qml PRIVATE logos_theme_qml logos_icons_qml Qt6::Quick)
 
 set(logos_controls_extra_targets ${logos_controls_extra_targets} PARENT_SCOPE)
