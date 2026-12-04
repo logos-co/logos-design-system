@@ -40,6 +40,22 @@ TestCase {
         dlg.close()
     }
 
+    // A title longer than the sheet is wide wraps beside the icon rather
+    // than run past the sheet's edge.
+    function test_sheet_long_title_wraps() {
+        dlg.title = "Open the node's RPC port to every other program on this computer?"
+        dlg.open()
+        tryCompare(dlg, "opened", true)
+        verify(dlg.sheet)
+        const t = dlg.warningIconItem.parent.children[1]
+        compare(t.text, dlg.title)
+        verify(t.lineCount > 1, "lines " + t.lineCount)
+        verify(t.contentWidth <= t.width + 1, "title " + t.contentWidth + " in " + t.width)
+        const right = t.mapToItem(dlg.backgroundItem, 0, 0).x + t.width
+        verify(right <= dlg.backgroundItem.width, "title ends at " + right + " of " + dlg.backgroundItem.width)
+        dlg.close()
+    }
+
     // ── Aliases ──────────────────────────────────────────────────────────
 
     function test_warningIconItem_resolves() {
