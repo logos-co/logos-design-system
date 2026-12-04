@@ -314,6 +314,18 @@ Item {
             children: root.meta
         }
 
+        // Under the content, meta spans the column it has beside it too, which
+        // took a share of the line from the content. Held at no width, it
+        // leaves the content the whole line.
+        Item {
+            visible: d.wrapped
+            Layout.row: 0
+            Layout.column: 2
+            Layout.fillWidth: false
+            Layout.preferredWidth: 0
+            Layout.maximumWidth: 0
+        }
+
         RowLayout {
             Layout.row: 0
             Layout.column: 3

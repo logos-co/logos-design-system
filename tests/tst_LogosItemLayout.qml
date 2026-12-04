@@ -128,6 +128,22 @@ TestCase {
         }
     }
 
+    // A field as the content, and meta wider than a phone's line on its own:
+    // badges and a search, as a chain picker's toolbar has them.
+    Component {
+        id: wideMeta
+        LogosItemLayout {
+            readonly property alias field: field
+            Rectangle { id: field; implicitWidth: 180; implicitHeight: 36 }
+            meta: [
+                Rectangle { implicitWidth: 90; implicitHeight: 20 },
+                Rectangle { implicitWidth: 110; implicitHeight: 20 },
+                Rectangle { implicitWidth: 70; implicitHeight: 20 },
+                Rectangle { implicitWidth: 400; implicitHeight: 40; Layout.fillWidth: true; Layout.minimumWidth: 200 }
+            ]
+        }
+    }
+
     function init() {
         failOnWarning(/Binding loop/)
     }
@@ -185,6 +201,21 @@ TestCase {
         verify(l.wrapped)
         const copy = l.meta[1], end = l.trailing[0]
         compare(xOf(copy, l) + copy.width, xOf(end, l) + end.width)
+    }
+
+    // Under the content, the content keeps the whole line: meta's own width,
+    // wider than the line, had been shared out among the columns it spans,
+    // and the content got a part of the line.
+    function test_under_the_content_the_content_keeps_the_line() {
+        const l = create(wideMeta, 258)
+        verify(l.wrapped)
+        compare(l.field.width, 258)
+        compare(l.meta[3].width, 258, "the search, on a line of its own")
+        // And on a wider line, still under it.
+        l.width = 600
+        waitForRendering(l)
+        verify(l.wrapped)
+        compare(l.field.width, 600)
     }
 
     // Under the content, one that fills takes the room left on the line.
