@@ -229,4 +229,49 @@ TestCase {
         const n = createTemporaryObject(closableNotice, root)
         compare(n.closeButtonItem.implicitWidth, Theme.controls.notice.closeButtonSize)
     }
+
+    // A notice as narrow as a phone's column, with more actions than one line holds.
+    Component {
+        id: narrowNotice
+        LogosNotice {
+            width: 240
+            title: "Cannot reach Tor"
+            message: "Sources that need Tor are not reached until it can."
+            actions: [
+                LogosButton { text: "Manage Tor…" },
+                LogosButton { text: "Sources" },
+                LogosButton { text: "Check connection" }
+            ]
+        }
+    }
+
+    function rightOf(item, within) {
+        return item.mapToItem(within, 0, 0).x + item.width
+    }
+
+    // They take more lines rather than pass the notice's edge, and the notice grows to hold them.
+    function test_actions_that_do_not_fit_take_more_lines() {
+        failOnWarning(/Binding loop/)
+        const n = createTemporaryObject(narrowNotice, root)
+        waitForRendering(n)
+        const a = n.actions
+        for (let i = 0; i < a.length; ++i)
+            verify(rightOf(a[i], n) <= n.width - n.rightPadding + 0.5,
+                   "action " + i + " ends at " + rightOf(a[i], n) + " in a " + n.width + " px notice")
+        verify(a[2].mapToItem(n, 0, 0).y > a[0].mapToItem(n, 0, 0).y, "the last action is on a line of its own")
+        verify(a[2].mapToItem(n, 0, 0).y + a[2].height <= n.height - n.bottomPadding + 0.5, "the notice holds its last line")
+    }
+
+    // Where they fit, they stay on one line, in order.
+    function test_actions_that_fit_stay_on_one_line() {
+        failOnWarning(/Binding loop/)
+        const n = createTemporaryObject(narrowNotice, root)
+        n.width = 600
+        waitForRendering(n)
+        const a = n.actions
+        compare(a[1].mapToItem(n, 0, 0).y, a[0].mapToItem(n, 0, 0).y)
+        compare(a[2].mapToItem(n, 0, 0).y, a[0].mapToItem(n, 0, 0).y)
+        verify(a[1].mapToItem(n, 0, 0).x > a[0].mapToItem(n, 0, 0).x)
+        verify(a[2].mapToItem(n, 0, 0).x > a[1].mapToItem(n, 0, 0).x)
+    }
 }

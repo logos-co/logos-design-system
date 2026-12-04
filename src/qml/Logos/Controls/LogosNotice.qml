@@ -18,7 +18,7 @@ import Logos.Icons
 //                      follows it.
 //     closable         Show a dismiss button (default false). Emits dismissed().
 //     actions          Items laid out under the message, supplied by the caller
-//                      and reparented
+//                      and reparented; on more lines where they don't fit one
 //     hide()           Imperative close; emits dismissed().
 //     dismissed()      Emitted when closed.
 //
@@ -111,6 +111,17 @@ Control {
         }
         readonly property bool hasTitle: root.title.length > 0
         readonly property bool hasActions: root.actions && root.actions.length > 0
+        // The actions side by side, as the notice asks for them; less where it is narrower.
+        readonly property real actionsWidth: {
+            let width = 0, shown = 0
+            for (let i = 0; i < root.actions.length; ++i) {
+                if (!root.actions[i].visible)
+                    continue
+                width += root.actions[i].implicitWidth
+                ++shown
+            }
+            return width + Math.max(0, shown - 1) * Theme.spacing.small
+        }
     }
 
     visible: root.shown
@@ -169,7 +180,9 @@ Control {
                 wrapMode: TextEdit.WordWrap
             }
 
-            Row {
+            Flow {
+                Layout.fillWidth: true
+                Layout.preferredWidth: d.actionsWidth
                 Layout.topMargin: Theme.spacing.tiny
                 visible: d.hasActions
                 spacing: Theme.spacing.small

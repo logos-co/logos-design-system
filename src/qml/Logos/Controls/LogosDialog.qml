@@ -152,6 +152,18 @@ Dialog {
     modal: true
     padding: Theme.spacing.large
 
+    // The style's Dialog takes the header's implicit width, but a wrapping
+    // title's follows its own width, which follows the dialog's: a binding
+    // loop on Qt 6.7. So the title counts at its width on one line, as before
+    // it wrapped. A header a dialog puts in its place counts as it is.
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                            contentWidth + leftPadding + rightPadding,
+                            header === titleLabel
+                                ? Math.ceil(titleMetrics.advanceWidth) + titleLabel.leftPadding + titleLabel.rightPadding
+                                : implicitHeaderWidth,
+                            implicitFooterWidth)
+    TextMetrics { id: titleMetrics; font: titleLabel.font; text: root.title }
+
     x: !parent ? 0 : (parent.width - width) / 2
     y: !parent ? 0 : (parent.height - height) / 2
     width: !parent ? preferredWidth : Math.min(preferredWidth, parent.width - 2 * d.margin)
@@ -280,6 +292,7 @@ Dialog {
     header: LogosText {
         id: titleLabel
         text: root.title
+        wrapMode: Text.Wrap
         color: Theme.palette.text
         font.pixelSize: Theme.typography.primaryText
         font.weight: Theme.typography.weightBold

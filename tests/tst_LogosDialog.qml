@@ -202,6 +202,18 @@ TestCase {
         compare(d.headerItem.topPadding, Theme.spacing.large + Theme.spacing.small)
     }
 
+    // A title longer than the sheet is wide wraps inside it rather than run
+    // past its edge.
+    function test_a_long_title_wraps_in_a_sheet() {
+        const d = openIn(phoneHost, placedByItself,
+                         { title: "Open the node's RPC port to every other program on this computer?" })
+        verify(d.sheet)
+        const t = d.headerItem
+        verify(t.lineCount > 1, "lines " + t.lineCount)
+        verify(t.contentWidth <= t.width - t.leftPadding - t.rightPadding + 1,
+               "title " + t.contentWidth + " in " + (t.width - t.leftPadding - t.rightPadding))
+    }
+
     // Its actions stack full width, the right-hand (main) ones last.
     function test_a_sheet_stacks_its_actions_main_last() {
         const d = openIn(phoneHost)

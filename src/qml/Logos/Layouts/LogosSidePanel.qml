@@ -152,7 +152,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: root.beside ? Theme.size.borderWidth : 0
+            anchors.leftMargin: root.beside && root.divider ? Theme.size.borderWidth : 0
             title: root.title
             canGoBack: !root.beside && !root.backInHost
             onBackRequested: d.closePanel()
@@ -175,7 +175,7 @@ Item {
             anchors.right: parent.right
             anchors.top: header.visible ? header.bottom : parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: root.beside ? Theme.size.borderWidth : 0
+            anchors.leftMargin: root.beside && root.divider ? Theme.size.borderWidth : 0
             item: root.panel
             actions: root.panelActions
             wide: root.beside

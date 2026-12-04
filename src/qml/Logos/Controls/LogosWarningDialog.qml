@@ -85,6 +85,7 @@ LogosDialog {
             LogosText {
                 Layout.fillWidth: true
                 text: root.title
+                wrapMode: Text.Wrap
                 color: Theme.palette.text
                 font.pixelSize: Theme.typography.primaryText
                 font.weight: Theme.typography.weightBold
