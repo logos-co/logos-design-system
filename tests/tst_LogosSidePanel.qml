@@ -141,6 +141,9 @@ TestCase {
         compare(v.contentPaneItem.width, 1000 - Theme.layouts.sidePanel.width - 12)
         compare(v.panelFrameItem.mapToItem(v, 0, 0).x, 1000 - Theme.layouts.sidePanel.width)
         verify(!v.dividerItem.visible)
+        // No pixel kept for the hairline it does not draw.
+        compare(v.panelPaneItem.mapToItem(v, 0, 0).x, 1000 - Theme.layouts.sidePanel.width)
+        compare(v.panelPaneItem.width, Theme.layouts.sidePanel.width)
         v.width = 390
         compare(v.panelPaneItem.width, 390)
         v.panelOpen = false
