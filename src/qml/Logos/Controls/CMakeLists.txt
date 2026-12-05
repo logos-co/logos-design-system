@@ -11,6 +11,8 @@
 
 # Used by the controls themselves; not part of the module's API.
 set_source_files_properties(LongPressToolTips.qml PROPERTIES QT_QML_INTERNAL_TYPE TRUE)
+# LogosQrCode's encoder, imported by relative path; not a type of the module.
+set_source_files_properties(qrcodegen.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
 
 qt_add_qml_module(logos_controls_qml
     URI Logos.Controls
@@ -80,6 +82,10 @@ qt_add_qml_module(logos_controls_qml
         LogosListRow.qml
         LogosButtonRow.qml
         LogosStateView.qml
+        LogosSegmentedControl.qml
+        LogosQrCode.qml
+        qrcodegen.js
+        LogosAccountItem.qml
 )
 
 target_link_libraries(logos_controls_qml PRIVATE logos_theme_qml logos_icons_qml Qt6::Quick)

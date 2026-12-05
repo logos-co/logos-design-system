@@ -96,6 +96,7 @@ TestCase {
             { tag: "menuItem.paddingX",          group: "menuItem",   key: "paddingX",             compact: 10, comfortable: 12, touch: 14 },
             { tag: "tab.height",                 group: "tab",        key: "height",               compact: 34, comfortable: 40, touch: 48 },
             { tag: "tab.paddingX",               group: "tab",        key: "paddingX",             compact: 7,  comfortable: 8,  touch: 10 },
+            { tag: "segmented.height",           group: "segmented",  key: "height",               compact: 34, comfortable: 40, touch: 48 },
             { tag: "toolButton.size",            group: "toolButton", key: "size",                 compact: 31, comfortable: 36, touch: 44 },
             { tag: "iconButton.size",            group: "iconButton", key: "size",                 compact: 34, comfortable: 40, touch: 48 },
             // Controls that only change at touch density.
@@ -141,6 +142,7 @@ TestCase {
     Component { id: listItem;        LogosItemDelegate { text: "Row" } }
     Component { id: menuItem;        LogosMenuItem { text: "Item" } }
     Component { id: stageLane;       LogosStageLane { interactive: true } }
+    Component { id: segmented;       LogosSegmentedControl { model: ["A", "B"] } }
 
     function test_touchTargets_data() {
         return [
@@ -167,6 +169,7 @@ TestCase {
             { tag: "LogosItemDelegate",     component: listItem },
             { tag: "LogosMenuItem",         component: menuItem },
             { tag: "LogosStageLane",        component: stageLane },
+            { tag: "LogosSegmentedControl", component: segmented },
         ]
     }
 

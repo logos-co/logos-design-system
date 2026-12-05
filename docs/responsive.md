@@ -217,6 +217,12 @@ LogosItemLayout {
   ones it leaves room for. An interactive lane cuts each label to its own
   segment instead, so a tap lands on the stage it reads. The labels never
   overlap.
+- **`LogosSegmentedControl`**: two to four equal segments that fill the
+  width it is given; a label longer than its share is elided, never the
+  control widened. Each segment is the control's full height, a fingertip
+  where targets are touch-sized.
+- **`LogosAccountItem`**: title, a key cut to its two ends and a value; when
+  the value doesn't fit beside the key it goes under it, by what fits.
 - **`LogosListRow`**: `subtitleElide` / `valueElide: Text.ElideMiddle` keep
   both ends of an address or a hash when the row narrows.
 

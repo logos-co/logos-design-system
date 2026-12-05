@@ -31,7 +31,7 @@ Components are split into two groups. **Designed** controls have their final sty
 
 **Designed**: `LogosButton`, `LogosCheckbox`, `LogosComboBox`, `LogosIconButton`, `LogosPaginator`, `LogosSearchBar`, `LogosTabBar`, `LogosTabButton`, `LogosTable` + `LogosTableColumn`, `LogosText`, `LogosTextField`.
 
-**Placeholder**: `LogosButtonRow`, `LogosDialog`, `LogosFrame`, `LogosGroupBox`, `LogosListRow`, `LogosMenu` + `LogosMenuItem`, `LogosProgressBar`, `LogosRadioButton`, `LogosScrollBar`, `LogosSearchToggle`, `LogosSlider`, `LogosSpinBox`, `LogosSpinner`, `LogosStateView`, `LogosSwitch`, `LogosTextArea`, `LogosToolBar` + `LogosToolButton`.
+**Placeholder**: `LogosAccountItem`, `LogosButtonRow`, `LogosDialog`, `LogosFrame`, `LogosGroupBox`, `LogosListRow`, `LogosMenu` + `LogosMenuItem`, `LogosProgressBar`, `LogosQrCode`, `LogosRadioButton`, `LogosScrollBar`, `LogosSearchToggle`, `LogosSegmentedControl`, `LogosSlider`, `LogosSpinBox`, `LogosSpinner`, `LogosStateView`, `LogosSwitch`, `LogosTextArea`, `LogosToolBar` + `LogosToolButton`.
 
 Text is plain by default: `LogosText`, and every control that draws its text with it, shows markup as written rather than rendering it, and so does `LogosToolTip`. Opt in with `textFormat: Text.StyledText` (bold, links, line breaks) where the text is your own; never for names, messages or anything else from outside the app.
 

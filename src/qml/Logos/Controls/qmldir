@@ -55,4 +55,7 @@ LogosListRow 1.0 LogosListRow.qml
 LogosButtonRow 1.0 LogosButtonRow.qml
 LogosStateView 1.0 LogosStateView.qml
 LogosDotMatrix 1.0 LogosDotMatrix.qml
+LogosSegmentedControl 1.0 LogosSegmentedControl.qml
+LogosQrCode 1.0 LogosQrCode.qml
+LogosAccountItem 1.0 LogosAccountItem.qml
 internal LongPressToolTips LongPressToolTips.qml

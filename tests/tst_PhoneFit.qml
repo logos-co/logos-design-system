@@ -345,6 +345,19 @@ TestCase {
             LogosCopyableText { text: "0x1234…abcd" }
             LogosInfoButton { text: "Why?" }
             LogosListRow { Layout.fillWidth: true; title: "Notifications"; accessory: LogosSwitch {} }
+            LogosSegmentedControl {
+                Layout.fillWidth: true
+                model: ["Public", "Private", "Shielded", "Bridge"]
+            }
+            LogosTextField { Layout.fillWidth: true; placeholderText: "0.00"; suffix: "TestToken" }
+            LogosAccountItem {
+                Layout.fillWidth: true
+                title: "Savings"
+                key: "8552fc20a1b2c3d4e5f60718293a4b5c6d7e8f9087c02a"
+                value: "1,250.000000 TestToken"
+                copyable: true
+            }
+            LogosQrCode { text: "8552fc20a1b2c3d4e5f60718293a4b5c6d7e8f9087c02a" }
         }
     }
 
