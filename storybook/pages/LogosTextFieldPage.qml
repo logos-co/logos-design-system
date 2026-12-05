@@ -30,7 +30,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.maximumWidth: Math.ceil(implicitWidth)
                 wrapMode: Text.Wrap
-                text: "Public API: text, placeholderText, placeholderTextColor, echoMode, validator, readOnly, enabled, textInput"
+                text: "Public API: text, placeholderText, placeholderTextColor, echoMode, validator, readOnly, enabled, suffix, suffixColor, textInput"
                 font.pixelSize: Theme.typography.secondaryText
                 color: Theme.palette.textSecondary
             }
@@ -123,6 +123,44 @@ Rectangle {
                 }
                 LogosTextField {
                     text: "Unavailable"
+                    enabled: false
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 320
+                }
+
+                LogosText {
+                    text: "Suffix"
+                    Layout.preferredWidth: 140
+                    color: Theme.palette.textSecondary
+                }
+                LogosTextField {
+                    placeholderText: "0.00"
+                    suffix: "TestToken"
+                    validator: DoubleValidator { bottom: 0 }
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 320
+                }
+
+                LogosText {
+                    text: "Suffix, long value"
+                    Layout.preferredWidth: 140
+                    color: Theme.palette.textSecondary
+                }
+                LogosTextField {
+                    text: "123456789012345678901234567890"
+                    suffix: "LGX"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 320
+                }
+
+                LogosText {
+                    text: "Suffix, disabled"
+                    Layout.preferredWidth: 140
+                    color: Theme.palette.textSecondary
+                }
+                LogosTextField {
+                    text: "12.5"
+                    suffix: "TestToken"
                     enabled: false
                     Layout.fillWidth: true
                     Layout.maximumWidth: 320
