@@ -69,13 +69,6 @@ TestCase {
         compare(item.shortKey, "abcdefgh…klmnop")
     }
 
-    function test_mono_key() {
-        const item = create()
-        compare(item.keyItem.font.family, Theme.typography.publicSans)
-        item.monoKey = true
-        compare(item.keyItem.font.family, Theme.typography.mono)
-    }
-
     // ---- Title and value ----
 
     function test_title_over_the_key() {
@@ -164,6 +157,14 @@ TestCase {
     Component {
         id: spyComponent
         SignalSpy {}
+    }
+
+    // In a list every row's button is named for its own account.
+    function test_copy_button_is_named_for_what_it_copies() {
+        const item = create({ copyable: true })
+        compare(item.copyButtonItem.Accessible.name, "Copy key: Savings")
+        item.title = ""
+        compare(item.copyButtonItem.Accessible.name, "Copy key: 8552fc20…87c02a")
     }
 
     function test_touch_copy_button_is_a_touch_target() {

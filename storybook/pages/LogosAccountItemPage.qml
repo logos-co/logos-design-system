@@ -62,7 +62,7 @@ Rectangle {
             LogosText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Public API: title, key, keyHead, keyTail, shortKey, monoKey, value, valueColor, copyable, stacked, copied(value)"
+                text: "Public API: title, key, keyHead, keyTail, shortKey, value, valueColor, copyable, stacked, copied(value)"
                 font.pixelSize: Theme.typography.secondaryText
                 color: Theme.palette.textSecondary
             }
@@ -98,9 +98,8 @@ Rectangle {
                 key: accounts[1].address
                 keyHead: 6
                 keyTail: 4
-                monoKey: true
             }
-            Caption { text: "keyHead 6, keyTail 4, monoKey, no value." }
+            Caption { text: "keyHead 6, keyTail 4, no value." }
         }
 
         Section {

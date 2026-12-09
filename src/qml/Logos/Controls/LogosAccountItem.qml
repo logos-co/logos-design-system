@@ -23,11 +23,11 @@ import Logos.Controls
 //     keyHead, keyTail  the characters kept at each end (default 8 and 6); a
 //                       key no longer than both and the ellipsis shows whole
 //     shortKey          the key as shown (read-only)
-//     monoKey           the key in Theme.typography.mono (default false)
 //     value             trailing text, e.g. a formatted balance ("" for none)
 //     valueColor        (default Theme.palette.primary, the accent)
 //     copyable          a LogosCopyButton beside the key that copies the
-//                       full key (default false)
+//                       full key (default false), named for the account it
+//                       copies ("Copy key: Savings"), so the rows of a list differ
 //     stacked           the value is under the key (read-only)
 //     copied(value)     forwarded from the copy button
 //
@@ -40,6 +40,7 @@ import Logos.Controls
 //     LogosComboBox {
 //         id: from
 //         model: accounts   // [{ name, address, balance }]
+//         textRole: "name"  // what the closed box shows
 //         delegate: LogosItemDelegate {
 //             required property var modelData
 //             required property int index
@@ -62,7 +63,6 @@ Control {
     property string key: ""
     property int keyHead: 8
     property int keyTail: 6
-    property bool monoKey: false
     property string value: ""
     property color valueColor: Theme.palette.primary
     property bool copyable: false
@@ -142,7 +142,7 @@ Control {
                     Layout.maximumWidth: Math.ceil(implicitWidth)
                     text: root.shortKey
                     elide: Text.ElideMiddle
-                    font.family: root.monoKey ? Theme.typography.mono : Theme.typography.publicSans
+                    font.family: Theme.typography.publicSans
                     font.pixelSize: d.titled ? Theme.typography.secondaryText : Theme.typography.primaryText
                     font.weight: d.titled ? Theme.typography.weightRegular : Theme.typography.weightMedium
                     color: !root.enabled ? Theme.palette.textMuted
@@ -155,7 +155,7 @@ Control {
                     visible: d.hasCopy
                     value: root.key
                     enabled: root.enabled
-                    Accessible.name: qsTr("Copy")
+                    Accessible.name: qsTr("Copy key: %1").arg(d.titled ? root.title : root.shortKey)
                     onCopied: function(v) { root.copied(v) }
                 }
 
