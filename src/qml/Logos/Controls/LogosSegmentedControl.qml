@@ -12,9 +12,13 @@ import Logos.Controls
 // Public API:
 //     model              the options: a list of strings, or of objects with
 //                        `text` and, optionally, `enabled: false`
-//     currentIndex       the chosen option (default 0; -1 for none)
+//     currentIndex       the chosen option (default 0; -1 for none). The app
+//                        owns it: the control never writes it, so a binding
+//                        such as `currentIndex: bridge.toL1 ? 0 : 1` holds
 //     activated(index)   the user chose an option, by a tap, a click or a key,
-//                        also the one already chosen; not emitted when
+//                        also the one already chosen. The app moves the choice
+//                        here, by updating its state or currentIndex, and may
+//                        refuse it by doing nothing; not emitted when
 //                        currentIndex is set from outside
 //     count              the number of options (read-only)
 //     currentText        the chosen option's text (read-only)
@@ -24,9 +28,14 @@ import Logos.Controls
 //     borderColor        the container's outline (default Theme.palette.border)
 //     animationDuration  the pill's slide, in ms (default 200)
 //
-// Keyboard: one Tab stop. Left and Right (Up and Down too) choose the
-// previous or next option that is enabled, Home and End the first and the
-// last; each emits activated(). A mirrored layout swaps Left and Right.
+// Keyboard: one Tab stop, and a click focuses it too, so the keys work after
+// one. Left and Right (Up and Down too) ask for the previous or next option
+// that is enabled, Home and End the first and the last; each emits
+// activated(). A mirrored layout swaps Left and Right.
+//
+// Accessibility: a group of radio buttons, one a segment, each named by its
+// text. Name the group for what it chooses, e.g.
+// `Accessible.name: qsTr("Bridge direction")`; it has no name by default.
 //
 // The segments share the width equally and fill it, so give it a width
 // (Layout.fillWidth). Its implicit width fits every label in an equal share.
@@ -34,6 +43,9 @@ import Logos.Controls
 // segment's accessible name. Each segment is the control's full height,
 // which is Theme.size.touchTarget or more where targets are touch-sized, and
 // is at least as wide.
+//
+// The content item holds the pill and the segments over it; replacing it
+// replaces both.
 //
 // Read-only inspection aliases:
 //     pillItem, containerItem
@@ -45,7 +57,11 @@ import Logos.Controls
 //         model: [qsTr("LEZ → L1"), qsTr("L1 → LEZ")]
 //         currentIndex: bridge.toL1 ? 0 : 1
 //         onActivated: index => bridge.toL1 = index === 0
+//         Accessible.name: qsTr("Bridge direction")
 //     }
+//
+// Without a state of its own to bind, the app moves it directly:
+//     onActivated: index => currentIndex = index
 Control {
     id: root
 
@@ -100,10 +116,10 @@ Control {
 
         readonly property real segmentWidth: d.length > 0 ? root.availableWidth / d.length : 0
 
-        // Where a segment starts, mirrored or not.
+        // Where a segment starts in the content item, mirrored or not.
         function segmentX(index) {
             const slot = root.mirrored ? d.length - 1 - index : index
-            return root.leftPadding + slot * d.segmentWidth
+            return slot * d.segmentWidth
         }
 
         // The widest a segment asks for: its label in bold, so choosing it
@@ -122,11 +138,12 @@ Control {
         // resized.
         property bool sliding: false
 
+        // Asks for an option; the app decides. Never writes currentIndex,
+        // which would replace the app's binding.
         function choose(index) {
             const option = d.option(index)
             if (!option || !option.enabled || !root.enabled)
                 return
-            root.currentIndex = index
             root.activated(index)
         }
 
@@ -196,14 +213,14 @@ Control {
     }
 
     contentItem: Item {
-        // Under the labels, so it is drawn first.
+        // Under the segments, so it is drawn first.
         Rectangle {
             id: pill
 
             readonly property int inset: Theme.controls.segmented.inset
 
             visible: root.currentIndex >= 0 && root.currentIndex < d.length
-            x: d.segmentX(Math.max(0, root.currentIndex)) - root.leftPadding + inset
+            x: d.segmentX(Math.max(0, root.currentIndex)) + inset
             y: inset
             width: Math.max(0, d.segmentWidth - 2 * inset)
             height: Math.max(0, parent.height - 2 * inset)
@@ -217,76 +234,76 @@ Control {
                 NumberAnimation { duration: root.animationDuration; easing.type: Easing.OutCubic }
             }
         }
-    }
 
-    Repeater {
-        id: segments
-        model: d.length
+        Repeater {
+            id: segments
+            model: d.length
 
-        // Not a LogosTabButton: the control is one Tab stop and a radio
-        // group to assistive technology, not a row of tabs.
-        AbstractButton {
-            id: segment
+            // Not a LogosTabButton: the control is one Tab stop and a radio
+            // group to assistive technology, not a row of tabs.
+            AbstractButton {
+                id: segment
 
-            required property int index
-            readonly property var option: d.option(index) || { text: "", enabled: true }
-            readonly property bool chosen: index === root.currentIndex
+                required property int index
+                readonly property var option: d.option(index) || { text: "", enabled: true }
+                readonly property bool chosen: index === root.currentIndex
 
-            readonly property alias labelItem: label
+                readonly property alias labelItem: label
 
-            parent: root
-            // Over the content item, which draws the pill.
-            z: 1
-            x: d.segmentX(index)
-            y: root.topPadding
-            width: d.segmentWidth
-            height: root.availableHeight
+                x: d.segmentX(index)
+                width: d.segmentWidth
+                height: parent.height
 
-            implicitWidth: Math.max(boldLabel.width + leftPadding + rightPadding,
-                                    Theme.touch ? Theme.size.touchTarget : 0)
-            implicitHeight: Theme.controls.segmented.height
-            leftPadding: Theme.controls.segmented.paddingX
-            rightPadding: Theme.controls.segmented.paddingX
+                implicitWidth: Math.max(boldLabel.width + leftPadding + rightPadding,
+                                        Theme.touch ? Theme.size.touchTarget : 0)
+                implicitHeight: Theme.controls.segmented.height
+                leftPadding: Theme.controls.segmented.paddingX
+                rightPadding: Theme.controls.segmented.paddingX
 
-            enabled: root.enabled && option.enabled
-            focusPolicy: Qt.NoFocus
-            hoverEnabled: true
-            text: option.text
-            font: root.font
+                enabled: root.enabled && option.enabled
+                focusPolicy: Qt.NoFocus
+                hoverEnabled: true
+                text: option.text
+                font: root.font
 
-            Accessible.role: Accessible.RadioButton
-            Accessible.name: option.text
-            Accessible.checkable: true
-            Accessible.checked: chosen
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: option.text
+                Accessible.checkable: true
+                Accessible.checked: chosen
 
-            onClicked: d.choose(index)
+                // Takes focus like LogosTabButton and LogosRadioButton, so the
+                // keys work after a click. A mouse reason draws no focus ring.
+                onPressed: if (root.focusPolicy & Qt.ClickFocus)
+                               root.forceActiveFocus(Qt.MouseFocusReason)
+                onClicked: d.choose(index)
 
-            TextMetrics {
-                id: boldLabel
-                font.family: root.font.family
-                font.pixelSize: root.font.pixelSize
-                font.weight: Theme.typography.weightBold
-                text: segment.option.text
-            }
+                TextMetrics {
+                    id: boldLabel
+                    font.family: root.font.family
+                    font.pixelSize: root.font.pixelSize
+                    font.weight: Theme.typography.weightBold
+                    text: segment.option.text
+                }
 
-            background: Item {}
+                background: Item {}
 
-            contentItem: LogosText {
-                id: label
-                text: segment.option.text
-                font.family: root.font.family
-                font.pixelSize: root.font.pixelSize
-                font.weight: segment.chosen ? Theme.typography.weightBold : root.font.weight
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-                color: !segment.enabled ? Theme.palette.textMuted
-                     : segment.chosen || segment.hovered ? Theme.palette.text
-                     : Theme.palette.textSubtle
-            }
+                contentItem: LogosText {
+                    id: label
+                    text: segment.option.text
+                    font.family: root.font.family
+                    font.pixelSize: root.font.pixelSize
+                    font.weight: segment.chosen ? Theme.typography.weightBold : root.font.weight
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    color: !segment.enabled ? Theme.palette.textMuted
+                         : segment.chosen || segment.hovered ? Theme.palette.text
+                         : Theme.palette.textSubtle
+                }
 
-            HoverHandler {
-                cursorShape: segment.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                HoverHandler {
+                    cursorShape: segment.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                }
             }
         }
     }

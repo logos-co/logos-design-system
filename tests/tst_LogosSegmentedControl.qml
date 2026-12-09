@@ -14,11 +14,47 @@ TestCase {
     visible: true
     when: windowShown
 
+    // An app with no state of its own to bind: it moves the choice itself.
     Component {
         id: segmentedComponent
         LogosSegmentedControl {
             width: 300
             model: ["Public", "Private", "Shielded"]
+            onActivated: index => currentIndex = index
+        }
+    }
+
+    // The control alone, with no app taking activated().
+    Component {
+        id: bareComponent
+        LogosSegmentedControl {
+            width: 300
+            model: ["Public", "Private", "Shielded"]
+        }
+    }
+
+    // The header's example: currentIndex bound to the app's state, which
+    // onActivated updates.
+    Component {
+        id: boundComponent
+        Item {
+            property alias control: control
+            property alias bridge: bridge
+            width: 300
+            height: 60
+
+            QtObject {
+                id: bridge
+                property bool toL1: true
+            }
+
+            LogosSegmentedControl {
+                id: control
+                width: 300
+                model: ["LEZ → L1", "L1 → LEZ"]
+                currentIndex: bridge.toL1 ? 0 : 1
+                onActivated: index => bridge.toL1 = index === 0
+            }
         }
     }
 
@@ -34,6 +70,15 @@ TestCase {
         activatedSpy.clear()
         waitForRendering(control)
         return control
+    }
+
+    function createBound() {
+        const app = createTemporaryObject(boundComponent, root)
+        verify(app)
+        activatedSpy.target = app.control
+        activatedSpy.clear()
+        waitForRendering(app)
+        return app
     }
 
     function cleanup() {
@@ -83,6 +128,51 @@ TestCase {
         mouseClick(control.buttonAt(0))
         compare(control.currentIndex, 0)
         compare(activatedSpy.count, 1)
+    }
+
+    // ---- The app owns currentIndex ----
+
+    function test_control_never_writes_currentIndex() {
+        const control = createTemporaryObject(bareComponent, root)
+        activatedSpy.target = control
+        activatedSpy.clear()
+        waitForRendering(control)
+        mouseClick(control.buttonAt(2))
+        compare(activatedSpy.count, 1)
+        compare(activatedSpy.signalArguments[0][0], 2)
+        compare(control.currentIndex, 0)
+        control.forceActiveFocus()
+        keyClick(Qt.Key_Right)
+        compare(activatedSpy.count, 2)
+        compare(activatedSpy.signalArguments[1][0], 1)
+        compare(control.currentIndex, 0)
+    }
+
+    // A click, then the app resets its state (say, after a transfer): the
+    // control follows the app, as its binding still holds.
+    function test_binding_survives_a_click_and_an_app_reset() {
+        const app = createBound()
+        compare(app.control.currentIndex, 0)
+        mouseClick(app.control.buttonAt(1))
+        verify(!app.bridge.toL1)
+        compare(app.control.currentIndex, 1)
+        app.bridge.toL1 = true
+        compare(app.control.currentIndex, 0)
+        compare(app.control.currentText, "LEZ → L1")
+    }
+
+    function test_binding_survives_keys_and_an_app_reset() {
+        const app = createBound()
+        app.control.forceActiveFocus()
+        keyClick(Qt.Key_Right)
+        verify(!app.bridge.toL1)
+        compare(app.control.currentIndex, 1)
+        app.bridge.toL1 = true
+        compare(app.control.currentIndex, 0)
+        keyClick(Qt.Key_End)
+        compare(app.control.currentIndex, 1)
+        app.bridge.toL1 = true
+        compare(app.control.currentIndex, 0)
     }
 
     function test_setting_currentIndex_does_not_activate() {
@@ -161,6 +251,13 @@ TestCase {
         compare(control.buttonAt(1).Accessible.name, "A label far too long for its share")
     }
 
+    function test_content_item_holds_the_pill_and_the_segments() {
+        const control = create()
+        compare(control.pillItem.parent, control.contentItem)
+        for (let i = 0; i < control.count; ++i)
+            compare(control.buttonAt(i).parent, control.contentItem)
+    }
+
     function test_mirrored_layout_reverses_the_segments() {
         const control = create()
         control.LayoutMirroring.enabled = true
@@ -175,6 +272,25 @@ TestCase {
         compare(control.activeFocusOnTab, true)
         for (let i = 0; i < control.count; ++i)
             compare(control.buttonAt(i).focusPolicy, Qt.NoFocus)
+    }
+
+    function test_click_focuses_the_control_and_keys_follow() {
+        const control = create()
+        verify(!control.activeFocus)
+        mouseClick(control.buttonAt(1))
+        verify(control.activeFocus)
+        // A mouse focus reason: no focus ring after a click.
+        verify(!control.visualFocus)
+        keyClick(Qt.Key_Right)
+        compare(control.currentIndex, 2)
+        compare(activatedSpy.count, 2)
+    }
+
+    function test_no_click_focus_without_a_click_focus_policy() {
+        const control = create({ focusPolicy: Qt.TabFocus })
+        mouseClick(control.buttonAt(1))
+        verify(!control.activeFocus)
+        compare(control.currentIndex, 1)
     }
 
     function test_arrow_keys_move_the_choice() {

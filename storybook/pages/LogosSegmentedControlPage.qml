@@ -62,20 +62,41 @@ Rectangle {
             }
             Caption {
                 text: "One choice out of two to four, for a mode inside a form or a panel. Equal segments fill "
-                      + "the width; Tab focuses it, the arrow keys, Home and End choose. To switch pages, use LogosTabBar."
+                      + "the width; Tab or a click focuses it, the arrow keys, Home and End choose. The app owns "
+                      + "currentIndex: the control only emits activated(index). To switch pages, use LogosTabBar."
             }
         }
 
         Section {
             title: "Two options"
 
+            // The app's state, which the control's currentIndex is bound to.
+            QtObject {
+                id: bridge
+                property bool toL1: true
+            }
+
             LogosSegmentedControl {
                 id: direction
                 Layout.fillWidth: true
                 Layout.maximumWidth: 420
                 model: ["LEZ → L1", "L1 → LEZ"]
+                currentIndex: bridge.toL1 ? 0 : 1
+                onActivated: index => bridge.toL1 = index === 0
+                Accessible.name: "Bridge direction"
             }
-            Caption { text: "Chosen: " + direction.currentText }
+            RowLayout {
+                spacing: Theme.spacing.medium
+                Caption {
+                    Layout.fillWidth: false
+                    text: "Chosen: " + direction.currentText
+                }
+                LogosButton {
+                    text: "Reset"
+                    onClicked: bridge.toL1 = true
+                }
+            }
+            Caption { text: "currentIndex is bound to the app's state, and a reset from the app moves the control." }
         }
 
         Section {
@@ -86,6 +107,8 @@ Rectangle {
                 Layout.maximumWidth: 420
                 model: ["Public", "Private", "Shielded"]
                 currentIndex: 1
+                onActivated: index => currentIndex = index
+                Accessible.name: "Visibility"
             }
         }
 
@@ -95,6 +118,8 @@ Rectangle {
             LogosSegmentedControl {
                 Layout.fillWidth: true
                 model: ["Public → Public", "Public → Private", "Private → Public", "Private → Private"]
+                onActivated: index => currentIndex = index
+                Accessible.name: "Transfer type"
             }
             Caption { text: "A label longer than its share ends in an ellipsis; its full text stays its accessible name." }
         }
@@ -104,6 +129,8 @@ Rectangle {
 
             LogosSegmentedControl {
                 model: ["Day", "Week", "Month"]
+                onActivated: index => currentIndex = index
+                Accessible.name: "Period"
             }
         }
 
@@ -114,6 +141,8 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 420
                 model: ["Send", { text: "Receive", enabled: false }, "Bridge"]
+                onActivated: index => currentIndex = index
+                Accessible.name: "Action"
             }
             LogosSegmentedControl {
                 Layout.fillWidth: true
