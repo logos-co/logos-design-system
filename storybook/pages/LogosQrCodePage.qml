@@ -57,7 +57,7 @@ Rectangle {
             LogosText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Public API: text, errorCorrection, quietZone, size, darkColor, lightColor, valid, moduleCount, moduleSize"
+                text: "Public API: text, errorCorrection, quietZone, size, darkColor, lightColor, valid, moduleCount, moduleSize, fits"
                 font.pixelSize: Theme.typography.secondaryText
                 color: Theme.palette.textSecondary
             }

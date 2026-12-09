@@ -195,6 +195,29 @@ TestCase {
         verify(qr.moduleSize > small)
     }
 
+    function test_hidden_when_it_does_not_fit() {
+        // 21 modules and 4 + 4 of margin need 29 px at one pixel a module.
+        const qr = create({ text: "Logos", size: 28 })
+        verify(qr.valid)
+        verify(!qr.fits)
+        compare(qr.moduleSize, 0)
+        verify(!qr.plateItem.visible)
+        compare(qr.codeItem.width, 0)
+        qr.size = 29
+        verify(qr.fits)
+        compare(qr.moduleSize, 1)
+        verify(qr.plateItem.visible)
+        verify(qr.codeItem.width <= qr.plateItem.width)
+    }
+
+    function test_longest_code_hidden_in_a_small_box() {
+        // A long text makes a code well over 112 modules wide: it can't be drawn in 120 px.
+        const qr = create({ text: "x".repeat(1200), errorCorrection: LogosQrCode.ErrorCorrection.Low, size: 120 })
+        verify(qr.valid)
+        verify(!qr.fits)
+        verify(!qr.plateItem.visible)
+    }
+
     function test_quiet_zone_widens_the_margin() {
         const qr = create({ text: "Logos", size: 200, quietZone: 8 })
         // 21 + 16 = 37 modules across 200 px.

@@ -30,7 +30,12 @@ import "qrcodegen.js" as QrGen
 //     valid             the text is encoded (read-only); false when it is
 //                       empty or too long for a QR code
 //     moduleCount       modules per side (read-only; 0 when not valid)
-//     moduleSize        pixels per module as drawn (read-only)
+//     moduleSize        pixels per module as drawn (read-only; 0 when it
+//                       doesn't fit)
+//     fits              the code fits, at one pixel a module or more with its
+//                       quiet zone (read-only). When it doesn't, nothing is
+//                       drawn: a squeezed code overflows or won't scan. Give
+//                       it more room, or a shorter text.
 //
 // Its accessible name is "QR code" and its description the text; set
 // Accessible.name to say what it is for ("Your address as a QR code").
@@ -59,6 +64,7 @@ Item {
     readonly property bool valid: d.matrix !== null
     readonly property int moduleCount: d.matrix ? d.matrix.size : 0
     readonly property int moduleSize: d.moduleSize
+    readonly property bool fits: d.moduleSize >= 1
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias plateItem: plate
@@ -87,7 +93,8 @@ Item {
         readonly property int side: Math.floor(Math.min(root.width, root.height))
         readonly property int span: d.matrix ? d.matrix.size + 2 * Math.max(0, root.quietZone) : 0
         // Whole pixels: a fractional module leaves seams a reader takes for edges.
-        readonly property int moduleSize: d.matrix ? Math.max(1, Math.floor(d.side / d.span)) : 0
+        // 0 when the code and its quiet zone don't fit at one pixel a module.
+        readonly property int moduleSize: d.matrix ? Math.floor(d.side / d.span) : 0
 
         // [x, y, length] for each run of dark modules in a row.
         readonly property var runs: {
@@ -114,7 +121,7 @@ Item {
 
     Rectangle {
         id: plate
-        visible: root.valid
+        visible: root.valid && root.fits
         width: d.side
         height: d.side
         x: Math.floor((root.width - d.side) / 2)
