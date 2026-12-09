@@ -10,8 +10,8 @@ import Logos.Controls
 //     text, placeholderText, placeholderTextColor, echoMode, validator, readOnly
 //     suffix            a unit shown inside the field at its end, e.g. "TestToken"
 //                       ("" for none). The text and the placeholder stop
-//                       short of it, so they never run under it; a tap on it,
-//                       or anywhere on the field, focuses the field.
+//                       short of it, so they never run under it; a tap on it
+//                       focuses the field.
 //     suffixColor       (default Theme.palette.textSecondary)
 //     textInput         the inner TextInput, for cursorPosition, select() and the like
 //
@@ -71,20 +71,20 @@ Control {
                 return Theme.palette.overlayOrange
             return Theme.palette.backgroundElevated
         }
-
-        // With a suffix, a tap on the field outside the text (on the suffix
-        // or the padding) puts the cursor in it; the text takes its own taps.
-        // Without one the field behaves as it always has.
-        TapHandler {
-            enabled: root.enabled && root.suffix.length > 0
-            onTapped: input.forceActiveFocus()
-        }
     }
 
     contentItem: Item {
         id: contentRow
         property alias input: input
         clip: true
+
+        // With a suffix, a tap on it (or the gap before it) puts the cursor
+        // in the field; the text takes its own taps. Here, with the suffix,
+        // so that replacing the background keeps it.
+        TapHandler {
+            enabled: root.enabled && root.suffix.length > 0
+            onTapped: input.forceActiveFocus()
+        }
 
         // Where the text ends: before the suffix and the gap to it.
         readonly property real textRight: suffixLabel.visible

@@ -32,6 +32,17 @@ TestCase {
         placeholderText: "0.00"
     }
 
+    Component {
+        id: customBackgroundComponent
+        LogosTextField {
+            x: 20
+            y: 150
+            width: 240
+            suffix: "TestToken"
+            background: Rectangle { color: "white" }
+        }
+    }
+
     function init() {
         field.suffix = "TestToken"
         field.text = ""
@@ -119,13 +130,24 @@ TestCase {
         compare(field.text, "42")
     }
 
-    // Only a field with a suffix focuses on a tap outside its text.
-    function test_without_a_suffix_a_tap_on_the_padding_is_as_before() {
+    // The padding takes no taps, with a suffix or without.
+    function test_a_tap_on_the_padding_is_as_before() {
         mouseClick(plain, plain.width - 2, plain.height / 2)
         wait(50)
         verify(!plain.textInput.activeFocus)
         mouseClick(field, field.width - 2, field.height / 2)
-        tryCompare(field.textInput, "activeFocus", true)
+        wait(50)
+        verify(!field.textInput.activeFocus)
+    }
+
+    // An app may replace the background; the suffix's tap stays with it.
+    function test_tap_on_suffix_focuses_with_a_replaced_background() {
+        const custom = createTemporaryObject(customBackgroundComponent, root)
+        verify(custom)
+        waitForRendering(custom)
+        verify(!custom.textInput.activeFocus)
+        mouseClick(custom.suffixItem)
+        tryCompare(custom.textInput, "activeFocus", true)
     }
 
     function test_disabled_mutes_the_suffix() {
