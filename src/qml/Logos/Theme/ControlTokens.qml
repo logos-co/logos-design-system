@@ -147,6 +147,10 @@ QtObject {
         readonly property int height: 8
     }
 
+    readonly property QtObject qrCode: QtObject {
+        readonly property int size: 200
+    }
+
     readonly property QtObject radio: QtObject {
         readonly property int indicatorSize: 22
         readonly property int dotSize: 8
@@ -171,6 +175,13 @@ QtObject {
 
     readonly property QtObject searchToggle: QtObject {
         readonly property int fieldWidth: 280
+    }
+
+    readonly property QtObject segmented: QtObject {
+        readonly property int height: d.tappable(tokens.size.controlLarge)
+        // Between the container's edge and the chosen segment's pill.
+        readonly property int inset: tokens.spacing.tiny
+        readonly property int paddingX: d.padding(tokens.spacing.medium)
     }
 
     readonly property QtObject slider: QtObject {
