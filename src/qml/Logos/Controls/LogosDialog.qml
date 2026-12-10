@@ -19,6 +19,7 @@ import Logos.Controls
 // page that closes on Escape has a ✕. The body scrolls when the dialog is
 // shorter than it; title and actions stay. Setting anchors.centerIn or width
 // yourself places it off a phone; on one, the sheet or the page takes over.
+// Don't set x or y: it places itself.
 // A dialog the app centres measures its window for that, one that places
 // itself its parent. On a phone it stays above the on-screen keyboard and clear
 // of the safe area, and the field with focus scrolls into view.
@@ -164,19 +165,18 @@ Dialog {
                             implicitFooterWidth)
     TextMetrics { id: titleMetrics; font: titleLabel.font; text: root.title }
 
-    x: !parent ? 0 : (parent.width - width) / 2
-    y: !parent ? 0 : (parent.height - height) / 2
+    // Centred, or on a phone where the sheet or the page goes. Not Bindings:
+    // Qt keeps a dialog inside its window and reads back where it put it, and
+    // a Binding whose value didn't stick restores nothing when it ends.
+    x: d.phone ? d.origin.x : !parent ? 0 : (parent.width - width) / 2
+    y: d.phone ? d.origin.y + (d.page ? d.offset : d.hostHeight - d.keyboard - height + d.offset)
+               : !parent ? 0 : (parent.height - height) / 2
     width: !parent ? preferredWidth : Math.min(preferredWidth, parent.width - 2 * d.margin)
     height: !parent || anchors.centerIn ? implicitHeight
           : Math.min(implicitHeight, parent.height - 2 * d.margin)
 
-    // On a phone the sheet or the page places it, over the app's own centring
-    // and size; they come back when it closes or the host widens.
-    Binding { target: root; property: "x"; value: d.origin.x; when: d.phone }
-    Binding {
-        target: root; property: "y"; when: d.phone
-        value: d.origin.y + (d.page ? d.offset : d.hostHeight - d.keyboard - root.height + d.offset)
-    }
+    // On a phone the sheet or the page sizes it, over the app's own size;
+    // that comes back when it closes or the host widens.
     Binding { target: root; property: "width"; value: d.host ? d.host.width : 0; when: d.phone }
     Binding {
         target: root; property: "height"; when: d.phone
