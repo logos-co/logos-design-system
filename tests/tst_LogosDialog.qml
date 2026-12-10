@@ -274,12 +274,61 @@ TestCase {
         host.width = 700
         verify(!d.sheet)
         compare(d.width, 420)
+        tryCompare(d, "x", (700 - d.width) / 2)
+        tryCompare(d, "y", (300 - d.height) / 2)
         tryCompare(d.leftActions[0], "width", d.leftActions[0].implicitWidth)
         // Back in one row: both buttons on the same line.
         compare(d.rightActions[0].mapToItem(d.footerItem, 0, 0).y,
                 d.leftActions[0].mapToItem(d.footerItem, 0, 0).y)
     }
     Component { id: hostComponent; Item {} }
+
+    // The parent of a view not shown yet has no size: once it has one, a
+    // dialog opened meanwhile is centred in it, even while it slides in.
+    function test_a_parent_sized_after_it_opens_centres_it() {
+        const host = createTemporaryObject(hostComponent, root, { width: 0, height: 0 })
+        const d = createTemporaryObject(placedByItself, host)
+        d.open()
+        verify(d.sheet)
+        host.width = 700
+        host.height = 500
+        tryCompare(d, "x", (700 - d.width) / 2)
+        tryCompare(d, "y", (500 - d.height) / 2)
+        host.height = 400
+        tryCompare(d, "y", (400 - d.height) / 2)
+    }
+
+    // Closed as a sheet, then opened in a wide parent: centred, not where the
+    // sheet slid out to.
+    function test_a_sheet_closed_then_opened_wide_is_centred() {
+        const host = createTemporaryObject(hostComponent, root, { width: 390, height: 300 })
+        const d = openIn(host)
+        verify(d.sheet)
+        d.close()
+        tryCompare(d, "visible", false)
+        host.width = 700
+        d.open()
+        tryCompare(d, "opened", true)
+        verify(!d.sheet)
+        compare(d.x, (700 - d.width) / 2)
+        compare(d.y, (300 - d.height) / 2)
+    }
+
+    // Qt keeps a dialog inside its window: a sheet in a parent that reaches
+    // above the window's top is moved down. Once widened and back in the
+    // window, it is centred.
+    function test_a_sheet_moved_into_the_window_is_centred_again() {
+        const host = createTemporaryObject(hostComponent, root, { y: -200, width: 390, height: 300 })
+        const d = openIn(host, withTallBody)
+        verify(d.sheet)
+        compare(d.y, 200)
+        host.width = 700
+        host.y = 0
+        verify(!d.sheet)
+        tryCompare(d, "y", (300 - d.height) / 2)
+        host.height = 280
+        tryCompare(d, "y", (280 - d.height) / 2)
+    }
 
     Component {
         id: windowWithSlot
