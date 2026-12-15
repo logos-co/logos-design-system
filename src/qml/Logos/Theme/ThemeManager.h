@@ -56,7 +56,8 @@ public:
     // sidebar and tabs: where `viewRoot`'s view sits in that window, and the
     // window's size (Theme.windowOffset, Theme.windowSize), so a background
     // gradient runs across the whole window instead of restarting in each
-    // view. Call again whenever either changes.
+    // view. Call again whenever either changes. It is kept per QML engine, as
+    // followViewWidth's width is: views sharing an engine share it.
     static void placeView(QQuickItem* viewRoot, const QPointF& offset, const QSizeF& windowSize);
 
 private:

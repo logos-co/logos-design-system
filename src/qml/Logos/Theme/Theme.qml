@@ -157,6 +157,8 @@ QtObject {
     // The current theme's gradients by slot (docs/themes.md); LogosSurface
     // draws them. Empty under the built-in themes.
     readonly property var gradients: _hasRegistry ? ThemeRegistry.gradients : ({})
+    // Like viewWidth, these are per QML engine: a host gives each view its
+    // own engine, as Basecamp does, or its views share them.
     // Where this view sits in the window it is part of, and that window's
     // size, for a host that builds one window from several views
     // (ThemeManager::placeView). A zero size means the view is the window.

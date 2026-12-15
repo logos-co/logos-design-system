@@ -578,6 +578,35 @@ TestCase {
                own.warnings.join("; "))
     }
 
+    // Between two stops that each read, text can vanish.
+    function test_contrast_is_checked_between_stops() {
+        var r = ThemeTestHelper.parse(gradientDoc({
+            background: { type: "linear", angle: 0, stops: [[0, "#000000"], [1, "#FFFFFF"]] }
+        }, { text: "#777777" }))
+        verify(hasWarning(r, "'palette.text' is hard to read on 'gradients.background' at #"),
+               r.warnings.join("; "))
+        verify(!hasWarning(r, "at #000000") && !hasWarning(r, "at #FFFFFF"), r.warnings.join("; "))
+    }
+
+    // Text with alpha reads as it shows, over the gradient.
+    function test_translucent_text_counts_over_the_gradient() {
+        var dark = { type: "linear", stops: [[0, "#000000"], [1, "#101010"]] }
+        var solid = ThemeTestHelper.parse(gradientDoc({ background: dark }, { text: "#FFFFFF" }))
+        verify(!hasWarning(solid, "hard to read"), solid.warnings.join("; "))
+        var faint = ThemeTestHelper.parse(gradientDoc({ background: dark }, { text: "#FFFFFF20" }))
+        verify(hasWarning(faint, "'palette.text' is hard to read on 'gradients.background'"),
+               faint.warnings.join("; "))
+    }
+
+    // A translucent primary gradient shows the palette's primary beneath it,
+    // as LogosSurface draws it, not the page.
+    function test_translucent_primary_counts_over_palette_primary() {
+        var clear = { type: "linear", stops: [[0, "#FFFFFF00"], [1, "#FFFFFF00"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ primary: clear }, { primary: "#FFFFFF" }))
+        compare(r.theme.palette.primaryForeground.toString(), "#000000")
+        verify(!hasWarning(r, "hard to read"), r.warnings.join("; "))
+    }
+
     SignalSpy { id: gradientsSpy; target: ThemeRegistry; signalName: "gradientsChanged" }
 
     // What a host repainting on paletteChanged gets from the store.

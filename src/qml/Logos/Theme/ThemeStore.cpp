@@ -405,46 +405,87 @@ QColor over(const QColor& top, const QColor& base)
                             top.blueF() * a + base.blueF() * (1 - a));
 }
 
-// What a slot's foreground colour is drawn on, each with how a warning names
-// it: every stop, over the page; for "primary" also the palette's primary,
-// which a checkbox or a disabled control still fills with.
-QList<std::pair<QString, QColor>> surfacesOf(const QString& slot, const QVariantMap& gradient,
-                                             const QVariantMap& palette)
+// The colour `t` of the way from `a` to `b`, as a gradient draws it.
+QColor mix(const QColor& a, const QColor& b, double t)
 {
+    return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t,
+                            a.greenF() + (b.greenF() - a.greenF()) * t,
+                            a.blueF() + (b.blueF() - a.blueF()) * t,
+                            a.alphaF() + (b.alphaF() - a.alphaF()) * t);
+}
+
+// A colour a slot's foreground is drawn on: `shown` as it shows, `named`
+// as the theme writes it, for a warning.
+struct Surface
+{
+    QColor shown;
+    QColor named;
+    bool gradient;
+};
+
+// What a slot's foreground colour is drawn on. The gradient at its stops and
+// between them, over the surface's own colour, which LogosSurface draws under
+// a translucent gradient: `background`, or for "primary" `primary` (over the
+// page). For "primary" also that colour alone, as a checkbox fills with it.
+QList<Surface> surfacesOf(const QString& slot, const QVariantMap& gradient,
+                          const QVariantMap& palette)
+{
+    constexpr int samplesPerSegment = 16;
+    const bool primary = slot == QLatin1String("primary");
     const QColor page = resolved(palette, QStringLiteral("background"));
-    QList<std::pair<QString, QColor>> out;
-    for (const QVariant& s : gradient.value("stops").toList()) {
-        const QColor c = s.toMap().value("color").value<QColor>();
-        out.append({ QStringLiteral("'gradients.%1' at %2").arg(slot, c.name(QColor::HexRgb).toUpper()),
-                     over(c, page) });
+    const QColor under = primary ? over(resolved(palette, slot), page) : page;
+    const QVariantList stops = gradient.value("stops").toList();
+    QList<Surface> out;
+    for (int i = 0; i < stops.size(); ++i) {
+        const QColor c = stops.at(i).toMap().value("color").value<QColor>();
+        out.append({ over(c, under), c, true });
+        if (i + 1 == stops.size())
+            break;
+        const QColor next = stops.at(i + 1).toMap().value("color").value<QColor>();
+        for (int k = 1; k < samplesPerSegment; ++k) {
+            const QColor m = mix(c, next, double(k) / samplesPerSegment);
+            out.append({ over(m, under), m, true });
+        }
     }
-    if (slot == QLatin1String("primary"))
-        out.append({ QStringLiteral("'palette.primary'"), over(resolved(palette, slot), page) });
+    if (primary)
+        out.append({ under, under, false });
     return out;
 }
 
-QList<QColor> coloursOf(const QList<std::pair<QString, QColor>>& surfaces)
+QList<QColor> coloursOf(const QList<Surface>& surfaces)
 {
     QList<QColor> colours;
-    for (const auto& s : surfaces)
-        colours << s.second;
+    for (const Surface& s : surfaces)
+        colours << s.shown;
     return colours;
 }
 
-// A warning for each surface that a slot's foreground is hard to read on:
-// below 3:1, WCAG's minimum for large text and controls.
+// A warning where a slot's foreground is hard to read, below 3:1, WCAG's
+// minimum for large text and controls: at the gradient's worst point, and for
+// "primary" on the palette's primary.
 void warnLowContrast(const QVariantMap& gradients, const QVariantMap& palette,
                      QStringList& warnings)
 {
     for (auto it = gradients.cbegin(); it != gradients.cend(); ++it) {
         const QString on = Logos::ThemeStore::gradientForeground(it.key());
         const QColor fg = resolved(palette, on);
-        for (const auto& [where, colour] : surfacesOf(it.key(), it.value().toMap(), palette)) {
-            const double ratio = contrast(fg, colour);
-            if (ratio < 3)
-                warnings << QStringLiteral("'palette.%1' is hard to read on %2 (%3:1)")
-                                .arg(on, where).arg(ratio, 0, 'f', 1);
+        double worst = 21;
+        QColor worstAt;
+        for (const Surface& s : surfacesOf(it.key(), it.value().toMap(), palette)) {
+            const double ratio = contrast(over(fg, s.shown), s.shown);
+            if (!s.gradient) {
+                if (ratio < 3)
+                    warnings << QStringLiteral("'palette.%1' is hard to read on 'palette.primary' (%2:1)")
+                                    .arg(on).arg(ratio, 0, 'f', 1);
+            } else if (ratio < worst) {
+                worst = ratio;
+                worstAt = s.named;
+            }
         }
+        if (worst < 3)
+            warnings << QStringLiteral("'palette.%1' is hard to read on 'gradients.%2' at %3 (%4:1)")
+                            .arg(on, it.key(), worstAt.name(QColor::HexRgb).toUpper())
+                            .arg(worst, 0, 'f', 1);
     }
 }
 

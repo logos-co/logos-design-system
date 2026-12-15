@@ -1,0 +1,3 @@
+{"formatVersion":1,"id":"test.radial","name":"Test Radial","author":"tests","mode":"dark",
+ "gradients":{"background":{"type":"radial","center":[0.25,0.5],"radius":0.5,
+                            "stops":[[0,"#FF0000"],[1,"#0000FF"]]}}}

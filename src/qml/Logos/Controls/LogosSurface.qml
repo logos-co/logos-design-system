@@ -19,13 +19,15 @@ import Logos.Theme
 //
 // Public API:
 //     slot          "", "background" or "primary"; "" always draws `color`
-//     color         the fill without a gradient (default transparent)
+//     color         the fill without a gradient, and under a translucent one:
+//                   the slot's palette colour (default transparent)
 //     radius        corner radius, as a Rectangle's
 //     border.width, border.color   as a Rectangle's
 //     followsPage   for a part in the page's colour on top of the page: it
 //                   shows the background gradient only while a surface
-//                   without followsPage paints the page in this view, so a
-//                   page that keeps its solid colour keeps solid bars
+//                   without followsPage paints the page in this QML engine
+//                   (one per view in Basecamp), so a page that keeps its
+//                   solid colour keeps solid bars
 //     stateLayer    a colour (with alpha) laid over the gradient for hover or
 //                   press; a solid fill changes `color` instead
 //     hasGradient   read-only; the gradient is drawn instead of `color`
@@ -58,13 +60,15 @@ Item {
     readonly property alias fillItem: fill
     readonly property alias gradientItem: gradientLoader
 
+    // Under a gradient, only where a stop lets it show through; the gradient
+    // draws the border.
     Rectangle {
         id: fill
         anchors.fill: parent
-        visible: !root.hasGradient
+        visible: !root.hasGradient || d.translucent
         color: root.color
         radius: root.radius
-        border.width: root.border.width
+        border.width: root.hasGradient ? 0 : root.border.width
         border.color: root.border.color
     }
 
@@ -160,11 +164,13 @@ Item {
                 GradientStop { position: shape.stop(7).position; color: shape.stop(7).color }
             }
 
+            // Inside the border, which keeps its colour.
             Rectangle {
                 anchors.fill: parent
+                anchors.margins: root.border.width
                 visible: root.stateLayer.a > 0
                 color: root.stateLayer
-                radius: root.radius
+                radius: Math.max(0, root.radius - root.border.width)
             }
         }
     }
@@ -177,6 +183,13 @@ Item {
         readonly property var noGradient: ({ type: "linear", angle: 90, stops: [
             { position: 0, color: "transparent" }, { position: 1, color: "transparent" } ] })
         readonly property bool spansWindow: root.slot === "background"
+        readonly property bool translucent: {
+            const stops = spec ? spec.stops : []
+            for (let i = 0; i < stops.length; ++i)
+                if (stops[i].color.a < 1)
+                    return true
+            return false
+        }
 
         // The page this view paints, counted on Theme for followsPage.
         readonly property bool paintsPage: root.slot === "background" && !root.followsPage && root.visible
@@ -190,12 +203,16 @@ Item {
         }
 
         // Where the item is in its window, and its scale there, kept while a
-        // gradient spans the window: any ancestor moving or scaling, a page
-        // sliding in, a popup growing, moves it. A rotation, or an ancestor's
-        // `transform` list, isn't followed.
+        // gradient spans the window: any ancestor moving, resizing or scaling,
+        // a page sliding in, a popup growing, moves it. A rotation, or an
+        // ancestor's `transform` list, isn't followed.
         property point origin: Qt.point(0, 0)
         property point scale: Qt.point(1, 1)
         property var watched: []
+        // A scaled ancestor scales about its transform origin, by default
+        // its centre, so its size moves what it holds too.
+        readonly property var moves: ["xChanged", "yChanged", "widthChanged", "heightChanged",
+                                      "scaleChanged", "rotationChanged", "transformOriginChanged"]
         readonly property bool tracking: spansWindow && root.hasGradient
         onTrackingChanged: watch()
         function place() {
@@ -207,10 +224,8 @@ Item {
         function watch() {
             for (let i = 0; i < watched.length; ++i) {
                 try {
-                    watched[i].xChanged.disconnect(place)
-                    watched[i].yChanged.disconnect(place)
-                    watched[i].scaleChanged.disconnect(place)
-                    watched[i].rotationChanged.disconnect(place)
+                    for (const signal of moves)
+                        watched[i][signal].disconnect(place)
                     watched[i].parentChanged.disconnect(watch)
                 } catch (e) {
                     // Destroyed since: its connections went with it.
@@ -219,10 +234,8 @@ Item {
             const list = []
             if (tracking) {
                 for (let a = root; a; a = a.parent) {
-                    a.xChanged.connect(place)
-                    a.yChanged.connect(place)
-                    a.scaleChanged.connect(place)
-                    a.rotationChanged.connect(place)
+                    for (const signal of moves)
+                        a[signal].connect(place)
                     a.parentChanged.connect(watch)
                     list.push(a)
                 }

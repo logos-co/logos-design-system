@@ -27,6 +27,10 @@ TestCase {
         id: holder
         Item { anchors.fill: parent }
     }
+    Component {
+        id: whiteBox
+        Rectangle { anchors.fill: parent; color: "white" }
+    }
 
     function init() {
         compare(Theme._backgroundPages, 0, "a page from an earlier test is still counted")
@@ -161,6 +165,52 @@ TestCase {
         near(pixel(200, 280), backgroundAt(0.7), "near the bottom")
     }
 
+    // A scaled ancestor that resizes moves what it holds, about its centre.
+    function test_gradient_follows_a_scaled_ancestor_resizing() {
+        verify(ThemeManager.select("test.gradient"))
+        const box = createTemporaryObject(holder, root)
+        box.anchors.fill = undefined
+        box.width = 400
+        box.height = 400
+        box.scale = 0.5
+        const page = make({ slot: "background" }, box)
+        page.anchors.fill = box
+        near(pixel(200, 120), backgroundAt(0.3), "scaled")
+        box.height = 600
+        near(pixel(200, 200), backgroundAt(0.5), "resized")
+        near(pixel(200, 300), backgroundAt(0.75), "resized, lower")
+    }
+
+    // A translucent gradient shows the surface's own colour, which the
+    // theme's contrast check counts on, not whatever is behind it.
+    function test_translucent_gradient_shows_its_own_colour() {
+        verify(ThemeManager.select("test.translucent"))
+        const white = createTemporaryObject(whiteBox, root)
+        const page = make({ slot: "background", color: Theme.palette.background, width: 200, height: 200 }, white)
+        make({ slot: "primary", color: Theme.palette.primary, x: 250, width: 100, height: 40 }, white)
+        verify(page.hasGradient)
+        verify(page.fillItem.visible)
+        near(pixel(100, 100), Qt.color("black"), "page")
+        near(pixel(300, 20), Qt.rgba(128 / 255, 0, 127 / 255, 1), "half red over blue")
+        // Opaque stops hide it, so no edge of it shows round the gradient.
+        verify(ThemeManager.select("test.gradient"))
+        verify(!page.fillItem.visible)
+    }
+
+    // A radial gradient off centre: QML draws what C++'s brush() describes.
+    function test_radial_gradient_matches_the_cpp_brush() {
+        verify(ThemeManager.select("test.radial"))
+        make({ slot: "background", width: 400, height: 400 })
+        const b = ThemeTestHelper.storeBrush("background", 0, 0, 400, 400)
+        compare(b.type, "radial")
+        compare(b.center, Qt.point(100, 200))
+        compare(b.radius, 200)
+        near(pixel(100, 200), Qt.color("#FF0000"), "centre")
+        near(pixel(200, 200), Qt.rgba(0.5, 0, 0.5, 1), "half way")
+        near(pixel(100, 300), pixel(200, 200), "half way, downwards")
+        near(pixel(302, 200), Qt.color("#0000FF"), "past the edge")
+    }
+
     // A host building one window from several views says where this one is.
     function test_place_view_shifts_the_gradient() {
         verify(ThemeManager.select("test.gradient"))
@@ -181,6 +231,19 @@ TestCase {
         near(after, Qt.rgba(before.r / 2, before.g / 2, before.b / 2, 1), "half black over it")
         s.stateLayer = "transparent"
         near(pixel(100, 20), before, "gone")
+    }
+
+    // Hover and press tint inside the border, which keeps its colour.
+    function test_state_layer_keeps_the_border() {
+        verify(ThemeManager.select("test.gradient"))
+        const s = make({ slot: "primary", width: 200, height: 40 })
+        s.border.width = 4
+        s.border.color = "#00FF00"
+        const before = pixel(100, 20)
+        s.stateLayer = "#80000000"
+        near(pixel(100, 1), Qt.color("#00FF00"), "border")
+        const after = pixel(100, 20)
+        near(after, Qt.rgba(before.r / 2, before.g / 2, before.b / 2, 1), "inside")
     }
 
     function test_border_and_radius_on_the_gradient() {

@@ -81,10 +81,13 @@ the same.
   chrome reads, and what shows where a control isn't drawn with the gradient.
 - To let the `background` gradient show through cards and panels, give
   `backgroundSecondary` and the like an alpha (`#RRGGBBAA`).
+- A stop with alpha shows the slot's palette colour beneath it: `background`
+  under the `background` gradient, `primary` under the `primary` one, not
+  whatever is behind the control.
 - Installing warns where `text` on `background`, or `primaryForeground` on
-  `primary`, falls below 3:1 at any stop (a stop with alpha counted over the
-  palette's `background`). `primaryForeground` is also checked on the
-  palette's `primary`, which a checkbox still fills with.
+  `primary`, falls below 3:1 anywhere along the gradient, between its stops
+  too. `primaryForeground` is also checked on the palette's `primary`, which a
+  checkbox still fills with.
 - A gradient that can't be drawn (a wrong type, fewer than 2 or more than 8
   stops, a bad colour) fails an install, and is dropped with a warning when an
   installed file loads. Numbers out of range are clamped with a warning. An
@@ -109,6 +112,9 @@ LogosSurface {
   bar and side panel follow the page (`followsPage`): they show the gradient
   only while a page in the same view does, so on a page that is still a plain
   `Rectangle` they stay solid.
+- Set `color` to the slot's palette colour (`Theme.palette.background` or
+  `Theme.palette.primary`): it is drawn without a gradient, and under a
+  translucent one.
 - `stateLayer` is a colour laid over the gradient for hover or press, as
   `LogosButton` does with `primaryForeground` at 8% and 12%.
 - `Theme.gradients` is the current theme's gradients by slot, for drawing
@@ -187,6 +193,11 @@ Logos::ThemeManager::placeView(widget->rootObject(),
 
 Call it again when the view moves or the window resizes. A view that is its
 own window needs nothing.
+
+This, the view's width (`followViewWidth`) and whether a page in the view
+paints the `background` gradient are kept per QML engine, on its `Theme`. Give
+each view its own engine, as Basecamp does; views that share an engine share
+them.
 
 Sizes come from the same header, so QSS and widgets use the same numbers as
 `Theme.spacing`, `Theme.size` and `Theme.typography`:
