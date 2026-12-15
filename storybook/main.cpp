@@ -11,6 +11,7 @@
 #include <QStandardPaths>
 
 #include <ThemeManager.h>
+#include <ThemeStore.h>
 
 #ifndef STORYBOOK_PAGES_DIR
 #define STORYBOOK_PAGES_DIR ""
@@ -140,6 +141,8 @@ int main(int argc, char* argv[])
     Logos::ThemeManager themeManager(
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/themes");
     engine.rootContext()->setContextProperty("themeManager", &themeManager);
+    // An example with gradients; the built-in themes have none.
+    Logos::ThemeStore::instance()->addDirectory(QStringLiteral(":/themes"));
 
     const QUrl url("qrc:/main.qml");
     QObject::connect(

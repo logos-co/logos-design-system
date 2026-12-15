@@ -72,6 +72,7 @@ ApplicationWindow {
         { section: "Controls (not designed)", title: "LogosMenuSeparator",  file: "LogosMenuSeparatorPage.qml" },
         { section: "Controls (not designed)", title: "LogosNotice",         file: "LogosNoticePage.qml" },
         { section: "Controls (not designed)", title: "LogosStatCard",       file: "LogosStatCardPage.qml" },
+        { section: "Controls (not designed)", title: "LogosSurface",        file: "LogosSurfacePage.qml" },
         { section: "Controls (not designed)", title: "LogosStateView",      file: "LogosStateViewPage.qml" },
         { section: "Controls (not designed)", title: "LogosInfoButton",     file: "LogosInfoButtonPage.qml" },
         { section: "Controls (not designed)", title: "LogosStageLane",      file: "LogosStageLanePage.qml" },

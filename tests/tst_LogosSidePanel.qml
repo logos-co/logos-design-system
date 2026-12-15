@@ -4,6 +4,7 @@ import QtTest
 import Logos.Theme
 import Logos.Controls
 import Logos.Layouts
+import LogosTests
 
 TestCase {
     id: root
@@ -71,6 +72,7 @@ TestCase {
     function cleanup() {
         Theme.keyboardHeight = 0
         Theme.safeAreaBottom = 0
+        ThemeManager.select("dark")
     }
 
     function create(width, properties) {
@@ -356,5 +358,22 @@ TestCase {
         const install = v.panelActions[0]
         Theme.keyboardHeight = 150
         tryVerify(() => install.mapToItem(null, 0, install.height).y <= root.height - 150)
+    }
+
+    // ----- a theme's gradients -----
+
+    Component {
+        id: page
+        LogosSurface { slot: "background"; anchors.fill: parent; z: -1 }
+    }
+
+    // The open panel and its bar continue the page's "background" gradient.
+    function test_panel_follows_the_page() {
+        verify(ThemeManager.select("test.gradient"))
+        const v = create(900, { panelOpen: true })
+        verify(!v.panelFrameItem.hasGradient)
+        createTemporaryObject(page, root)
+        verify(v.panelFrameItem.hasGradient)
+        verify(v.headerItem.background.hasGradient)
     }
 }

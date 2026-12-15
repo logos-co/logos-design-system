@@ -3,7 +3,11 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
+#include <QLinearGradient>
 #include <QLoggingCategory>
+#include <QRadialGradient>
+#include <QPainter>
 #include <QQuickStyle>
 #include <QSettings>
 #include <QStandardPaths>
@@ -84,6 +88,44 @@ public:
     Q_INVOKABLE QColor storeColor(const QString& token) const
     {
         return Logos::ThemeStore::instance()->color(token);
+    }
+    // ThemeStore::brush() for a w × h area at (x, y), with red as the fallback.
+    Q_INVOKABLE QVariantMap storeBrush(const QString& slot, qreal x, qreal y, qreal w, qreal h) const
+    {
+        const QBrush b = Logos::ThemeStore::instance()->brush(slot, QRectF(x, y, w, h), Qt::red);
+        const QGradient* g = b.gradient();
+        if (!g)
+            return { { "solid", b.color() } };
+        QVariantMap out{ { "stops", int(g->stops().size()) }, { "first", g->stops().first().second } };
+        if (g->type() == QGradient::LinearGradient) {
+            const auto* l = static_cast<const QLinearGradient*>(g);
+            out.insert("type", "linear");
+            out.insert("start", l->start());
+            out.insert("end", l->finalStop());
+        } else {
+            const auto* r = static_cast<const QRadialGradient*>(g);
+            out.insert("type", "radial");
+            out.insert("center", r->center());
+            out.insert("radius", r->radius());
+        }
+        return out;
+    }
+    // The colour at (x, y) of a w × h image, green, painted with
+    // ThemeStore::brush() for the whole of it, as a C++ host would. Green
+    // shows wherever the brush lets through what is under it.
+    Q_INVOKABLE QColor storeBrushPixel(const QString& slot, int w, int h, int x, int y) const
+    {
+        QImage image(w, h, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::green);
+        QPainter painter(&image);
+        painter.fillRect(QRectF(0, 0, w, h), Logos::ThemeStore::instance()->brush(slot, QRectF(0, 0, w, h), Qt::red));
+        painter.end();
+        return image.pixelColor(x, y);
+    }
+    Q_INVOKABLE void placeView(QQuickItem* viewRoot, qreal x, qreal y, qreal windowWidth,
+                               qreal windowHeight) const
+    {
+        Logos::ThemeManager::placeView(viewRoot, QPointF(x, y), QSizeF(windowWidth, windowHeight));
     }
     Q_INVOKABLE bool appSettingsHaveTheme() const
     {

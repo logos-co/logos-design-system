@@ -123,6 +123,10 @@ ColumnLayout {
 }
 ```
 
+Paint the view under it with `LogosSurface { slot: "background"; color:
+Theme.palette.background }` rather than a `Rectangle`, so a theme's background
+gradient shows on the page and its page bar ([themes.md](themes.md#gradients)).
+
 A list and an open item take one of two layouts. If the open item is what
 the page is for (a message, a settings page), `LogosListDetail`: a narrow list
 beside a wide detail. If the page is (a table of packages, a chat thread) and

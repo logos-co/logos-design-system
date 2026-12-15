@@ -126,9 +126,11 @@ Item {
     }
 
     // The page's background, as its page bar has, on whatever it sits on.
-    Rectangle {
+    LogosSurface {
         id: panelFrame
         visible: root.panelOpen
+        slot: "background"
+        followsPage: true
         color: Theme.palette.background
         anchors.right: parent.right
         anchors.top: parent.top

@@ -114,6 +114,19 @@ void Logos::ThemeManager::followViewWidth(QQuickItem* viewRoot)
 #endif
 }
 
+void Logos::ThemeManager::placeView(QQuickItem* viewRoot, const QPointF& offset,
+                                    const QSizeF& windowSize)
+{
+    QQmlEngine* engine = viewRoot ? qmlEngine(viewRoot) : nullptr;
+    QObject* theme = engine ? engine->singletonInstance<QObject*>("Logos.Theme", "Theme") : nullptr;
+    if (!theme) {
+        qWarning("ThemeManager::placeView: no Logos.Theme in the view's engine");
+        return;
+    }
+    theme->setProperty("windowOffset", offset);
+    theme->setProperty("windowSize", windowSize);
+}
+
 QVariantMap Logos::ThemeManager::remove(const QString& id) const
 {
     QVariantMap out{ { "ok", false }, { "id", id }, { "errors", QStringList{} } };

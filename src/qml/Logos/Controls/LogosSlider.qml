@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 import Logos.Theme
+import Logos.Controls
 
 Slider {
     id: root
@@ -35,8 +36,10 @@ Slider {
         radius: Theme.spacing.radiusTiny
         color: root.trackColor
 
-        Rectangle {
+        // The theme's "primary" gradient, unless the app chose fillColor.
+        LogosSurface {
             id: fill
+            slot: root.enabled && Qt.colorEqual(root.fillColor, Theme.palette.primary) ? "primary" : ""
             width: root.visualPosition * parent.width
             height: parent.height
             color: root.fillColor

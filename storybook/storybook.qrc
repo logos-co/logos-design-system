@@ -3,5 +3,6 @@
     <qresource prefix="/">
         <file>main.qml</file>
         <file>PhoneChecks.js</file>
+        <file>themes/storybook.gradient/theme.json</file>
     </qresource>
 </RCC>

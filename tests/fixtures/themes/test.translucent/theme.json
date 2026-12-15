@@ -1,0 +1,4 @@
+{"formatVersion":1,"id":"test.translucent","name":"Test Translucent","author":"tests","mode":"dark",
+ "palette":{"background":"#000000","primary":"#0000FF"},
+ "gradients":{"background":{"type":"linear","stops":[[0,"#FFFFFF00"],[1,"#FFFFFF40"]]},
+              "primary":{"type":"linear","angle":0,"stops":[[0,"#FF000080"],[1,"#00FF0040"]]}}}

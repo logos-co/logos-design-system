@@ -1,7 +1,9 @@
 #pragma once
 
+#include <QBrush>
 #include <QColor>
 #include <QHash>
+#include <QRectF>
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
@@ -36,6 +38,28 @@ public:
     QVariantMap palette() const { return m_palette; }
     QColor color(const QString& token) const { return m_palette.value(token).value<QColor>(); }
 
+    // The parts of the screen a theme may paint with a gradient, by slot
+    // (docs/themes.md). A theme's gradients are its own: none comes from Dark,
+    // and the built-in themes have none.
+    static constexpr int minGradientStops = 2;
+    static constexpr int maxGradientStops = 8;
+    static QStringList gradientSlots();
+    // The palette colour drawn on a slot, which install checks it against.
+    static QString gradientForeground(const QString& slot);
+    // A theme's gradients as drawn: a stop with alpha is already laid over
+    // the slot's palette colour (`background`, or `primary` over it), so QML
+    // and C++ paint the same colours, over anything while `background` is
+    // opaque.
+    QVariantMap gradients(const QString& id) const;
+    QVariantMap gradients() const { return m_gradients; }
+    bool hasGradient(const QString& slot) const { return m_gradients.contains(slot); }
+    // For painting `area` in C++: the current theme's gradient for `slot`, as
+    // drawn, else `fallback`. Paint with it alone (a `background` with alpha
+    // still lets through what is under it). Pass
+    // the whole window as `area` for "background", so the pieces painted in
+    // C++ and QML line up.
+    QBrush brush(const QString& slot, const QRectF& area, const QColor& fallback) const;
+
     // Theme's sizes for C++ (QSS, widgets): "spacing.small", "size.controlLarge",
     // "typography.primaryText". Only those the same in every view: a phone's
     // titles and touch's badge text are QML's. 0 for an unknown token.
@@ -59,6 +83,7 @@ signals:
     void themesChanged();
     void currentChanged();
     void paletteChanged();
+    void gradientsChanged();
     void densityChanged();
 
 private:
@@ -72,6 +97,7 @@ private:
     QString m_saved;
     QString m_density;   // "" = the platform's default
     QVariantMap m_palette;
+    QVariantMap m_gradients;
 };
 
 } // namespace Logos

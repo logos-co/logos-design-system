@@ -4,6 +4,7 @@ import QtTest
 import Logos.Theme
 import Logos.Controls
 import Logos.Layouts
+import LogosTests
 
 TestCase {
     id: root
@@ -27,6 +28,7 @@ TestCase {
 
     function cleanup() {
         mouseMove(root, root.width - 1, root.height - 1)
+        ThemeManager.select("dark")
     }
 
     function test_phone_width_bar_data() {
@@ -160,5 +162,25 @@ TestCase {
         const b = createRendered(withPicker, 900)
         verify(!b.titleItem.visible)
         verify(b.leading.visible)
+    }
+
+    // ----- a theme's gradients -----
+
+    Component {
+        id: page
+        LogosSurface { slot: "background"; anchors.fill: parent; z: -1 }
+    }
+
+    // The bar continues a page painting the "background" gradient, and keeps
+    // its solid colour on a page that does not.
+    function test_bar_follows_the_page() {
+        verify(ThemeManager.select("test.gradient"))
+        const b = createRendered(pageBar, 900)
+        verify(!b.background.hasGradient)
+        compare(b.background.color, Theme.palette.background)
+        const p = createTemporaryObject(page, root)
+        verify(b.background.hasGradient)
+        p.destroy()
+        tryVerify(() => !b.background.hasGradient)
     }
 }

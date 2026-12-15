@@ -1,7 +1,9 @@
 import QtQuick
 import QtTest
 
+import Logos.Theme
 import Logos.Controls
+import LogosTests
 
 TestCase {
     name: "LogosProgressBar"
@@ -20,6 +22,10 @@ TestCase {
     function init() {
         bar.value = 0.5
         bar.indeterminate = false
+    }
+
+    function cleanup() {
+        ThemeManager.select("dark")
     }
 
     function test_aliases_resolve() {
@@ -55,4 +61,18 @@ TestCase {
                    "determinate fill must start at the left edge")
     }
 
+    // ----- a theme's gradients -----
+
+    function test_fill_takes_the_themes_gradient() {
+        verify(!bar.fillItem.hasGradient)
+        verify(ThemeManager.select("test.gradient"))
+        verify(bar.fillItem.hasGradient)
+        bar.indeterminate = true
+        verify(bar.fillItem.hasGradient)
+        // An app's own colour is kept.
+        bar.fillColor = "#336699"
+        verify(!bar.fillItem.hasGradient)
+        bar.fillColor = Qt.binding(() => Theme.palette.primary)
+        verify(bar.fillItem.hasGradient)
+    }
 }
