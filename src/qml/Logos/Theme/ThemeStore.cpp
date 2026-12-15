@@ -275,6 +275,11 @@ void warnUnknownKeys(const QJsonObject& doc, QStringList& warnings)
     }
 }
 
+// Light and High contrast ship inside the library, beside Dark (QML's own).
+// Added before any host directory, so a file there with the same id can't
+// replace one.
+const QString kBuiltinDir = QStringLiteral(":/qt/qml/Logos/Theme/builtin");
+
 const QString kChoiceKey = QStringLiteral("theme");
 const QString kDensityKey = QStringLiteral("density");
 
@@ -302,9 +307,11 @@ Logos::ThemeStore* Logos::ThemeStore::instance()
 }
 
 Logos::ThemeStore::ThemeStore()
-    : m_saved(QStringLiteral("dark"))
+    : m_dirs{ kBuiltinDir }
+    , m_saved(QStringLiteral("dark"))
     , m_palette(darkPalette())
 {
+    rescan();
 }
 
 void Logos::ThemeStore::settle(const QString& shownBefore)
@@ -491,7 +498,7 @@ void Logos::ThemeStore::rescan()
                          qPrintable(result.value("errors").toStringList().join(QStringLiteral("; "))));
                 continue;
             }
-            const QVariantMap theme = result.value("theme").toMap();
+            QVariantMap theme = result.value("theme").toMap();
             const QString id = theme.value("id").toString();
             // <dir>/<id>/ only: installing and removing address a theme by id.
             if (sub.fileName() != id) {
@@ -505,6 +512,7 @@ void Logos::ThemeStore::rescan()
                 continue;
             }
             sources.insert(id, root);
+            theme.insert("builtin", root == kBuiltinDir);
             found << theme;
         }
     }

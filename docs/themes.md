@@ -42,6 +42,25 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
   accepted but not applied yet.
 - Files are limited to 64 KiB.
 
+## Built-in themes
+
+Two themes ship inside the design system, beside Dark, as theme files in
+`src/qml/Logos/Theme/builtin/`:
+
+| id | Name | Mode | What it is |
+|---|---|---|---|
+| `logos.light` | Light | light | Neutral greys. Its text colours (all but placeholder and muted, which are for hints and disabled text), the accent and the status colours are at least 4.5:1 on `background`, `backgroundSecondary`, `surface` and `surfaceRaised`, and a primary button's white label at least 5.2:1 |
+| `logos.high-contrast` | High contrast | dark | Dark's layout on black, with near-white text, light borders, solid status borders and a yellow focus ring. Every text colour, the accent and the status colours are at least 7:1 on those four, body text on every background and surface, hover and pressed included, and a primary button's label is black. It sets only what differs from Dark |
+
+`tst_ThemeRegistry` checks those ratios, so a colour change that breaks one
+fails the tests.
+
+- They are listed before any installed theme, with `builtin` true in
+  `Theme.themeInfo`, in every view, with or without a `ThemeManager`.
+- They can't be removed, and a file with one of their ids can't replace them:
+  installing it is refused, and a copy already in a themes directory is
+  skipped with a warning.
+
 ## Hosting themes
 
 Themes are the host's business; QML can read them but not change them. The
@@ -74,7 +93,8 @@ view->rootContext()->setContextProperty("themeManager", themes);
 
 `Logos::ThemeStore` holds the themes and the current one once per process.
 More directories can be added with `ThemeStore::instance()->addDirectory()`;
-for a repeated id the directory added first wins. Each theme lives in a folder
+for a repeated id the directory added first wins, and the built-in themes'
+comes before all of them. Each theme lives in a folder
 named after its id, `<dir>/<id>/theme.json`; other folders, and symlinked
 folders and files, are skipped.
 
@@ -123,7 +143,8 @@ critical `logos.theme` error.
   Raw colours are `Theme.colors` (`Theme.palette.colors` is the same).
 - `ThemeRegistry.paletteOf(id)` is a theme's colours without switching to it,
   for previews.
-- `Theme.themeNames` lists Dark plus every installed theme, and
-  `Theme.themeInfo[id]` gives its `name`, `author` and `mode`.
+- `Theme.themeNames` lists Dark, the built-in themes, then every installed
+  theme, and `Theme.themeInfo[id]` gives its `name`, `author`, `mode` and
+  `builtin` (true for Dark and the built-in themes, which can't be removed).
 - If the saved theme is no longer installed, Dark is shown; the choice is
   kept, so the theme comes back with its file.

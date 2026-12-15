@@ -54,6 +54,12 @@ public:
             QDir(dir.filePath(sub)).removeRecursively();
         Logos::ThemeStore::instance()->rescan();
     }
+    // A built-in theme's file as it ships, to parse it strictly.
+    Q_INVOKABLE QString builtinDocument(const QString& id) const
+    {
+        QFile f(QStringLiteral(":/qt/qml/Logos/Theme/builtin/%1/theme.json").arg(id));
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    }
     Q_INVOKABLE QStringList metricTokens() const { return Logos::ThemeStore::metricTokens(); }
     Q_INVOKABLE int metric(const QString& token) const { return Logos::ThemeStore::metric(token); }
     Q_INVOKABLE QString savedTheme() const

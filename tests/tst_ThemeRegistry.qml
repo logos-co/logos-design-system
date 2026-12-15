@@ -192,6 +192,144 @@ TestCase {
         verify(!findTheme("test.outside"))
     }
 
+    // ----- built-in themes -----
+
+    readonly property var builtinIds: ["logos.light", "logos.high-contrast"]
+
+    // Light and High contrast ship in the library, listed before any other
+    // theme and marked built in, so Settings offers no Remove for them.
+    function test_builtin_themes_are_listed_first() {
+        var light = findTheme("logos.light")
+        verify(light, "logos.light not found")
+        compare(light.name, "Light")
+        compare(light.mode, "light")
+        verify(light.builtin)
+        var contrast = findTheme("logos.high-contrast")
+        verify(contrast, "logos.high-contrast not found")
+        compare(contrast.mode, "dark")
+        verify(contrast.builtin)
+        verify(!findTheme("test.partial").builtin)
+
+        compare(Theme.themeInfo["logos.light"].builtin, true)
+        compare(Theme.themeInfo["logos.high-contrast"].builtin, true)
+        compare(Theme.themeInfo["test.partial"].builtin, false)
+        var names = Theme.themeNames
+        compare(names[0], "dark")
+        for (var i = 0; i < builtinIds.length; ++i)
+            verify(names.indexOf(builtinIds[i]) > 0
+                   && names.indexOf(builtinIds[i]) < names.indexOf("test.partial"), builtinIds[i])
+    }
+
+    // Loading is lenient: a typo in a shipped file would drop that colour
+    // silently (or all of Light). Strictly, with nothing to warn about.
+    function test_builtin_files_are_clean() {
+        for (var i = 0; i < builtinIds.length; ++i) {
+            var doc = ThemeTestHelper.builtinDocument(builtinIds[i])
+            verify(doc.length > 0, builtinIds[i] + " is not in the library")
+            var r = ThemeTestHelper.parse(doc, true)
+            verify(r.ok, builtinIds[i] + ": " + r.errors.join("; "))
+            compare(r.warnings.length, 0, builtinIds[i] + ": " + r.warnings.join("; "))
+            compare(r.theme.id, builtinIds[i])
+        }
+    }
+
+    // fixtures/themes has its own logos.high-contrast; the built-in one wins.
+    function test_builtin_themes_cannot_be_replaced() {
+        compare(findTheme("logos.high-contrast").name, "High contrast")
+        compare(ThemeRegistry.paletteOf("logos.high-contrast").background.toString(), "#000000")
+        var r = ThemeManager.install(installPath("builtin.theme.json"))
+        verify(!r.ok)
+        verify(r.errors.join(" ").indexOf("logos.light") >= 0)
+        compare(Theme.themeInfo["logos.light"].name, "Light")
+    }
+
+    function test_builtin_themes_cannot_be_removed() {
+        for (var i = 0; i < builtinIds.length; ++i) {
+            var r = ThemeManager.remove(builtinIds[i])
+            verify(!r.ok, builtinIds[i])
+            verify(r.errors.join(" ").indexOf("built in") >= 0)
+            verify(findTheme(builtinIds[i]))
+        }
+    }
+
+    // High contrast sets only what differs; the rest is Dark's.
+    function test_high_contrast_falls_back_to_dark() {
+        verify(ThemeManager.select("logos.high-contrast"))
+        verify(Theme.isDark)
+        compare(Theme.palette.background.toString(), "#000000")
+        verify(Qt.colorEqual(Theme.palette.success, Theme.darkTheme.success))
+        verify(Qt.colorEqual(Theme.palette.text, Theme.darkTheme.text))
+        verify(ThemeManager.select("logos.light"))
+        verify(!Theme.isDark)
+        ThemeManager.select("dark")
+    }
+
+    // `c` drawn over `ground`, for translucent colours.
+    function composite(c, ground) {
+        return { r: c.r * c.a + ground.r * (1 - c.a), g: c.g * c.a + ground.g * (1 - c.a),
+                 b: c.b * c.a + ground.b * (1 - c.a) }
+    }
+
+    // WCAG contrast of two opaque colours.
+    function contrast(a, b) {
+        function channel(c) {
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        function luminance(c) {
+            return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+        }
+        var la = luminance(a), lb = luminance(b)
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+    }
+
+    // What the built-in themes are for: Light's text reads at WCAG AA
+    // (4.5:1), High contrast's at AAA (7:1), on the backgrounds and surfaces
+    // most text sits on, and so does a primary button's label in every state.
+    function test_builtin_themes_contrast_data() {
+        var light = ["text", "textSecondary", "textSubtle", "textTertiary",
+                     "primary", "primaryHover", "success", "error", "warning", "info"]
+        return [
+            { tag: "light", id: "logos.light", min: 4.5, text: light,
+              grounds: ["background", "backgroundSecondary", "surface", "surfaceRaised"] },
+            { tag: "high-contrast", id: "logos.high-contrast", min: 7,
+              text: light.concat(["textPlaceholder", "textMuted"]),
+              grounds: ["background", "backgroundSecondary", "surface", "surfaceRaised"] },
+        ]
+    }
+
+    function test_builtin_themes_contrast(data) {
+        var p = ThemeRegistry.paletteOf(data.id)
+        for (var i = 0; i < data.text.length; ++i) {
+            for (var j = 0; j < data.grounds.length; ++j) {
+                var ratio = contrast(p[data.text[i]], p[data.grounds[j]])
+                verify(ratio >= data.min, data.text[i] + " on " + data.grounds[j] + ": "
+                       + ratio.toFixed(2) + ":1, under " + data.min + ":1")
+            }
+        }
+        // High contrast's body text stays at 7:1 on every ground, hover and
+        // pressed included.
+        if (data.id === "logos.high-contrast") {
+            var body = ["text", "textSecondary", "textSubtle", "textTertiary"]
+            var all = ThemeRegistry.paletteTokens.filter(function(t) {
+                return t.indexOf("background") === 0 || t.indexOf("surface") === 0
+                       || t === "hover" || t === "pressed"
+            })
+            for (var b = 0; b < body.length; ++b) {
+                for (var g = 0; g < all.length; ++g) {
+                    var ground = composite(p[all[g]], p.background)
+                    var r = contrast(p[body[b]], ground)
+                    verify(r >= 7, body[b] + " on " + all[g] + ": " + r.toFixed(2) + ":1, under 7:1")
+                }
+            }
+        }
+        var states = ["primary", "primaryHover", "primaryPressed"]
+        for (var k = 0; k < states.length; ++k) {
+            var label = contrast(p.primaryForeground, p[states[k]])
+            verify(label >= data.min, "primaryForeground on " + states[k] + ": "
+                   + label.toFixed(2) + ":1, under " + data.min + ":1")
+        }
+    }
+
     // ----- Theme.qml -----
 
     function test_dark_is_the_default() {
@@ -221,7 +359,7 @@ TestCase {
     // A host painting in C++ reads ThemeStore::color(); it must agree with QML.
     function test_cpp_colours_follow_the_current_theme() {
         var tokens = ThemeRegistry.paletteTokens
-        var themes = ["dark", "test.partial", "test.light"]
+        var themes = ["dark", "logos.light", "logos.high-contrast", "test.partial", "test.light"]
         for (var j = 0; j < themes.length; ++j) {
             verify(ThemeManager.select(themes[j]))
             for (var i = 0; i < tokens.length; ++i)
