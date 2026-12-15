@@ -440,4 +440,42 @@ TestCase {
         verify(Math.abs(centre - btn.height / 2) <= 1, "label centre " + centre + " in a " + btn.height + " px button")
         ThemeManager.setDensity("")
     }
+
+    // ----- a theme's gradients -----
+
+    Component {
+        id: primaryButton
+        LogosButton { text: "Go"; variant: LogosButton.Variant.Primary }
+    }
+
+    // Only an enabled Primary button takes the "primary" gradient.
+    function test_primary_takes_the_themes_gradient() {
+        verify(ThemeManager.select("test.gradient"))
+        const p = createTemporaryObject(primaryButton, root)
+        verify(p.backgroundItem.hasGradient)
+        compare(p.backgroundItem.border.width, 0)
+        verify(!btn.backgroundItem.hasGradient)
+        p.enabled = false
+        verify(!p.backgroundItem.hasGradient)
+        compare(p.backgroundItem.color, Theme.palette.backgroundMuted)
+        p.enabled = true
+        verify(ThemeManager.select("dark"))
+        verify(!p.backgroundItem.hasGradient)
+        compare(p.backgroundItem.border.width, Theme.size.borderWidth)
+    }
+
+    // Over the gradient, hover and press tint it; the focus ring stays.
+    function test_hover_and_press_tint_the_gradient() {
+        verify(ThemeManager.select("test.gradient"))
+        const p = createTemporaryObject(primaryButton, root, { x: 10, y: 10 })
+        waitForRendering(p)
+        compare(p.backgroundItem.stateLayer.a, 0)
+        mouseMove(p, p.width / 2, p.height / 2)
+        tryVerify(() => Math.abs(p.backgroundItem.stateLayer.a - 0.08) < 0.01)
+        compare(p.backgroundItem.border.width, Theme.size.borderWidth)
+        compare(p.backgroundItem.border.color, Theme.palette.overlayOrange)
+        mousePress(p, p.width / 2, p.height / 2)
+        tryVerify(() => Math.abs(p.backgroundItem.stateLayer.a - 0.12) < 0.01)
+        mouseRelease(p, p.width / 2, p.height / 2)
+    }
 }

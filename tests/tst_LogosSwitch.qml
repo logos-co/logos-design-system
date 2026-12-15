@@ -199,4 +199,21 @@ TestCase {
         verify(c.labelItem.leftPadding + c.labelItem.contentWidth <= c.availableWidth + 0.5,
                "inside the control")
     }
+
+    // ----- a theme's gradients -----
+
+    function test_on_track_takes_the_themes_gradient() {
+        verify(ThemeManager.select("test.gradient"))
+        verify(!sw.indicatorItem.hasGradient)
+        sw.checked = true
+        verify(sw.indicatorItem.hasGradient)
+        sw.enabled = false
+        verify(!sw.indicatorItem.hasGradient)
+        sw.enabled = true
+        // An app's own colour is kept.
+        sw.trackColorOn = "#336699"
+        verify(!sw.indicatorItem.hasGradient)
+        sw.trackColorOn = Qt.binding(() => Theme.palette.primary)
+        verify(sw.indicatorItem.hasGradient)
+    }
 }

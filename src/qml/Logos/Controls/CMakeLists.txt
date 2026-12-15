@@ -86,6 +86,7 @@ qt_add_qml_module(logos_controls_qml
         LogosQrCode.qml
         qrcodegen.js
         LogosAccountItem.qml
+        LogosSurface.qml
 )
 
 target_link_libraries(logos_controls_qml PRIVATE logos_theme_qml logos_icons_qml Qt6::Quick)

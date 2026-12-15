@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "id": "storybook.gradient",
+  "name": "Gradient example",
+  "author": "Logos design system",
+  "mode": "dark",
+  "palette": {
+    "background": "#14102A",
+    "primary": "#FF7A7C",
+    "primaryHover": "#FF9294",
+    "primaryPressed": "#E5646A"
+  },
+  "gradients": {
+    "background": {
+      "type": "linear",
+      "angle": 120,
+      "stops": [[0, "#2A1F5C"], [0.55, "#14102A"], [1, "#07060F"]]
+    },
+    "primary": {
+      "type": "linear",
+      "angle": 0,
+      "stops": [[0, "#FFB36B"], [1, "#FF5E8A"]]
+    }
+  }
+}

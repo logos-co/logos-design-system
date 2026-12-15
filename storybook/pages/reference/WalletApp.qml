@@ -9,8 +9,9 @@ import Logos.Layouts
 // phone to a desktop. Each section is one pattern of docs/responsive.md: a
 // dashboard, a table with its rows' detail, a form and settings. A section
 // that goes a level deeper says so with canGoBack, backTitle and goBack(), and
-// the app's one back row goes up through it.
-Rectangle {
+// the app's one back row goes up through it. The root paints the page, with
+// a theme's background gradient where it has one (docs/themes.md).
+LogosSurface {
     id: root
 
     readonly property alias sectionsItem: sections
@@ -20,6 +21,7 @@ Rectangle {
     readonly property alias settingsItem: settings
     readonly property alias toastItem: toast
 
+    slot: "background"
     color: Theme.palette.background
 
     QtObject {

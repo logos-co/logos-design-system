@@ -8,6 +8,7 @@ ThemeRegistry::ThemeRegistry(QObject* parent)
     connect(store, &Logos::ThemeStore::themesChanged, this, &ThemeRegistry::themesChanged);
     connect(store, &Logos::ThemeStore::currentChanged, this, &ThemeRegistry::currentChanged);
     connect(store, &Logos::ThemeStore::paletteChanged, this, &ThemeRegistry::paletteChanged);
+    connect(store, &Logos::ThemeStore::gradientsChanged, this, &ThemeRegistry::gradientsChanged);
     connect(store, &Logos::ThemeStore::densityChanged, this, &ThemeRegistry::densityChanged);
 }
 
@@ -31,6 +32,16 @@ QVariantMap ThemeRegistry::palette() const
     return Logos::ThemeStore::instance()->palette();
 }
 
+QVariantMap ThemeRegistry::gradients() const
+{
+    return Logos::ThemeStore::instance()->gradients();
+}
+
+QStringList ThemeRegistry::gradientSlots() const
+{
+    return Logos::ThemeStore::gradientSlots();
+}
+
 QString ThemeRegistry::density() const
 {
     return Logos::ThemeStore::instance()->density();
@@ -39,4 +50,9 @@ QString ThemeRegistry::density() const
 QVariantMap ThemeRegistry::paletteOf(const QString& id) const
 {
     return Logos::ThemeStore::instance()->palette(id);
+}
+
+QVariantMap ThemeRegistry::gradientsOf(const QString& id) const
+{
+    return Logos::ThemeStore::instance()->gradients(id);
 }

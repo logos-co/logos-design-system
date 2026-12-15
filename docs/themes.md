@@ -26,6 +26,7 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 | `name`, `author` | Required. 1 to 40 characters, without `<`, `>`, `&` or control characters. |
 | `mode` | Required. `"dark"` or `"light"`; read by `Theme.isDark`. |
 | `palette` | Any of Dark's colour names (`ThemeRegistry.paletteTokens`), each `"#RRGGBB"` or `"#RRGGBBAA"` (alpha last). |
+| `gradients` | Optional. See [Gradients](#gradients). |
 
 - A dark theme may set only some colours; the rest come from Dark.
 - A light theme must set every colour, since Dark's would not fit it.
@@ -33,7 +34,8 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
   follow `primary` and `borderTertiary`.
 - `primaryForeground` is the colour of text and icons on `primary` (a primary
   button's label, a checkmark). Unless set, a theme that sets `primary` gets
-  black or white, whichever reads better on it.
+  black or white, whichever reads better on it (on every stop of a `primary`
+  gradient, if it has one).
 - Installing is strict: a bad value for a known colour fails it. A file that
   is already installed loads leniently: such a colour is dropped with a
   warning and comes from Dark.
@@ -41,6 +43,76 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
   for a newer format still installs. `spacing`, `radius` and `typography` are
   accepted but not applied yet.
 - Files are limited to 64 KiB.
+
+## Gradients
+
+A theme may paint two slots with a gradient instead of a colour. The built-in
+themes have none, and a theme's gradients are its own: none comes from Dark.
+
+```json
+"gradients": {
+  "background": { "type": "linear", "angle": 90,
+                  "stops": [[0, "#201848"], [1, "#000000"]] },
+  "primary":    { "type": "radial", "center": [0.2, 0.3],
+                  "stops": [[0, "#FFB36B"], [0.6, "#FF5E8A"], [1, "#C2185B"]] }
+}
+```
+
+| Slot | Paints | Spans |
+|---|---|---|
+| `background` | A page, and the parts in the page's colour on top of it: `LogosPageBar`, the panel of `LogosSidePanel`. | The window, so every part painting it lines up. |
+| `primary` | A high-emphasis fill: an enabled Primary `LogosButton`, a `LogosSwitch` that is on, the filled part of `LogosSlider` and `LogosProgressBar`. Not where an app gave the control a colour other than `primary`. | The item. |
+
+Everything else stays flat: cards, fields, tabs, menus, a disabled control.
+These are the two places apps that theme with gradients use them (a backdrop
+and the main action's colour); a gradient on every surface makes them all look
+the same.
+
+| Field | Rule |
+|---|---|
+| `type` | Required. `"linear"` or `"radial"`. |
+| `stops` | Required. 2 to 8 `[position, colour]` pairs: position 0 to 1 (a number, or a numeric string), colour as in `palette`. Read in order of position. |
+| `angle` | Linear. Degrees: 0 runs left to right, 90 (the default) top to bottom. Not CSS's angles, where 0 points up. |
+| `center` | Radial. `[x, y]`, each 0 to 1 of the area; default `[0.5, 0.5]`. |
+| `radius` | Radial. A share of the area's longer side, 0.1 to 3; default 1. |
+
+- Set the palette colour under each slot to match it (`background`,
+  `primary`): it is what the rest of the UI draws with, what a host's C++
+  chrome reads, and what shows where a control isn't drawn with the gradient.
+- To let the `background` gradient show through cards and panels, give
+  `backgroundSecondary` and the like an alpha (`#RRGGBBAA`).
+- Installing warns where `text` on `background`, or `primaryForeground` on
+  `primary`, falls below 3:1 at any stop (a stop with alpha counted over the
+  palette's `background`). `primaryForeground` is also checked on the
+  palette's `primary`, which a checkbox still fills with.
+- A gradient that can't be drawn (a wrong type, fewer than 2 or more than 8
+  stops, a bad colour) fails an install, and is dropped with a warning when an
+  installed file loads. Numbers out of range are clamped with a warning. An
+  unknown slot is ignored with a warning, so a theme made for a newer format
+  still installs.
+
+### Drawing them in QML
+
+`LogosSurface` is an `Item` that draws like a `Rectangle` with `color`,
+`radius`, `border.width` and `border.color` (none of Rectangle's other
+properties), or with the theme's gradient for its `slot` where there is one:
+
+```qml
+LogosSurface {
+    anchors.fill: parent
+    slot: "background"
+    color: Theme.palette.background
+}
+```
+
+- A view paints the page with it to take the `background` gradient. The page
+  bar and side panel follow the page (`followsPage`): they show the gradient
+  only while a page in the same view does, so on a page that is still a plain
+  `Rectangle` they stay solid.
+- `stateLayer` is a colour laid over the gradient for hover or press, as
+  `LogosButton` does with `primaryForeground` at 8% and 12%.
+- `Theme.gradients` is the current theme's gradients by slot, for drawing
+  them some other way; `ThemeRegistry.gradientsOf(id)` any theme's.
 
 ## Hosting themes
 
@@ -97,6 +169,24 @@ QObject::connect(store, &Logos::ThemeStore::paletteChanged, w, apply);
 - `palette(id)` resolves any theme the same way, current or not.
 - `paletteChanged()` fires on a switch and when the current theme is
   reinstalled with other colours.
+- `brush(slot, area, fallback)` is the current theme's gradient for `slot`
+  laid over `area`, else `fallback`. For `background`, pass the whole window,
+  so what C++ paints lines up with QML. `gradients()` and `gradientsChanged()`
+  as for the palette.
+
+### One window from several views
+
+A host that builds one window from several views, as Basecamp's sidebar and
+tabs, tells each view where it sits, so the `background` gradient runs across
+the window instead of restarting in each view:
+
+```cpp
+Logos::ThemeManager::placeView(widget->rootObject(),
+                               widget->mapTo(window, QPoint(0, 0)), window->size());
+```
+
+Call it again when the view moves or the window resizes. A view that is its
+own window needs nothing.
 
 Sizes come from the same header, so QSS and widgets use the same numbers as
 `Theme.spacing`, `Theme.size` and `Theme.typography`:

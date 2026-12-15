@@ -76,7 +76,10 @@ Control {
     leftPadding: phone ? Theme.spacing.tiny : Theme.pageMargin(width)
     rightPadding: phone ? Theme.spacing.tiny : Theme.pageMargin(width)
 
-    background: Rectangle {
+    // Continues a page's "background" gradient (LogosSurface.followsPage).
+    background: LogosSurface {
+        slot: "background"
+        followsPage: true
         color: Theme.palette.background
 
         Rectangle {

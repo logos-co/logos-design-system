@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QObject>
+#include <QPointF>
+#include <QSizeF>
 #include <QString>
 #include <QUrl>
 #include <QVariantMap>
@@ -49,6 +51,13 @@ public:
     // once per view, with the root item the view sizes to. A QQuickWidget's
     // window is offscreen: its host sets the safe area itself.
     static void followViewWidth(QQuickItem* viewRoot);
+
+    // For a host that builds one window from several views, as Basecamp's
+    // sidebar and tabs: where `viewRoot`'s view sits in that window, and the
+    // window's size (Theme.windowOffset, Theme.windowSize), so a background
+    // gradient runs across the whole window instead of restarting in each
+    // view. Call again whenever either changes.
+    static void placeView(QQuickItem* viewRoot, const QPointF& offset, const QSizeF& windowSize);
 
 private:
     QString m_dir;

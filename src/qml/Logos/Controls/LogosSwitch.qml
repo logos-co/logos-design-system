@@ -49,8 +49,12 @@ Switch {
             border.color: Theme.palette.focus
         }
 
-        Rectangle {
+        // The theme's "primary" gradient while on, unless the app chose
+        // trackColorOn.
+        LogosSurface {
             id: track
+            slot: root.enabled && root.checked && Qt.colorEqual(root.trackColorOn, Theme.palette.primary)
+                  ? "primary" : ""
             anchors.centerIn: parent
             width: Theme.controls.toggle.trackWidth
             height: Theme.controls.toggle.trackHeight

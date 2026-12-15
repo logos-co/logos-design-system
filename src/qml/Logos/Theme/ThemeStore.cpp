@@ -5,14 +5,19 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QLoggingCategory>
 #include <QRegularExpression>
 #include <QSet>
+#include <QLinearGradient>
+#include <QRadialGradient>
 #include <QSettings>
+#include <QtMath>
 
+#include <algorithm>
 #include <cmath>
 
 Q_LOGGING_CATEGORY(lcTheme, "logos.theme")
@@ -146,16 +151,31 @@ const Derived kDerived[] = {
     { "borderTertiaryMuted", "borderTertiary", 0.2 },
 };
 
-// Black or white, whichever reads better on `background` (WCAG contrast).
-QColor readableOn(const QColor& background)
+// WCAG relative luminance and contrast ratio, alpha ignored.
+double luminance(const QColor& c)
 {
-    auto linear = [](double c) {
-        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    auto linear = [](double v) {
+        return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
     };
-    const double l = 0.2126 * linear(background.redF()) + 0.7152 * linear(background.greenF())
-                   + 0.0722 * linear(background.blueF());
-    // Contrast with black is (l + 0.05) / 0.05, with white 1.05 / (l + 0.05).
-    return (l + 0.05) * (l + 0.05) > 0.05 * 1.05 ? QColor(Qt::black) : QColor(Qt::white);
+    return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF()) + 0.0722 * linear(c.blueF());
+}
+
+double contrast(const QColor& a, const QColor& b)
+{
+    const double la = luminance(a), lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+// Black or white, whichever reads better on every one of `backgrounds`: the
+// one whose worst contrast is higher.
+QColor readableOn(const QList<QColor>& backgrounds)
+{
+    double black = 21, white = 21;
+    for (const QColor& c : backgrounds) {
+        black = std::min(black, contrast(c, Qt::black));
+        white = std::min(white, contrast(c, Qt::white));
+    }
+    return black > white ? QColor(Qt::black) : QColor(Qt::white);
 }
 
 // "#RRGGBB" or "#RRGGBBAA" (CSS order; Qt's own string form is #AARRGGBB).
@@ -255,16 +275,183 @@ QVariantMap readPalette(const QJsonObject& doc, bool strict, QStringList& errors
             palette.insert(token, c);
         }
     }
-    // Dark's white would be unreadable on a light primary.
-    if (!palette.contains("primaryForeground") && palette.contains("primary"))
-        palette.insert("primaryForeground", readableOn(palette.value("primary").value<QColor>()));
     return palette;
+}
+
+bool readNumber(const QJsonValue& v, double* out)
+{
+    bool ok = v.isDouble();
+    *out = ok ? v.toDouble() : v.isString() ? v.toString().toDouble(&ok) : 0;
+    return ok && std::isfinite(*out);
+}
+
+double clamped(double v, double lo, double hi, const QString& at, QStringList& warnings)
+{
+    if (v >= lo && v <= hi)
+        return v;
+    warnings << QStringLiteral("'%1' %2 is outside %3 to %4; clamped").arg(at).arg(v).arg(lo).arg(hi);
+    return std::clamp(v, lo, hi);
+}
+
+// One slot's gradient as { type, stops: [{ position, color }], angle } or
+// { type, stops, center: [x, y], radius }; empty, with `problem` set, if it
+// can't be drawn. Numbers out of range are clamped with a warning.
+QVariantMap readGradient(const QJsonValue& value, const QString& at, QString* problem,
+                         QStringList& warnings)
+{
+    const QJsonObject g = value.toObject();
+    const QString type = g.value("type").toString();
+    const QJsonArray raw = g.value("stops").toArray();
+    if (!value.isObject())
+        *problem = QStringLiteral("is not an object");
+    else if (type != QLatin1String("linear") && type != QLatin1String("radial"))
+        *problem = QStringLiteral("'type' must be \"linear\" or \"radial\"");
+    else if (!g.value("stops").isArray() || raw.size() < Logos::ThemeStore::minGradientStops
+             || raw.size() > Logos::ThemeStore::maxGradientStops)
+        *problem = QStringLiteral("needs %1 to %2 stops")
+                       .arg(Logos::ThemeStore::minGradientStops).arg(Logos::ThemeStore::maxGradientStops);
+    if (!problem->isEmpty())
+        return {};
+
+    QVariantList stops;
+    for (const QJsonValue& sv : raw) {
+        const QJsonArray pair = sv.toArray();
+        double position = 0;
+        QColor c;
+        if (pair.size() != 2 || !readNumber(pair.at(0), &position) || !pair.at(1).isString()
+            || !parseColor(pair.at(1).toString(), &c)) {
+            *problem = QStringLiteral("each stop must be [position, \"#RRGGBB\" or \"#RRGGBBAA\"]");
+            return {};
+        }
+        stops << QVariantMap{ { "position", clamped(position, 0, 1, at + ".stops", warnings) },
+                              { "color", c } };
+    }
+    std::stable_sort(stops.begin(), stops.end(), [](const QVariant& a, const QVariant& b) {
+        return a.toMap().value("position").toDouble() < b.toMap().value("position").toDouble();
+    });
+
+    QVariantMap out{ { "type", type }, { "stops", stops } };
+    if (type == QLatin1String("linear")) {
+        double angle = 90;
+        if (g.contains("angle") && !readNumber(g.value("angle"), &angle)) {
+            *problem = QStringLiteral("'angle' must be a number of degrees");
+            return {};
+        }
+        angle = std::fmod(angle, 360.0);
+        out.insert("angle", angle < 0 ? angle + 360 : angle);
+        return out;
+    }
+    const QJsonArray center = g.value("center").toArray();
+    double cx = 0.5, cy = 0.5, radius = 1;
+    if (g.contains("center") && (center.size() != 2 || !readNumber(center.at(0), &cx)
+                                 || !readNumber(center.at(1), &cy))) {
+        *problem = QStringLiteral("'center' must be [x, y]");
+        return {};
+    }
+    if (g.contains("radius") && !readNumber(g.value("radius"), &radius)) {
+        *problem = QStringLiteral("'radius' must be a number");
+        return {};
+    }
+    out.insert("center", QVariantList{ clamped(cx, 0, 1, at + ".center", warnings),
+                                       clamped(cy, 0, 1, at + ".center", warnings) });
+    out.insert("radius", clamped(radius, 0.1, 3, at + ".radius", warnings));
+    return out;
+}
+
+// The slots' gradients. Like colours: a gradient that can't be drawn is an
+// error when strict, else dropped with a warning; an unknown slot is always a
+// warning. They are the theme's own: none comes from Dark.
+QVariantMap readGradients(const QJsonObject& doc, bool strict, QStringList& errors,
+                          QStringList& warnings)
+{
+    QVariantMap gradients;
+    const QJsonValue gv = doc.value("gradients");
+    if (!gv.isUndefined() && !gv.isObject()) {
+        if (strict)
+            errors << QStringLiteral("'gradients' is not an object");
+        else
+            warnings << QStringLiteral("'gradients' is not an object; ignored");
+    }
+    const QJsonObject gobj = gv.toObject();
+    for (auto it = gobj.begin(); it != gobj.end(); ++it) {
+        const QString at = QStringLiteral("gradients.%1").arg(it.key());
+        if (!Logos::ThemeStore::gradientSlots().contains(it.key())) {
+            warnings << QStringLiteral("unknown slot '%1' ignored").arg(at);
+            continue;
+        }
+        QString problem;
+        const QVariantMap g = readGradient(it.value(), at, &problem, warnings);
+        if (!problem.isEmpty()) {
+            const QString msg = QStringLiteral("'%1' %2").arg(at, problem);
+            (strict ? errors : warnings) << (strict ? msg : msg + QStringLiteral("; ignored"));
+            continue;
+        }
+        gradients.insert(it.key(), g);
+    }
+    return gradients;
+}
+
+QColor resolved(const QVariantMap& palette, const QString& token)
+{
+    return (palette.contains(token) ? palette : darkPalette()).value(token).value<QColor>();
+}
+
+// `top` as drawn over the opaque `base`.
+QColor over(const QColor& top, const QColor& base)
+{
+    const double a = top.alphaF();
+    return QColor::fromRgbF(top.redF() * a + base.redF() * (1 - a),
+                            top.greenF() * a + base.greenF() * (1 - a),
+                            top.blueF() * a + base.blueF() * (1 - a));
+}
+
+// What a slot's foreground colour is drawn on, each with how a warning names
+// it: every stop, over the page; for "primary" also the palette's primary,
+// which a checkbox or a disabled control still fills with.
+QList<std::pair<QString, QColor>> surfacesOf(const QString& slot, const QVariantMap& gradient,
+                                             const QVariantMap& palette)
+{
+    const QColor page = resolved(palette, QStringLiteral("background"));
+    QList<std::pair<QString, QColor>> out;
+    for (const QVariant& s : gradient.value("stops").toList()) {
+        const QColor c = s.toMap().value("color").value<QColor>();
+        out.append({ QStringLiteral("'gradients.%1' at %2").arg(slot, c.name(QColor::HexRgb).toUpper()),
+                     over(c, page) });
+    }
+    if (slot == QLatin1String("primary"))
+        out.append({ QStringLiteral("'palette.primary'"), over(resolved(palette, slot), page) });
+    return out;
+}
+
+QList<QColor> coloursOf(const QList<std::pair<QString, QColor>>& surfaces)
+{
+    QList<QColor> colours;
+    for (const auto& s : surfaces)
+        colours << s.second;
+    return colours;
+}
+
+// A warning for each surface that a slot's foreground is hard to read on:
+// below 3:1, WCAG's minimum for large text and controls.
+void warnLowContrast(const QVariantMap& gradients, const QVariantMap& palette,
+                     QStringList& warnings)
+{
+    for (auto it = gradients.cbegin(); it != gradients.cend(); ++it) {
+        const QString on = Logos::ThemeStore::gradientForeground(it.key());
+        const QColor fg = resolved(palette, on);
+        for (const auto& [where, colour] : surfacesOf(it.key(), it.value().toMap(), palette)) {
+            const double ratio = contrast(fg, colour);
+            if (ratio < 3)
+                warnings << QStringLiteral("'palette.%1' is hard to read on %2 (%3:1)")
+                                .arg(on, where).arg(ratio, 0, 'f', 1);
+        }
+    }
 }
 
 void warnUnknownKeys(const QJsonObject& doc, QStringList& warnings)
 {
     static const QSet<QString> known = {
-        "$schema", "formatVersion", "id", "name", "author", "mode", "palette",
+        "$schema", "formatVersion", "id", "name", "author", "mode", "palette", "gradients",
     };
     static const QSet<QString> notApplied = { "spacing", "radius", "typography" };
     for (const QString& key : doc.keys()) {
@@ -278,7 +465,69 @@ void warnUnknownKeys(const QJsonObject& doc, QStringList& warnings)
 const QString kChoiceKey = QStringLiteral("theme");
 const QString kDensityKey = QStringLiteral("density");
 
+// The parts a theme may paint with a gradient, and the colour drawn on each,
+// which install checks against every stop.
+struct GradientSlot { const char* slot; const char* foreground; };
+const GradientSlot kGradientSlots[] = {
+    { "background", "text" },
+    { "primary", "primaryForeground" },
+};
+
 } // namespace
+
+QStringList Logos::ThemeStore::gradientSlots()
+{
+    QStringList l;
+    for (const GradientSlot& s : kGradientSlots)
+        l << QLatin1String(s.slot);
+    return l;
+}
+
+QString Logos::ThemeStore::gradientForeground(const QString& slot)
+{
+    for (const GradientSlot& s : kGradientSlots)
+        if (slot == QLatin1String(s.slot))
+            return QLatin1String(s.foreground);
+    return {};
+}
+
+QVariantMap Logos::ThemeStore::gradients(const QString& id) const
+{
+    for (const QVariant& t : m_themes) {
+        const QVariantMap theme = t.toMap();
+        if (theme.value("id").toString() == id)
+            return theme.value("gradients").toMap();
+    }
+    return {};
+}
+
+QBrush Logos::ThemeStore::brush(const QString& slot, const QRectF& area, const QColor& fallback) const
+{
+    const QVariantMap g = m_gradients.value(slot).toMap();
+    if (g.isEmpty() || area.isEmpty())
+        return QBrush(fallback);
+    QGradientStops stops;
+    for (const QVariant& s : g.value("stops").toList()) {
+        const QVariantMap stop = s.toMap();
+        stops << QGradientStop(stop.value("position").toDouble(), stop.value("color").value<QColor>());
+    }
+    if (g.value("type") == QLatin1String("radial")) {
+        const QVariantList c = g.value("center").toList();
+        QRadialGradient radial(area.x() + c.value(0).toDouble() * area.width(),
+                               area.y() + c.value(1).toDouble() * area.height(),
+                               g.value("radius").toDouble() * std::max(area.width(), area.height()));
+        radial.setStops(stops);
+        return QBrush(radial);
+    }
+    // 0° runs left to right, 90° top to bottom (not CSS's angles), through the
+    // centre and far enough to reach the corners.
+    const double rad = qDegreesToRadians(g.value("angle").toDouble());
+    const double half = (std::abs(area.width() * std::cos(rad)) + std::abs(area.height() * std::sin(rad))) / 2;
+    const QPointF centre = area.center(), d(std::cos(rad) * half, std::sin(rad) * half);
+    QLinearGradient linear(centre - d, centre + d);
+    linear.setStops(stops);
+    return QBrush(linear);
+}
 
 Logos::ThemeStore* Logos::ThemeStore::instance()
 {
@@ -309,13 +558,19 @@ Logos::ThemeStore::ThemeStore()
 
 void Logos::ThemeStore::settle(const QString& shownBefore)
 {
+    const QVariantMap paletteNow = palette(current());
+    const QVariantMap gradientsNow = gradients(current());
+    const bool paletteMoved = paletteNow != m_palette;
+    const bool gradientsMoved = gradientsNow != m_gradients;
+    // All new before any signal, so a slot for one reads the others' new state.
+    m_palette = paletteNow;
+    m_gradients = gradientsNow;
     if (current() != shownBefore)
         emit currentChanged();
-    const QVariantMap now = palette(current());
-    if (now != m_palette) {
-        m_palette = now;
+    if (paletteMoved)
         emit paletteChanged();
-    }
+    if (gradientsMoved)
+        emit gradientsChanged();
 }
 
 QVariantMap Logos::ThemeStore::palette(const QString& id) const
@@ -541,8 +796,19 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
     const QJsonObject doc = jd.object();
     QVariantMap theme = readIdentity(doc, errors, warnings);
     warnUnknownKeys(doc, warnings);
-    const QVariantMap palette = readPalette(doc, validation == Validation::Strict,
-                                            errors, warnings);
+    const bool strict = validation == Validation::Strict;
+    QVariantMap palette = readPalette(doc, strict, errors, warnings);
+    const QVariantMap gradients = readGradients(doc, strict, errors, warnings);
+    // Dark's white would be unreadable on a light primary, or a light end of
+    // its gradient.
+    if (!palette.contains("primaryForeground")) {
+        if (gradients.contains("primary"))
+            palette.insert("primaryForeground", readableOn(coloursOf(
+                surfacesOf(QStringLiteral("primary"), gradients.value("primary").toMap(), palette))));
+        else if (palette.contains("primary"))
+            palette.insert("primaryForeground", readableOn({ palette.value("primary").value<QColor>() }));
+    }
+    warnLowContrast(gradients, palette, warnings);
     // Gaps are filled from Dark, which would be unreadable in a light theme.
     if (theme.value("mode") == QLatin1String("light")) {
         QStringList missing;
@@ -554,5 +820,6 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
                           .arg(missing.join(QStringLiteral(", ")));
     }
     theme.insert("palette", palette);
+    theme.insert("gradients", gradients);
     return result(theme);
 }

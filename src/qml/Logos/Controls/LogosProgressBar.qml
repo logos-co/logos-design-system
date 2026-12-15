@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 import Logos.Theme
+import Logos.Controls
 
 ProgressBar {
     id: root
@@ -27,8 +28,10 @@ ProgressBar {
     }
 
     contentItem: Item {
-        Rectangle {
+        // The theme's "primary" gradient, unless the app chose fillColor.
+        LogosSurface {
             id: fill
+            slot: root.enabled && Qt.colorEqual(root.fillColor, Theme.palette.primary) ? "primary" : ""
             width: root.indeterminate ? parent.width * 0.3 : root.visualPosition * parent.width
             height: parent.height
             radius: root.fillRadius

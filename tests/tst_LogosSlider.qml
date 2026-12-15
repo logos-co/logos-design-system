@@ -26,6 +26,7 @@ TestCase {
 
     function cleanup() {
         ThemeManager.setDensity("")
+        ThemeManager.select("dark")
     }
 
     function test_aliases_resolve() {
@@ -62,5 +63,18 @@ TestCase {
 
     function test_desktop_row_hugs_the_handle() {
         verify(slider.implicitHeight < Theme.size.touchTarget)
+    }
+
+    // ----- a theme's gradients -----
+
+    function test_fill_takes_the_themes_gradient() {
+        verify(!slider.fillItem.hasGradient)
+        verify(ThemeManager.select("test.gradient"))
+        verify(slider.fillItem.hasGradient)
+        // An app's own colour is kept.
+        slider.fillColor = "#336699"
+        verify(!slider.fillItem.hasGradient)
+        slider.fillColor = Qt.binding(() => Theme.palette.primary)
+        verify(slider.fillItem.hasGradient)
     }
 }

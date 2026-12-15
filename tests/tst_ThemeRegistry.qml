@@ -8,6 +8,7 @@ import LogosTests
 // (the host's object, installing into a throwaway directory) and
 // ThemeTestHelper.
 TestCase {
+    id: tc
     name: "ThemeRegistry"
 
     function initTestCase() {
@@ -413,6 +414,220 @@ TestCase {
     function test_install_refuses_missing_and_remote_files() {
         verify(!ThemeManager.install(installPath("nope.json")).ok)
         verify(!ThemeManager.install("https://example.com/theme.json").ok)
+    }
+
+    // ----- gradients -----
+
+    function gradientDoc(gradients, palette) {
+        return minimalDoc({ gradients: gradients, palette: palette || {} })
+    }
+    function hasWarning(r, text) {
+        return r.warnings.join("\n").indexOf(text) >= 0
+    }
+
+    function test_gradient_slots() {
+        compare(ThemeRegistry.gradientSlots, ["background", "primary"])
+    }
+
+    function test_linear_gradient_is_read_sorted_with_defaults() {
+        var r = ThemeTestHelper.parse(gradientDoc({
+            background: { type: "linear", stops: [[1, "#000000"], ["0.5", "#808080"], [0, "#FFFFFF"]] },
+            primary: { type: "linear", angle: -270, stops: [[0, "#FF000080"], [1, "#00FF00"]] }
+        }))
+        verify(r.ok, r.errors.join("; "))
+        var bg = r.theme.gradients.background
+        compare(bg.type, "linear")
+        compare(bg.angle, 90)                   // top to bottom unless set
+        compare(bg.stops.length, 3)
+        compare(bg.stops[0].position, 0)
+        compare(bg.stops[0].color.toString(), "#ffffff")
+        compare(bg.stops[1].position, 0.5)      // a numeric string, as some editors write
+        compare(bg.stops[2].color.toString(), "#000000")
+        compare(r.theme.gradients.primary.angle, 90)
+        fuzzyCompare(r.theme.gradients.primary.stops[0].color.a, 128 / 255, 0.001)   // CSS order
+    }
+
+    function test_radial_gradient_defaults() {
+        var r = ThemeTestHelper.parse(gradientDoc({
+            background: { type: "radial", stops: [[0, "#FFFFFF"], [1, "#000000"]] }
+        }))
+        verify(r.ok)
+        var g = r.theme.gradients.background
+        compare(g.type, "radial")
+        compare(g.center, [0.5, 0.5])
+        compare(g.radius, 1)
+        compare(g.angle, undefined)
+    }
+
+    function test_gradient_numbers_out_of_range_are_clamped() {
+        var r = ThemeTestHelper.parse(gradientDoc({
+            background: { type: "radial", center: [2, -1], radius: 9,
+                          stops: [[-0.5, "#FFFFFF"], [1.5, "#000000"]] }
+        }), true)
+        verify(r.ok, r.errors.join("; "))
+        var g = r.theme.gradients.background
+        compare(g.center, [1, 0])
+        compare(g.radius, 3)
+        compare(g.stops[0].position, 0)
+        compare(g.stops[1].position, 1)
+        verify(hasWarning(r, "gradients.background.radius"), r.warnings.join("; "))
+        verify(hasWarning(r, "gradients.background.stops"), r.warnings.join("; "))
+    }
+
+    function test_undrawable_gradients_are_dropped_or_refused() {
+        var stops = [[0, "#FFFFFF"], [1, "#000000"]]
+        var nine = []
+        for (var i = 0; i < 9; ++i)
+            nine.push([i / 8, "#FFFFFF"])
+        var cases = [
+            "nope",
+            { type: "conic", stops: stops },
+            { stops: stops },
+            { type: "linear", stops: [[0, "#FFFFFF"]] },
+            { type: "linear", stops: nine },
+            { type: "linear", stops: [[0, "#FFFFFF", 1], [1, "#000000"]] },
+            { type: "linear", stops: [[0, "white"], [1, "#000000"]] },
+            { type: "linear", stops: [["start", "#FFFFFF"], [1, "#000000"]] },
+            { type: "linear", angle: "steep", stops: stops },
+            { type: "radial", center: [0.5], stops: stops },
+            { type: "radial", radius: "big", stops: stops },
+        ]
+        for (var j = 0; j < cases.length; ++j) {
+            var doc = gradientDoc({ primary: cases[j] })
+            var lenient = ThemeTestHelper.parse(doc)
+            verify(lenient.ok, "case " + j + ": " + lenient.errors.join("; "))
+            compare(lenient.theme.gradients.primary, undefined, "case " + j)
+            verify(hasWarning(lenient, "gradients.primary"), "case " + j)
+            var strict = ThemeTestHelper.parse(doc, true)
+            verify(!strict.ok, "case " + j + " must not install")
+            verify(strict.errors.join(" ").indexOf("gradients.primary") >= 0, "case " + j)
+        }
+    }
+
+    // A newer theme's slots still install; their gradients just aren't drawn.
+    function test_unknown_slot_is_a_warning() {
+        var doc = gradientDoc({ sidebar: { type: "linear", stops: [[0, "#FFFFFF"], [1, "#000000"]] } })
+        var strict = ThemeTestHelper.parse(doc, true)
+        verify(strict.ok, strict.errors.join("; "))
+        verify(hasWarning(strict, "gradients.sidebar"))
+        compare(Object.keys(strict.theme.gradients).length, 0)
+    }
+
+    function test_gradients_must_be_an_object() {
+        var doc = minimalDoc({ gradients: [1, 2] })
+        verify(!ThemeTestHelper.parse(doc, true).ok)
+        var lenient = ThemeTestHelper.parse(doc)
+        verify(lenient.ok)
+        verify(hasWarning(lenient, "'gradients' is not an object"))
+    }
+
+    function test_gradients_is_a_known_key() {
+        var r = ThemeTestHelper.parse(gradientDoc({}))
+        compare(r.warnings.length, 0, r.warnings.join("; "))
+    }
+
+    // The label sits on every part of a primary gradient, not on `primary`.
+    function test_primary_foreground_reads_on_every_stop() {
+        function fg(gradient, palette) {
+            return ThemeTestHelper.parse(gradientDoc({ primary: gradient }, palette)).theme.palette.primaryForeground
+        }
+        var light = { type: "linear", stops: [[0, "#FFFFFF"], [1, "#808080"]] }
+        var dark = { type: "linear", stops: [[0, "#C8460F"], [1, "#202020"]] }
+        compare(fg(light, { primary: "#C0C0C0" }).toString(), "#000000")
+        compare(fg(dark, { primary: "#802010" }).toString(), "#ffffff")
+        compare(fg(light, { primaryForeground: "#11111B" }).toString(), "#11111b")
+    }
+
+    // A checkbox still fills with the palette's primary: the label colour is
+    // chosen for it too, and a pair that can't work warns.
+    function test_primary_foreground_also_reads_on_palette_primary() {
+        var light = { type: "linear", stops: [[0, "#FFD6A5"], [1, "#FFC6FF"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ primary: light }, { primary: "#3A0CA3" }))
+        verify(r.ok)
+        verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'palette.primary'"),
+               r.warnings.join("; "))
+        // Without a gradient nothing new is checked.
+        var flat = ThemeTestHelper.parse(gradientDoc({}, { primary: "#3A0CA3" }))
+        compare(flat.warnings.length, 0, flat.warnings.join("; "))
+        compare(flat.theme.palette.primaryForeground.toString(), "#ffffff")
+    }
+
+    // A stop with alpha is read as it shows, over the page.
+    function test_translucent_stops_count_over_the_page() {
+        var clear = { type: "linear", stops: [[0, "#FFFFFF00"], [1, "#FFFFFF00"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ background: clear }, { background: "#000000" }))
+        verify(!hasWarning(r, "hard to read"), r.warnings.join("; "))
+        var lit = ThemeTestHelper.parse(gradientDoc({ background: clear }, { background: "#FFFFFF" }))
+        verify(hasWarning(lit, "'palette.text' is hard to read on 'gradients.background' at #FFFFFF"),
+               lit.warnings.join("; "))
+    }
+
+    function test_low_contrast_on_a_gradient_warns() {
+        // Dark's white text on a stop that is nearly white.
+        var r = ThemeTestHelper.parse(gradientDoc({
+            background: { type: "linear", stops: [[0, "#101010"], [1, "#F0F0F0"]] }
+        }))
+        verify(r.ok)
+        verify(hasWarning(r, "'palette.text' is hard to read on 'gradients.background' at #F0F0F0"),
+               r.warnings.join("; "))
+        verify(!hasWarning(r, "#101010"))
+        var own = ThemeTestHelper.parse(gradientDoc({
+            primary: { type: "linear", stops: [[0, "#FFFF00"], [1, "#202020"]] }
+        }, { primaryForeground: "#FFFFFF" }))
+        verify(hasWarning(own, "'palette.primaryForeground' is hard to read on 'gradients.primary' at #FFFF00"),
+               own.warnings.join("; "))
+    }
+
+    SignalSpy { id: gradientsSpy; target: ThemeRegistry; signalName: "gradientsChanged" }
+
+    // What a host repainting on paletteChanged gets from the store.
+    property var brushOnPaletteChange: null
+    Connections {
+        target: ThemeRegistry
+        function onPaletteChanged() {
+            tc.brushOnPaletteChange = ThemeTestHelper.storeBrush("background", 0, 0, 10, 10)
+        }
+    }
+
+    // A switch sets the palette and gradients before saying either changed.
+    function test_palette_signal_sees_the_new_gradients() {
+        verify(ThemeManager.select("test.gradient"))
+        compare(brushOnPaletteChange.type, "linear")
+        verify(ThemeManager.select("dark"))
+        compare(brushOnPaletteChange.solid.toString(), "#ff0000")
+        brushOnPaletteChange = null
+    }
+
+    function test_gradients_follow_the_current_theme() {
+        ThemeManager.select("dark")
+        compare(Object.keys(Theme.gradients).length, 0)
+        gradientsSpy.clear()
+        verify(ThemeManager.select("test.gradient"))
+        compare(gradientsSpy.count, 1)
+        compare(Theme.gradients.background.type, "linear")
+        compare(Theme.gradients.primary.stops[0].color.toString(), "#ffb36b")
+        // A theme without gradients has none: they never come from another theme.
+        verify(ThemeManager.select("test.partial"))
+        compare(Object.keys(Theme.gradients).length, 0)
+        compare(Object.keys(ThemeRegistry.gradientsOf("test.gradient")).length, 2)
+        compare(Object.keys(ThemeRegistry.gradientsOf("dark")).length, 0)
+        ThemeManager.select("dark")
+    }
+
+    // A host painting in C++ gets the same gradient, laid over the area it gives.
+    function test_cpp_brush_follows_the_gradient() {
+        verify(ThemeManager.select("test.gradient"))
+        var bg = ThemeTestHelper.storeBrush("background", 10, 20, 100, 200)
+        compare(bg.type, "linear")
+        compare(bg.start, Qt.point(60, 20))        // 90°: top to bottom
+        compare(bg.end, Qt.point(60, 220))
+        compare(bg.first.toString(), "#201848")
+        var primary = ThemeTestHelper.storeBrush("primary", 0, 0, 100, 50)
+        compare(primary.start, Qt.point(0, 25))    // 0°: left to right
+        compare(primary.end, Qt.point(100, 25))
+        compare(primary.stops, 2)
+        ThemeManager.select("dark")
+        compare(ThemeTestHelper.storeBrush("background", 0, 0, 100, 100).solid.toString(), "#ff0000")
     }
 
     // ----- what apps' QML can reach -----

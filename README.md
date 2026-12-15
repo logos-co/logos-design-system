@@ -23,7 +23,7 @@ nix flake check              # CI: build + test
 | `Sizes.qml` | Shared size scale: control heights (`controlXSmall:24` … `controlXLarge:44`), icon sizes, `borderWidth`, `focusWidth`, `touchTarget` |
 | `ControlTokens.qml` | Each control's own dimensions (`Theme.controls.button.height`, `Theme.controls.toggle.trackWidth`, …), defaulting to the shared scale where a value is shared; density scales the tappable ones |
 | `LayoutTokens.qml` | The `Logos.Layouts` types' dimensions (`Theme.layouts.pageBar.height`, `Theme.layouts.listDetail.desktopListWidth`, …) |
-| `ThemeStore`, `ThemeManager` (C++) | Installed `theme.json` files that recolour `Theme.palette`, from a directory the host chooses, and the density; only the host installs and switches. `ThemeManager::followViewWidth()` tells each view's engine its width. `ThemeRegistry` is QML's read-only view. See [docs/themes.md](docs/themes.md) |
+| `ThemeStore`, `ThemeManager` (C++) | Installed `theme.json` files that recolour `Theme.palette` and may add gradients (`Theme.gradients`), from a directory the host chooses, and the density; only the host installs and switches. `ThemeManager::followViewWidth()` tells each view's engine its width. `ThemeRegistry` is QML's read-only view. See [docs/themes.md](docs/themes.md) |
 
 ### `Logos.Controls` — themed components
 
@@ -32,6 +32,8 @@ Components are split into two groups. **Designed** controls have their final sty
 **Designed**: `LogosButton`, `LogosCheckbox`, `LogosComboBox`, `LogosIconButton`, `LogosPaginator`, `LogosSearchBar`, `LogosTabBar`, `LogosTabButton`, `LogosTable` + `LogosTableColumn`, `LogosText`, `LogosTextField`.
 
 **Placeholder**: `LogosAccountItem`, `LogosButtonRow`, `LogosDialog`, `LogosFrame`, `LogosGroupBox`, `LogosListRow`, `LogosMenu` + `LogosMenuItem`, `LogosProgressBar`, `LogosQrCode`, `LogosRadioButton`, `LogosScrollBar`, `LogosSearchToggle`, `LogosSegmentedControl`, `LogosSlider`, `LogosSpinBox`, `LogosSpinner`, `LogosStateView`, `LogosSwitch`, `LogosTextArea`, `LogosToolBar` + `LogosToolButton`.
+
+`LogosSurface` is the rectangle the others paint a theme's gradients with; a view paints its page with one to take the theme's background gradient. See [docs/themes.md](docs/themes.md#gradients).
 
 Text is plain by default: `LogosText`, and every control that draws its text with it, shows markup as written rather than rendering it, and so does `LogosToolTip`. Opt in with `textFormat: Text.StyledText` (bold, links, line breaks) where the text is your own; never for names, messages or anything else from outside the app.
 
@@ -118,7 +120,8 @@ import Logos.Theme
 import Logos.Controls
 import Logos.Layouts   // page bars and panes, if the page uses them
 
-Rectangle {
+LogosSurface {
+    slot: "background"   // a theme's background gradient, if it has one
     color: Theme.palette.background
     LogosButton {
         text: "Hello"

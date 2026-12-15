@@ -45,7 +45,8 @@ import Logos.Controls
 //
 // Read-only inspection aliases (for tests):
 //     mouseAreaItem     the MouseArea handling clicks/hover
-//     backgroundItem    the background Rectangle
+//     backgroundItem    the background LogosSurface: an enabled Primary
+//                       button takes the theme's "primary" gradient
 //     labelItem         the text label
 //     leadingIconItem   the LogosIcon before the label
 //     trailingIconItem  the LogosIcon after the label
@@ -112,6 +113,17 @@ LogosAbstractButton {
                 return Theme.palette.backgroundMuted
             return Theme.palette.backgroundSecondary
         }
+
+        // Hover and press over a gradient tint it with the label's colour,
+        // where a solid fill changes colour.
+        readonly property color stateLayer: {
+            const tint = Theme.palette.primaryForeground
+            if (root.pressed)
+                return Qt.rgba(tint.r, tint.g, tint.b, 0.12)
+            if (root.hovered || root.activeFocus)
+                return Qt.rgba(tint.r, tint.g, tint.b, 0.08)
+            return "transparent"
+        }
     }
 
     // Floors keep short labels ("OK") on a balanced pill, and hold the height
@@ -134,12 +146,15 @@ LogosAbstractButton {
 
     Accessible.name: root.text
 
-    background: Rectangle {
+    background: LogosSurface {
         id: bg
+        slot: root.enabled && root.variant === LogosButton.Variant.Primary ? "primary" : ""
         color: d.backgroundColor(root.enabled, root.variant, root.pressed,
                                  root.hovered, root.activeFocus)
+        stateLayer: d.stateLayer
         radius: root.radius
-        border.width: Theme.size.borderWidth
+        // A gradient has no edge colour of its own; the focus ring stays.
+        border.width: hasGradient && !root.isActive ? 0 : Theme.size.borderWidth
         border.color: {
             if (!root.enabled)
                 return Theme.palette.border

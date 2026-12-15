@@ -153,6 +153,20 @@ QtObject {
         return p
     }
 
+    // ===== GRADIENTS =====
+    // The current theme's gradients by slot (docs/themes.md); LogosSurface
+    // draws them. Empty under the built-in themes.
+    readonly property var gradients: _hasRegistry ? ThemeRegistry.gradients : ({})
+    // Where this view sits in the window it is part of, and that window's
+    // size, for a host that builds one window from several views
+    // (ThemeManager::placeView). A zero size means the view is the window.
+    property point windowOffset: Qt.point(0, 0)
+    property size windowSize: Qt.size(0, 0)
+    // Surfaces in this view painting the page's background slot; parts that
+    // continue the page (LogosSurface.followsPage) only show its gradient
+    // while there is one. LogosSurface keeps it.
+    property int _backgroundPages: 0
+
     // ===== CONVENIENCE PROPERTIES =====
     readonly property bool isDark: themeInfo[currentTheme].mode === "dark"
     readonly property var themeNames: Object.keys(themeInfo)
