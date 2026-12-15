@@ -132,7 +132,7 @@ QtObject {
         var installed = ThemeRegistry.themes
         for (var i = 0; i < installed.length; ++i) {
             var t = installed[i]
-            info[t.id] = { id: t.id, name: t.name, author: t.author, mode: t.mode, builtin: false }
+            info[t.id] = { id: t.id, name: t.name, author: t.author, mode: t.mode, builtin: t.builtin === true }
         }
         return info
     }

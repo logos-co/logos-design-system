@@ -21,6 +21,9 @@ public:
     static ThemeStore* instance();
 
     static constexpr qint64 maxDocumentBytes = 64 * 1024;
+    // Every theme but Dark: the built-in ones (Light, High contrast) first,
+    // then each added directory's. Each is { id, name, author, mode, palette,
+    // builtin }.
     QVariantList themes() const { return m_themes; }
     static QStringList paletteTokens();
     void addDirectory(const QString& dir);
