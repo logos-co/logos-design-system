@@ -178,6 +178,15 @@ QColor readableOn(const QList<QColor>& backgrounds)
     return black > white ? QColor(Qt::black) : QColor(Qt::white);
 }
 
+// As a theme writes it: "#RRGGBB", or with alpha "#RRGGBBAA".
+QString cssName(const QColor& c)
+{
+    QString name = c.name(QColor::HexRgb).toUpper();
+    if (c.alpha() < 255)
+        name += QStringLiteral("%1").arg(c.alpha(), 2, 16, QLatin1Char('0')).toUpper();
+    return name;
+}
+
 // "#RRGGBB" or "#RRGGBBAA" (CSS order; Qt's own string form is #AARRGGBB).
 bool parseColor(const QString& s, QColor* out)
 {
@@ -396,13 +405,38 @@ QColor resolved(const QVariantMap& palette, const QString& token)
     return (palette.contains(token) ? palette : darkPalette()).value(token).value<QColor>();
 }
 
-// `top` as drawn over the opaque `base`.
+// `top` as drawn over `base`.
 QColor over(const QColor& top, const QColor& base)
 {
-    const double a = top.alphaF();
-    return QColor::fromRgbF(top.redF() * a + base.redF() * (1 - a),
-                            top.greenF() * a + base.greenF() * (1 - a),
-                            top.blueF() * a + base.blueF() * (1 - a));
+    const double a = top.alphaF(), b = base.alphaF() * (1 - a), out = a + b;
+    if (out <= 0)
+        return QColor(Qt::transparent);
+    return QColor::fromRgbF((top.redF() * a + base.redF() * b) / out,
+                            (top.greenF() * a + base.greenF() * b) / out,
+                            (top.blueF() * a + base.blueF() * b) / out, out);
+}
+
+// What a translucent stop of `slot` shows beneath it: the palette's
+// background, or for "primary" its primary over that.
+QColor backingOf(const QString& slot, const QVariantMap& palette)
+{
+    const QColor page = resolved(palette, QStringLiteral("background"));
+    return slot == QLatin1String("primary") ? over(resolved(palette, slot), page) : page;
+}
+
+// `gradient` as drawn: each stop over the slot's backing. QML and C++ both
+// get these, so a translucent theme looks the same in both, over anything.
+QVariantMap drawn(const QString& slot, QVariantMap gradient, const QVariantMap& palette)
+{
+    const QColor backing = backingOf(slot, palette);
+    QVariantList stops;
+    for (const QVariant& s : gradient.value("stops").toList()) {
+        QVariantMap stop = s.toMap();
+        stop.insert("color", over(stop.value("color").value<QColor>(), backing));
+        stops << stop;
+    }
+    gradient.insert("stops", stops);
+    return gradient;
 }
 
 // The colour `t` of the way from `a` to `b`, as a gradient draws it.
@@ -423,32 +457,34 @@ struct Surface
     bool gradient;
 };
 
-// What a slot's foreground colour is drawn on. The gradient at its stops and
-// between them, over the surface's own colour, which LogosSurface draws under
-// a translucent gradient: `background`, or for "primary" `primary` (over the
-// page). For "primary" also that colour alone, as a checkbox fills with it.
+// What a slot's foreground colour is drawn on: the gradient as drawn, at its
+// stops and between them; for "primary" also the palette's primary alone, as
+// a checkbox fills with it.
 QList<Surface> surfacesOf(const QString& slot, const QVariantMap& gradient,
                           const QVariantMap& palette)
 {
     constexpr int samplesPerSegment = 16;
-    const bool primary = slot == QLatin1String("primary");
-    const QColor page = resolved(palette, QStringLiteral("background"));
-    const QColor under = primary ? over(resolved(palette, slot), page) : page;
-    const QVariantList stops = gradient.value("stops").toList();
+    const QVariantList named = gradient.value("stops").toList();
+    const QVariantList shown = drawn(slot, gradient, palette).value("stops").toList();
+    const auto colourAt = [](const QVariantList& stops, int i) {
+        return stops.at(i).toMap().value("color").value<QColor>();
+    };
     QList<Surface> out;
-    for (int i = 0; i < stops.size(); ++i) {
-        const QColor c = stops.at(i).toMap().value("color").value<QColor>();
-        out.append({ over(c, under), c, true });
-        if (i + 1 == stops.size())
+    for (int i = 0; i < shown.size(); ++i) {
+        const QColor c = colourAt(shown, i), n = colourAt(named, i);
+        out.append({ c, n, true });
+        if (i + 1 == shown.size())
             break;
-        const QColor next = stops.at(i + 1).toMap().value("color").value<QColor>();
+        const QColor next = colourAt(shown, i + 1), nextNamed = colourAt(named, i + 1);
         for (int k = 1; k < samplesPerSegment; ++k) {
-            const QColor m = mix(c, next, double(k) / samplesPerSegment);
-            out.append({ over(m, under), m, true });
+            const double t = double(k) / samplesPerSegment;
+            out.append({ mix(c, next, t), mix(n, nextNamed, t), true });
         }
     }
-    if (primary)
-        out.append({ under, under, false });
+    if (slot == QLatin1String("primary")) {
+        const QColor backing = backingOf(slot, palette);
+        out.append({ backing, backing, false });
+    }
     return out;
 }
 
@@ -460,32 +496,81 @@ QList<QColor> coloursOf(const QList<Surface>& surfaces)
     return colours;
 }
 
+// LogosButton's hover and press over the primary gradient: the label's
+// colour at 8%, black at 20%.
+constexpr double kHoverTint = 0.08;
+constexpr double kPressShade = 0.2;
+
+// Where `fg` reads worst: on the gradient at rest, and with `states` as a
+// hovered and a pressed LogosButton shows it; `flat` on the palette's primary.
+struct Worst { double ratio = 21; QColor at; };
+struct Readability { Worst rest, hovered, pressed, flat; };
+
+Readability readabilityOf(const QColor& fg, const QList<Surface>& surfaces, bool states)
+{
+    const QColor hover = QColor::fromRgbF(fg.redF(), fg.greenF(), fg.blueF(), kHoverTint);
+    const QColor press = QColor::fromRgbF(0, 0, 0, kPressShade);
+    const auto check = [&fg](Worst& w, const QColor& shown, const QColor& named) {
+        const double ratio = contrast(over(fg, shown), shown);
+        if (ratio < w.ratio)
+            w = { ratio, named };
+    };
+    Readability r;
+    for (const Surface& s : surfaces) {
+        if (!s.gradient) {
+            check(r.flat, s.shown, s.named);
+            continue;
+        }
+        check(r.rest, s.shown, s.named);
+        if (states) {
+            check(r.hovered, over(hover, s.shown), s.named);
+            check(r.pressed, over(press, s.shown), s.named);
+        }
+    }
+    return r;
+}
+
+// The primary gradient's label for a theme that doesn't set one: black or
+// white, whichever reads better at rest, unless only the other one also
+// stays at 3:1 on a hovered and a pressed button.
+QColor labelOn(const QList<Surface>& surfaces)
+{
+    const QColor rest = readableOn(coloursOf(surfaces));
+    const QColor other = rest == QColor(Qt::black) ? QColor(Qt::white) : QColor(Qt::black);
+    const auto readsEverywhere = [&surfaces](const QColor& fg) {
+        const Readability r = readabilityOf(fg, surfaces, true);
+        return std::min({ r.rest.ratio, r.hovered.ratio, r.pressed.ratio, r.flat.ratio }) >= 3;
+    };
+    return !readsEverywhere(rest) && readsEverywhere(other) ? other : rest;
+}
+
 // A warning where a slot's foreground is hard to read, below 3:1, WCAG's
 // minimum for large text and controls: at the gradient's worst point, and for
-// "primary" on the palette's primary.
+// "primary" on the palette's primary and when hovered or pressed.
 void warnLowContrast(const QVariantMap& gradients, const QVariantMap& palette,
                      QStringList& warnings)
 {
     for (auto it = gradients.cbegin(); it != gradients.cend(); ++it) {
         const QString on = Logos::ThemeStore::gradientForeground(it.key());
-        const QColor fg = resolved(palette, on);
-        double worst = 21;
-        QColor worstAt;
-        for (const Surface& s : surfacesOf(it.key(), it.value().toMap(), palette)) {
-            const double ratio = contrast(over(fg, s.shown), s.shown);
-            if (!s.gradient) {
-                if (ratio < 3)
-                    warnings << QStringLiteral("'palette.%1' is hard to read on 'palette.primary' (%2:1)")
-                                    .arg(on).arg(ratio, 0, 'f', 1);
-            } else if (ratio < worst) {
-                worst = ratio;
-                worstAt = s.named;
-            }
+        const Readability r = readabilityOf(resolved(palette, on),
+                                            surfacesOf(it.key(), it.value().toMap(), palette),
+                                            it.key() == QLatin1String("primary"));
+        if (r.flat.ratio < 3)
+            warnings << QStringLiteral("'palette.%1' is hard to read on 'palette.primary' (%2:1)")
+                            .arg(on).arg(r.flat.ratio, 0, 'f', 1);
+        const auto warn = [&](const Worst& w, const QString& when) {
+            warnings << QStringLiteral("'palette.%1' is hard to read on 'gradients.%2'%3 at %4 (%5:1)")
+                            .arg(on, it.key(), when, cssName(w.at))
+                            .arg(w.ratio, 0, 'f', 1);
+        };
+        if (r.rest.ratio < 3) {
+            warn(r.rest, QString());
+            continue;
         }
-        if (worst < 3)
-            warnings << QStringLiteral("'palette.%1' is hard to read on 'gradients.%2' at %3 (%4:1)")
-                            .arg(on, it.key(), worstAt.name(QColor::HexRgb).toUpper())
-                            .arg(worst, 0, 'f', 1);
+        if (r.hovered.ratio < 3)
+            warn(r.hovered, QStringLiteral(" when hovered,"));
+        if (r.pressed.ratio < 3)
+            warn(r.pressed, QStringLiteral(" when pressed,"));
     }
 }
 
@@ -534,12 +619,21 @@ QString Logos::ThemeStore::gradientForeground(const QString& slot)
 
 QVariantMap Logos::ThemeStore::gradients(const QString& id) const
 {
+    QVariantMap own;
     for (const QVariant& t : m_themes) {
         const QVariantMap theme = t.toMap();
-        if (theme.value("id").toString() == id)
-            return theme.value("gradients").toMap();
+        if (theme.value("id").toString() == id) {
+            own = theme.value("gradients").toMap();
+            break;
+        }
     }
-    return {};
+    if (own.isEmpty())
+        return {};
+    const QVariantMap colours = palette(id);
+    QVariantMap out;
+    for (auto it = own.cbegin(); it != own.cend(); ++it)
+        out.insert(it.key(), drawn(it.key(), it.value().toMap(), colours));
+    return out;
 }
 
 QBrush Logos::ThemeStore::brush(const QString& slot, const QRectF& area, const QColor& fallback) const
@@ -844,8 +938,8 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
     // its gradient.
     if (!palette.contains("primaryForeground")) {
         if (gradients.contains("primary"))
-            palette.insert("primaryForeground", readableOn(coloursOf(
-                surfacesOf(QStringLiteral("primary"), gradients.value("primary").toMap(), palette))));
+            palette.insert("primaryForeground", labelOn(
+                surfacesOf(QStringLiteral("primary"), gradients.value("primary").toMap(), palette)));
         else if (palette.contains("primary"))
             palette.insert("primaryForeground", readableOn({ palette.value("primary").value<QColor>() }));
     }

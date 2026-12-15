@@ -83,11 +83,15 @@ the same.
   `backgroundSecondary` and the like an alpha (`#RRGGBBAA`).
 - A stop with alpha shows the slot's palette colour beneath it: `background`
   under the `background` gradient, `primary` under the `primary` one, not
-  whatever is behind the control.
+  whatever is behind the control, nor a control's hover or pressed colour.
+  `Theme.gradients` and `brush()` give the stops as drawn, already over it.
+  If `background` itself has alpha, what is behind the window still shows
+  through it, as it does through a plain page.
 - Installing warns where `text` on `background`, or `primaryForeground` on
   `primary`, falls below 3:1 anywhere along the gradient, between its stops
   too. `primaryForeground` is also checked on the palette's `primary`, which a
-  checkbox still fills with.
+  checkbox still fills with, and on the gradient as a hovered or pressed
+  `LogosButton` shows it.
 - A gradient that can't be drawn (a wrong type, fewer than 2 or more than 8
   stops, a bad colour) fails an install, and is dropped with a warning when an
   installed file loads. Numbers out of range are clamped with a warning. An
@@ -113,10 +117,10 @@ LogosSurface {
   only while a page in the same view does, so on a page that is still a plain
   `Rectangle` they stay solid.
 - Set `color` to the slot's palette colour (`Theme.palette.background` or
-  `Theme.palette.primary`): it is drawn without a gradient, and under a
-  translucent one.
+  `Theme.palette.primary`): it is what shows without a gradient.
 - `stateLayer` is a colour laid over the gradient for hover or press, as
-  `LogosButton` does with `primaryForeground` at 8% and 12%.
+  `LogosButton` does: `primaryForeground` at 8% on hover, black at 20% on
+  press.
 - `Theme.gradients` is the current theme's gradients by slot, for drawing
   them some other way; `ThemeRegistry.gradientsOf(id)` any theme's.
 
@@ -176,9 +180,10 @@ QObject::connect(store, &Logos::ThemeStore::paletteChanged, w, apply);
 - `paletteChanged()` fires on a switch and when the current theme is
   reinstalled with other colours.
 - `brush(slot, area, fallback)` is the current theme's gradient for `slot`
-  laid over `area`, else `fallback`. For `background`, pass the whole window,
-  so what C++ paints lines up with QML. `gradients()` and `gradientsChanged()`
-  as for the palette.
+  laid over `area`, else `fallback`. Its stops are as drawn, with any alpha
+  already laid over the slot's palette colour, so paint with it alone. For
+  `background`, pass the whole window, so what C++ paints lines up with QML.
+  `gradients()` and `gradientsChanged()` as for the palette.
 
 ### One window from several views
 

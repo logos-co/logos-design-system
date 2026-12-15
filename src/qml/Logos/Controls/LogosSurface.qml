@@ -19,8 +19,9 @@ import Logos.Theme
 //
 // Public API:
 //     slot          "", "background" or "primary"; "" always draws `color`
-//     color         the fill without a gradient, and under a translucent one:
-//                   the slot's palette colour (default transparent)
+//     color         the fill without a gradient (default transparent). A
+//                   translucent stop shows the slot's palette colour, never
+//                   this: Theme.gradients has the stops as drawn
 //     radius        corner radius, as a Rectangle's
 //     border.width, border.color   as a Rectangle's
 //     followsPage   for a part in the page's colour on top of the page: it
@@ -60,15 +61,13 @@ Item {
     readonly property alias fillItem: fill
     readonly property alias gradientItem: gradientLoader
 
-    // Under a gradient, only where a stop lets it show through; the gradient
-    // draws the border.
     Rectangle {
         id: fill
         anchors.fill: parent
-        visible: !root.hasGradient || d.translucent
+        visible: !root.hasGradient
         color: root.color
         radius: root.radius
-        border.width: root.hasGradient ? 0 : root.border.width
+        border.width: root.border.width
         border.color: root.border.color
     }
 
@@ -183,13 +182,6 @@ Item {
         readonly property var noGradient: ({ type: "linear", angle: 90, stops: [
             { position: 0, color: "transparent" }, { position: 1, color: "transparent" } ] })
         readonly property bool spansWindow: root.slot === "background"
-        readonly property bool translucent: {
-            const stops = spec ? spec.stops : []
-            for (let i = 0; i < stops.length; ++i)
-                if (stops[i].color.a < 1)
-                    return true
-            return false
-        }
 
         // The page this view paints, counted on Theme for followsPage.
         readonly property bool paintsPage: root.slot === "background" && !root.followsPage && root.visible

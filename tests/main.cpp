@@ -3,9 +3,11 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QLinearGradient>
 #include <QLoggingCategory>
 #include <QRadialGradient>
+#include <QPainter>
 #include <QQuickStyle>
 #include <QSettings>
 #include <QStandardPaths>
@@ -107,6 +109,18 @@ public:
             out.insert("radius", r->radius());
         }
         return out;
+    }
+    // The colour at (x, y) of a w × h image, green, painted with
+    // ThemeStore::brush() for the whole of it, as a C++ host would. Green
+    // shows wherever the brush lets through what is under it.
+    Q_INVOKABLE QColor storeBrushPixel(const QString& slot, int w, int h, int x, int y) const
+    {
+        QImage image(w, h, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::green);
+        QPainter painter(&image);
+        painter.fillRect(QRectF(0, 0, w, h), Logos::ThemeStore::instance()->brush(slot, QRectF(0, 0, w, h), Qt::red));
+        painter.end();
+        return image.pixelColor(x, y);
     }
     Q_INVOKABLE void placeView(QQuickItem* viewRoot, qreal x, qreal y, qreal windowWidth,
                                qreal windowHeight) const

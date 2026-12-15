@@ -114,12 +114,13 @@ LogosAbstractButton {
             return Theme.palette.backgroundSecondary
         }
 
-        // Hover and press over a gradient tint it with the label's colour,
-        // where a solid fill changes colour.
+        // Over a gradient, where a solid fill changes colour: hover tints it
+        // with the label's colour, press darkens it. ThemeStore checks the
+        // label on both.
         readonly property color stateLayer: {
             const tint = Theme.palette.primaryForeground
             if (root.pressed)
-                return Qt.rgba(tint.r, tint.g, tint.b, 0.12)
+                return Qt.rgba(0, 0, 0, 0.2)
             if (root.hovered || root.activeFocus)
                 return Qt.rgba(tint.r, tint.g, tint.b, 0.08)
             return "transparent"

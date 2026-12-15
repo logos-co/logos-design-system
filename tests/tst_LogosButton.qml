@@ -464,6 +464,24 @@ TestCase {
         compare(p.backgroundItem.border.width, Theme.size.borderWidth)
     }
 
+    // Under a translucent gradient is the palette's primary, not the hover
+    // colour: the tint alone says it is hovered.
+    function test_hover_keeps_the_primary_under_a_translucent_gradient() {
+        verify(ThemeManager.select("test.translucent"))
+        const p = createTemporaryObject(primaryButton, root, { x: 10, y: 10 })
+        waitForRendering(p)
+        const at = Qt.point(p.x + 10, p.y + p.height / 2)
+        const rest = grabImage(root).pixel(at.x, at.y)
+        mouseMove(p, p.width / 2, p.height / 2)
+        tryVerify(() => p.hovered)
+        const hovered = grabImage(root).pixel(at.x, at.y)
+        const tint = Theme.palette.primaryForeground
+        const expected = Qt.rgba(rest.r * 0.92 + tint.r * 0.08, rest.g * 0.92 + tint.g * 0.08,
+                                 rest.b * 0.92 + tint.b * 0.08, 1)
+        verify(Math.abs(hovered.r - expected.r) <= 3 / 255 && Math.abs(hovered.g - expected.g) <= 3 / 255
+               && Math.abs(hovered.b - expected.b) <= 3 / 255, hovered + " is not " + expected)
+    }
+
     // Over the gradient, hover and press tint it; the focus ring stays.
     function test_hover_and_press_tint_the_gradient() {
         verify(ThemeManager.select("test.gradient"))
@@ -475,7 +493,8 @@ TestCase {
         compare(p.backgroundItem.border.width, Theme.size.borderWidth)
         compare(p.backgroundItem.border.color, Theme.palette.overlayOrange)
         mousePress(p, p.width / 2, p.height / 2)
-        tryVerify(() => Math.abs(p.backgroundItem.stateLayer.a - 0.12) < 0.01)
+        tryVerify(() => Math.abs(p.backgroundItem.stateLayer.a - 0.2) < 0.01)
+        compare(p.backgroundItem.stateLayer, Qt.rgba(0, 0, 0, 0.2))
         mouseRelease(p, p.width / 2, p.height / 2)
     }
 }

@@ -181,20 +181,32 @@ TestCase {
         near(pixel(200, 300), backgroundAt(0.75), "resized, lower")
     }
 
-    // A translucent gradient shows the surface's own colour, which the
-    // theme's contrast check counts on, not whatever is behind it.
-    function test_translucent_gradient_shows_its_own_colour() {
+    // A translucent gradient shows the slot's palette colour beneath it, which
+    // the theme's contrast check counts on: not what is behind the surface,
+    // nor the surface's own `color`.
+    function test_translucent_gradient_is_drawn_over_the_slot_colour() {
         verify(ThemeManager.select("test.translucent"))
         const white = createTemporaryObject(whiteBox, root)
-        const page = make({ slot: "background", color: Theme.palette.background, width: 200, height: 200 }, white)
-        make({ slot: "primary", color: Theme.palette.primary, x: 250, width: 100, height: 40 }, white)
+        const page = make({ slot: "background", color: "white", width: 200, height: 400 }, white)
+        make({ slot: "primary", color: "orange", x: 250, width: 100, height: 40 }, white)
         verify(page.hasGradient)
-        verify(page.fillItem.visible)
-        near(pixel(100, 100), Qt.color("black"), "page")
-        near(pixel(300, 20), Qt.rgba(128 / 255, 0, 127 / 255, 1), "half red over blue")
-        // Opaque stops hide it, so no edge of it shows round the gradient.
-        verify(ThemeManager.select("test.gradient"))
         verify(!page.fillItem.visible)
+        near(pixel(100, 0), Qt.color("black"), "page top: clear over black")
+        near(pixel(250, 20), Qt.rgba(128 / 255, 0, 127 / 255, 1), "half red over blue")
+    }
+
+    // QML and a C++ host painting with brush() draw the same colours, at the
+    // stops and between them, whatever is under each: white here, green in
+    // the C++ helper.
+    function test_translucent_gradient_matches_the_cpp_brush() {
+        verify(ThemeManager.select("test.translucent"))
+        const white = createTemporaryObject(whiteBox, root)
+        make({ slot: "background", color: Theme.palette.background, width: 400, height: 400 }, white)
+        make({ slot: "primary", color: Theme.palette.primary, y: 100, width: 200, height: 40 }, white)
+        for (const y of [1, 200, 398])
+            near(pixel(300, y), ThemeTestHelper.storeBrushPixel("background", 400, 400, 300, y), "background at " + y)
+        for (const x of [1, 100, 198])
+            near(pixel(x, 120), ThemeTestHelper.storeBrushPixel("primary", 200, 40, x, 20), "primary at " + x)
     }
 
     // A radial gradient off centre: QML draws what C++'s brush() describes.

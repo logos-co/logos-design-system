@@ -558,7 +558,7 @@ TestCase {
         var r = ThemeTestHelper.parse(gradientDoc({ background: clear }, { background: "#000000" }))
         verify(!hasWarning(r, "hard to read"), r.warnings.join("; "))
         var lit = ThemeTestHelper.parse(gradientDoc({ background: clear }, { background: "#FFFFFF" }))
-        verify(hasWarning(lit, "'palette.text' is hard to read on 'gradients.background' at #FFFFFF"),
+        verify(hasWarning(lit, "'palette.text' is hard to read on 'gradients.background' at #FFFFFF00 ("),
                lit.warnings.join("; "))
     }
 
@@ -576,6 +576,49 @@ TestCase {
         }, { primaryForeground: "#FFFFFF" }))
         verify(hasWarning(own, "'palette.primaryForeground' is hard to read on 'gradients.primary' at #FFFF00"),
                own.warnings.join("; "))
+    }
+
+    // A hovered or pressed button tints its gradient: the label must read on
+    // that too. Black reads on #666666 (3.7:1), not 20% darker (2.7:1).
+    function test_contrast_is_checked_when_pressed() {
+        var grey = { type: "linear", stops: [[0, "#666666"], [1, "#666666"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ primary: grey },
+                                                  { primary: "#666666", primaryForeground: "#000000" }))
+        verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'gradients.primary' when pressed, at #666666 (2.7:1)"),
+               r.warnings.join("; "))
+        verify(!hasWarning(r, "hovered"), r.warnings.join("; "))
+        compare(r.warnings.filter(w => w.indexOf("hard to read") >= 0).length, 1, r.warnings.join("; "))
+    }
+
+    // White reads on #909090 (3.2:1), not with 8% more white (2.8:1).
+    function test_contrast_is_checked_when_hovered() {
+        var grey = { type: "linear", stops: [[0, "#909090"], [1, "#909090"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ primary: grey },
+                                                  { primary: "#909090", primaryForeground: "#FFFFFF" }))
+        verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'gradients.primary' when hovered, at #"),
+               r.warnings.join("; "))
+        verify(!hasWarning(r, "pressed"), r.warnings.join("; "))
+        // Only the page's gradient: nothing is laid over it.
+        var page = ThemeTestHelper.parse(gradientDoc({ background: grey }, { text: "#FFFFFF" }))
+        verify(!hasWarning(page, "hard to read"), page.warnings.join("; "))
+    }
+
+    // Unset, the label is picked to read in every state if one can: black
+    // reads best at rest here (4.0:1 to 3.9:1) but not pressed (2.9:1).
+    function test_label_is_picked_to_read_when_pressed() {
+        var greys = { type: "linear", stops: [[0, "#6C6C6C"], [1, "#818181"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ primary: greys }, { primary: "#6C6C6C" }))
+        compare(r.theme.palette.primaryForeground.toString(), "#ffffff")
+        verify(!hasWarning(r, "hard to read"), r.warnings.join("; "))
+    }
+
+    // A warning names a stop as the theme writes it, not as drawn.
+    function test_warning_names_the_stop_as_written() {
+        var red = { type: "linear", stops: [[0, "#FF000080"], [1, "#FF000080"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ primary: red },
+                                                  { primary: "#0000FF", primaryForeground: "#7F007F" }))
+        verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'gradients.primary' at #FF000080 ("),
+               r.warnings.join("; "))
     }
 
     // Between two stops that each read, text can vanish.
@@ -605,6 +648,17 @@ TestCase {
         var r = ThemeTestHelper.parse(gradientDoc({ primary: clear }, { primary: "#FFFFFF" }))
         compare(r.theme.palette.primaryForeground.toString(), "#000000")
         verify(!hasWarning(r, "hard to read"), r.warnings.join("; "))
+    }
+
+    // Theme.gradients and brush() hand out the stops as drawn: a translucent
+    // one already laid over the slot's palette colour.
+    function test_gradients_are_given_as_drawn() {
+        verify(ThemeManager.select("test.translucent"))
+        compare(Theme.gradients.primary.stops[0].color.toString(), "#80007f")
+        compare(Theme.gradients.background.stops[0].color.toString(), "#000000")
+        compare(ThemeTestHelper.storeBrush("primary", 0, 0, 10, 10).first.toString(), "#80007f")
+        compare(ThemeRegistry.gradientsOf("test.translucent").primary.stops[1].color.toString(), "#0040bf")
+        ThemeManager.select("dark")
     }
 
     SignalSpy { id: gradientsSpy; target: ThemeRegistry; signalName: "gradientsChanged" }
