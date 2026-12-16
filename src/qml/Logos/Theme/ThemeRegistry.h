@@ -20,6 +20,7 @@ class ThemeRegistry : public QObject
     Q_PROPERTY(QVariantMap palette READ palette NOTIFY paletteChanged)
     Q_PROPERTY(QVariantMap gradients READ gradients NOTIFY gradientsChanged)
     Q_PROPERTY(QStringList gradientSlots READ gradientSlots CONSTANT)
+    Q_PROPERTY(QVariantMap components READ components NOTIFY componentsChanged)
     Q_PROPERTY(QString density READ density NOTIFY densityChanged)
 
 public:
@@ -31,14 +32,17 @@ public:
     QVariantMap palette() const;
     QVariantMap gradients() const;
     QStringList gradientSlots() const;
+    QVariantMap components() const;
     QString density() const;
     Q_INVOKABLE QVariantMap paletteOf(const QString& id) const;
     Q_INVOKABLE QVariantMap gradientsOf(const QString& id) const;
+    Q_INVOKABLE QVariantMap componentsOf(const QString& id) const;
 
 signals:
     void themesChanged();
     void currentChanged();
     void paletteChanged();
     void gradientsChanged();
+    void componentsChanged();
     void densityChanged();
 };

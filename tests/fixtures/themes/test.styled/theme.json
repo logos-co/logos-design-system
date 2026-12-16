@@ -1,0 +1,5 @@
+{"formatVersion":1,"id":"test.styled","name":"Test Styled","author":"tests","mode":"dark",
+ "palette":{"surfaceRaised":"#123456"},
+ "components":{"button":{"radius":999,"borderWidth":2,"background":"#2A2148","borderActive":"#FF5E8A",
+                         "primary":{"background":"#4B32C8","text":"#FFFFFF"},
+                         "secondary":{"border":"surfaceRaised"}}}}

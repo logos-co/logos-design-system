@@ -1,0 +1,259 @@
+import QtQuick
+import QtTest
+
+import Logos.Theme
+import LogosTests
+
+// A theme's `components`: the styles it gives kinds of control
+// (docs/themes.md). test.styled is in tests/fixtures/themes.
+TestCase {
+    id: tc
+    name: "ThemeComponents"
+
+    function cleanup() {
+        ThemeManager.select("dark")
+    }
+
+    function doc(components, palette, gradients) {
+        var d = { formatVersion: 1, id: "test.doc", name: "Doc", author: "tests", mode: "dark",
+                  components: components }
+        if (palette)
+            d.palette = palette
+        if (gradients)
+            d.gradients = gradients
+        return JSON.stringify(d)
+    }
+    function hasWarning(r, text) {
+        return r.warnings.join("\n").indexOf(text) >= 0
+    }
+    function same(actual, expected, what) {
+        verify(Qt.colorEqual(actual, expected), (what || "") + ": " + actual + " is not " + expected)
+    }
+    // Within a rounding step, for colours ThemeStore works out.
+    function near(actual, expected, what) {
+        const a = Qt.color(actual), e = Qt.color(expected), t = 1.5 / 255
+        verify(Math.abs(a.r - e.r) <= t && Math.abs(a.g - e.g) <= t && Math.abs(a.b - e.b) <= t
+               && Math.abs(a.a - e.a) <= t, (what || "") + ": " + a + " is not " + e)
+    }
+    function token(kind, variant, key) {
+        return variant ? Theme.controls[kind][variant][key] : Theme.controls[kind][key]
+    }
+
+    Component {
+        id: tokensComp
+        ControlTokens {
+            size: Theme.size
+            spacing: Theme.spacing
+            density: "comfortable"
+            touch: false
+            components: ({})
+        }
+    }
+
+    // ThemeStore's table and ControlTokens.qml give every key the same
+    // default. Each palette colour is a different one here, so a default
+    // naming the wrong one shows, though Dark has some equal.
+    function test_defaults_are_the_controls_own() {
+        const palette = {}
+        const names = ThemeTestHelper.paletteTokens()
+        for (let i = 0; i < names.length; ++i)
+            palette[names[i]] = Qt.rgba(i / 255, 1 - i / 255, 0.5, 1)
+        const tokens = createTemporaryObject(tokensComp, tc, { palette: palette })
+        verify(tokens)
+        const defaults = ThemeTestHelper.componentDefaults()
+        verify(defaults.length > 0)
+        const at = d => d.kind + "." + (d.variant ? d.variant + "." : "") + d.key
+        const read = (kind, variant, key) => variant ? tokens[kind][variant][key] : tokens[kind][key]
+        for (const d of defaults) {
+            const actual = read(d.kind, d.variant, d.key)
+            verify(actual !== undefined, at(d) + " is missing from ControlTokens")
+            verify(token(d.kind, d.variant, d.key) !== undefined, at(d) + " is missing from Theme.controls")
+            if (d.default.indexOf(".") > 0)
+                compare(actual, ThemeTestHelper.metric(d.default), at(d))
+            else if (d.default[0] === "@")
+                same(actual, read(d.kind, d.variant, d.default.slice(1)), at(d))
+            else
+                same(actual, palette[d.default], at(d))
+        }
+    }
+
+    // test.styled: corners and outline, a background for every button, its
+    // own for Primary, and a palette colour to follow.
+    function test_a_theme_styles_its_buttons() {
+        verify(ThemeManager.select("test.styled"))
+        const b = Theme.controls.button
+        compare(b.radius, 999)
+        compare(b.borderWidth, 2)
+        same(b.borderActive, "#FF5E8A", "borderActive")
+        // The variant's own background wins over the kind's.
+        same(b.primary.background, "#4B32C8", "primary")
+        same(b.primary.text, "#FFFFFF", "primary text")
+        same(b.primary.border, "#4B32C8", "primary border follows its background")
+        same(b.secondary.background, "#2A2148", "secondary, from the kind")
+        same(b.secondary.border, "#123456", "the theme's surfaceRaised")
+        ThemeManager.select("dark")
+        compare(b.radius, Theme.spacing.radiusXlarge)
+        same(b.secondary.background, Theme.palette.backgroundSecondary, "back to Dark")
+    }
+
+    // A background brings its hover (the label's colour at 8%), its press
+    // (black at 20%) and a label that reads on it.
+    function test_states_and_label_follow_a_background() {
+        verify(ThemeManager.select("test.styled"))
+        const b = Theme.controls.button
+        near(b.primary.backgroundHover, "#5942CC", "primary hover")
+        near(b.primary.backgroundPressed, "#3C28A0", "primary pressed")
+        same(b.secondary.text, "#FFFFFF", "a label picked for #2A2148")
+        near(b.secondary.backgroundHover, "#3B3357", "secondary hover")
+        near(b.secondary.backgroundPressed, "#221A3A", "secondary pressed")
+        // A light background gets a black label, and a hover towards it.
+        const light = ThemeTestHelper.componentsOf(doc({ button: { background: "#F0F0F0" } }))
+        same(light.button.secondary.text, "#000000", "label on light")
+        near(light.button.secondary.backgroundHover, "#DDDDDD", "darker hover")
+        // What the theme sets itself stays.
+        const own = ThemeTestHelper.componentsOf(doc({ button: { secondary: {
+            background: "#F0F0F0", backgroundHover: "#00FF00", text: "#202020" } } }))
+        same(own.button.secondary.backgroundHover, "#00FF00")
+        same(own.button.secondary.text, "#202020")
+        // A label on the kind stays the label of a variant's background.
+        const kindText = ThemeTestHelper.componentsOf(doc({ button: { text: "#FFFF00",
+                                                                      primary: { background: "#000000" } } }))
+        same(kindText.button.primary.text, "#FFFF00", "the kind's label")
+        near(kindText.button.primary.backgroundHover, "#141400", "hover in the kind's label colour")
+    }
+
+    // A translucent background shows over the page: its label is picked, and
+    // checked, on what shows.
+    function test_a_translucent_background_is_read_over_the_page() {
+        const onDark = ThemeTestHelper.componentsOf(doc({ button: { secondary: { background: "#FFFFFF1A" } } }))
+        same(onDark.button.secondary.text, "#FFFFFF", "white over Dark's page, not black for white")
+        const ghost = ThemeTestHelper.componentsOf(doc({ button: { secondary: { background: "#00000000" } } },
+                                                       { background: "#FAFAFA" }))
+        same(ghost.button.secondary.text, "#000000", "black over a light page")
+        const reads = ThemeTestHelper.parse(doc({ button: { secondary: { background: "#FFFFFF1A",
+                                                                         text: "#FFFFFF" } } }))
+        verify(!hasWarning(reads, "hard to read"), reads.warnings.join("; "))
+        const lost = ThemeTestHelper.parse(doc({ button: { secondary: { background: "#FFFFFF1A",
+                                                                        text: "#333333" } } }))
+        verify(hasWarning(lost, "'components.button.secondary.text' is hard to read on its background ("),
+               lost.warnings.join("; "))
+    }
+
+    // Only what the theme changes: a group without a colour of its own keeps
+    // the control's defaults, and follows the palette.
+    function test_only_what_the_theme_changes() {
+        const r = ThemeTestHelper.componentsOf(doc({ button: { radius: 4 } }))
+        compare(r.button.radius, 4)
+        verify(r.button.primary === undefined)
+        verify(r.button.secondary === undefined)
+        compare(Object.keys(ThemeTestHelper.componentsOf(doc({}))).length, 0)
+        const p = ThemeTestHelper.componentsOf(doc({ button: { secondary: { border: "primary" } } },
+                                                   { primary: "#00AA00" }))
+        same(p.button.secondary.border, "#00AA00", "a palette name, the theme's own colour")
+        verify(p.button.primary === undefined)
+        same(p.button.secondary.background, ThemeRegistry.paletteOf("dark").backgroundSecondary,
+             "the rest of the group as by default")
+    }
+
+    function test_shapes_are_clamped() {
+        const r = ThemeTestHelper.parse(doc({ button: { radius: 5000, borderWidth: -1 } }))
+        verify(r.ok)
+        verify(hasWarning(r, "'components.button.radius' 5000 is outside 0 to 999; clamped"), r.warnings.join("; "))
+        verify(hasWarning(r, "'components.button.borderWidth' -1 is outside 0 to 4; clamped"), r.warnings.join("; "))
+        const c = ThemeTestHelper.componentsOf(doc({ button: { radius: 5000, borderWidth: -1 } }))
+        compare(c.button.radius, 999)
+        compare(c.button.borderWidth, 0)
+    }
+
+    // Unknown controls and keys warn, so a newer theme still installs; a bad
+    // value fails an install, and is dropped when an installed file loads.
+    function test_unknown_and_bad_values() {
+        const lenient = ThemeTestHelper.parse(doc({
+            widget: { radius: 2 },
+            button: { shadow: 3, primary: { glow: "#FFFFFF", background: "nope" },
+                      secondary: "#FFFFFF", text: 12 }
+        }))
+        verify(lenient.ok, lenient.errors.join("; "))
+        const w = lenient.warnings.join("; ")
+        verify(hasWarning(lenient, "unknown control 'components.widget' ignored"), w)
+        verify(hasWarning(lenient, "unknown key 'components.button.shadow' ignored"), w)
+        verify(hasWarning(lenient, "unknown key 'components.button.primary.glow' ignored"), w)
+        verify(hasWarning(lenient, "'components.button.primary.background' is not #RRGGBB, #RRGGBBAA or a palette colour; ignored"), w)
+        verify(hasWarning(lenient, "'components.button.secondary' is not an object; ignored"), w)
+        verify(hasWarning(lenient, "'components.button.text' is not #RRGGBB, #RRGGBBAA or a palette colour; ignored"), w)
+        verify(lenient.theme.components.button === undefined, "nothing usable was left")
+
+        const strict = ThemeTestHelper.parse(doc({ button: { primary: { background: "nope" } } }), true)
+        verify(!strict.ok)
+        compare(strict.errors[0], "'components.button.primary.background' is not #RRGGBB, #RRGGBBAA or a palette colour")
+        const notObject = ThemeTestHelper.parse(JSON.stringify({ formatVersion: 1, id: "test.doc", name: "Doc",
+                                                                 author: "tests", mode: "dark", components: 3 }), true)
+        compare(notObject.errors[0], "'components' is not an object")
+        verify(!hasWarning(ThemeTestHelper.parse(doc({ button: { radius: 8 } })), "unknown key 'components'"))
+    }
+
+    // Labels under 4.5:1, WCAG's minimum for text this size, warn: here
+    // black on #808080 reads (5.3:1), hovered too (4.6:1), not pressed.
+    function test_hard_to_read_labels_warn() {
+        const r = ThemeTestHelper.parse(doc({ button: { secondary: { background: "#808080", text: "#000000" } } }))
+        verify(hasWarning(r, "'components.button.secondary.text' is hard to read on its background when pressed (3.7:1)"),
+               r.warnings.join("; "))
+        verify(!hasWarning(r, "when hovered") && !hasWarning(r, "background ("), r.warnings.join("; "))
+        const flat = ThemeTestHelper.parse(doc({ button: { text: "#777777", background: "#808080" } }))
+        verify(hasWarning(flat, "'components.button.primary.text' is hard to read on its background ("), flat.warnings.join("; "))
+        verify(hasWarning(flat, "'components.button.secondary.text' is hard to read on its background ("), flat.warnings.join("; "))
+        // A theme that styles nothing isn't held to it: Dark's own primary is under 4.5:1.
+        verify(!hasWarning(ThemeTestHelper.parse(doc({ button: { radius: 8 } })), "hard to read"))
+        // Nor one that styles an outline only.
+        const outline = ThemeTestHelper.parse(doc({ button: { border: "#3A2F66" } }))
+        verify(!hasWarning(outline, "hard to read"), outline.warnings.join("; "))
+        // A hover of its own is checked, on its own: white on #808080 is 3.9:1.
+        const hover = ThemeTestHelper.parse(doc({ button: { secondary: { backgroundHover: "#808080" } } }))
+        verify(hasWarning(hover, "'components.button.secondary.text' is hard to read on its background when hovered (3.9:1)"),
+               hover.warnings.join("; "))
+        verify(!hasWarning(hover, "background (") && !hasWarning(hover, "primary"), hover.warnings.join("; "))
+    }
+
+    // Primary's gradient paints it: a background of its own doesn't show, so
+    // nothing follows from it, and its label is checked on the gradient.
+    function test_the_primary_gradient_paints_primary_buttons() {
+        const gradients = { primary: { type: "linear", stops: [[0, "#FFB36B"], [1, "#FF5E8A"]] } }
+        const r = ThemeTestHelper.parse(doc({ button: { primary: { background: "#202020" } } }, null, gradients))
+        verify(hasWarning(r, "'components.button.primary.background' doesn't show: 'gradients.primary' paints it"),
+               r.warnings.join("; "))
+        const states = ThemeTestHelper.parse(doc({ button: { primary: { backgroundHover: "#202020",
+                                                                        border: "#202020" } } }, null, gradients))
+        verify(hasWarning(states, "'components.button.primary.backgroundHover' doesn't show"), states.warnings.join("; "))
+        verify(hasWarning(states, "'components.button.primary.border' doesn't show"), states.warnings.join("; "))
+        const c = ThemeTestHelper.componentsOf(doc({ button: { background: "#202020" } }, null, gradients))
+        same(c.button.primary.text, ThemeTestHelper.parse(doc({}, null, gradients)).theme.palette.primaryForeground,
+             "the gradient's label, not one for #202020")
+        same(c.button.secondary.text, "#FFFFFF", "secondary still gets one for #202020")
+        const own = ThemeTestHelper.parse(doc({ button: { primary: { text: "#FFFF00" } } }, null, gradients))
+        verify(hasWarning(own, "'components.button.primary.text' is hard to read on 'gradients.primary'"),
+               own.warnings.join("; "))
+    }
+
+    property var componentsOnPaletteChange: null
+    Connections {
+        target: ThemeRegistry
+        function onPaletteChanged() {
+            tc.componentsOnPaletteChange = ThemeRegistry.components
+        }
+    }
+    SignalSpy { id: componentsSpy; target: ThemeRegistry; signalName: "componentsChanged" }
+
+    // A switch sets the styles with the palette, before saying either changed.
+    function test_styles_switch_with_the_theme() {
+        ThemeManager.select("dark")
+        componentsSpy.clear()
+        verify(ThemeManager.select("test.styled"))
+        compare(componentsSpy.count, 1)
+        compare(componentsOnPaletteChange.button.radius, 999)
+        compare(ThemeRegistry.componentsOf("test.styled").button.radius, 999)
+        compare(Object.keys(ThemeRegistry.componentsOf("dark")).length, 0)
+        verify(ThemeManager.select("dark"))
+        compare(componentsSpy.count, 2)
+        compare(Object.keys(ThemeRegistry.components).length, 0)
+    }
+}

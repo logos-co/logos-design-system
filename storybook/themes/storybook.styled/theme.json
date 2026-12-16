@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "id": "storybook.styled",
+  "name": "Styles example",
+  "author": "Logos design system",
+  "mode": "dark",
+  "palette": {
+    "background": "#14102A",
+    "primary": "#6B4BFF",
+    "primaryHover": "#7D61FF",
+    "primaryPressed": "#5538E0"
+  },
+  "components": {
+    "button": {
+      "radius": 999,
+      "borderActive": "#FF5E8A",
+      "secondary": { "background": "#2A2148", "border": "#3A2F66" }
+    }
+  }
+}

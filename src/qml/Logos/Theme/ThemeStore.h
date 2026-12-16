@@ -60,6 +60,17 @@ public:
     // C++ and QML line up.
     QBrush brush(const QString& slot, const QRectF& area, const QColor& fallback) const;
 
+    // A theme's component styles (docs/themes.md), only what it changes:
+    // { kind: { radius, borderWidth, colour, variant: { colour } } }, every
+    // group it sets a colour in filled in. The rest is each control's default.
+    QVariantMap components(const QString& id) const;
+    QVariantMap components() const { return m_components; }
+    // The same for a theme as parseDocument() gives it.
+    static QVariantMap componentsOf(const QVariantMap& theme);
+    // What a theme may style, with each default: [{ kind, variant, key,
+    // default }], a default a palette colour, "@key" or a metric.
+    static QVariantList componentDefaults();
+
     // Theme's sizes for C++ (QSS, widgets): "spacing.small", "size.controlLarge",
     // "typography.primaryText". Only those the same in every view: a phone's
     // titles and touch's badge text are QML's. 0 for an unknown token.
@@ -86,6 +97,7 @@ signals:
     void currentChanged();
     void paletteChanged();
     void gradientsChanged();
+    void componentsChanged();
     void densityChanged();
     void densityChoiceChanged();
 
@@ -101,6 +113,7 @@ private:
     QString m_density;   // "" = the platform's default
     QVariantMap m_palette;
     QVariantMap m_gradients;
+    QVariantMap m_components;
 };
 
 } // namespace Logos

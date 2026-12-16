@@ -7,6 +7,10 @@ import QtQuick
 // Density scales tappable controls (0.85 compact, 1 comfortable, 1.2 touch),
 // and under `touch` none is smaller than size.touchTarget. Comfortable is
 // the desktop's values.
+//
+// A kind of control a theme may style (its `components`, docs/themes.md) has
+// its corners, outline and colours here too: the theme's, else the defaults
+// below, which ThemeStore's table repeats (tst_ThemeComponents checks).
 QtObject {
     id: tokens
 
@@ -14,6 +18,9 @@ QtObject {
     required property Spacing spacing
     required property string density
     required property bool touch
+    required property var palette
+    // What the current theme's styles change (ThemeStore::components()).
+    required property var components
 
     // Internal. A property only because a QtObject can't hold child objects.
     readonly property QtObject _d: QtObject {
@@ -29,6 +36,14 @@ QtObject {
 
         function padding(px) {
             return Math.round(px * d.scale)
+        }
+
+        // The theme's style for `key`, else `fallback`.
+        function style(kind, variant, key, fallback) {
+            let group = tokens.components[kind]
+            if (group && variant)
+                group = group[variant]
+            return group && group[key] !== undefined ? group[key] : fallback
         }
     }
 
@@ -52,6 +67,24 @@ QtObject {
         readonly property int minWidth: 100
         readonly property int compactMinWidth: 72
         readonly property int iconSize: tokens.size.iconMedium
+        readonly property real radius: d.style("button", "", "radius", tokens.spacing.radiusXlarge)
+        readonly property real borderWidth: d.style("button", "", "borderWidth", tokens.size.borderWidth)
+        // The outline while hovered, pressed or focused.
+        readonly property color borderActive: d.style("button", "", "borderActive", tokens.palette.overlayOrange)
+        readonly property QtObject primary: QtObject {
+            readonly property color background: d.style("button", "primary", "background", tokens.palette.primary)
+            readonly property color backgroundHover: d.style("button", "primary", "backgroundHover", tokens.palette.primaryHover)
+            readonly property color backgroundPressed: d.style("button", "primary", "backgroundPressed", tokens.palette.primaryPressed)
+            readonly property color border: d.style("button", "primary", "border", background)
+            readonly property color text: d.style("button", "primary", "text", tokens.palette.primaryForeground)
+        }
+        readonly property QtObject secondary: QtObject {
+            readonly property color background: d.style("button", "secondary", "background", tokens.palette.backgroundSecondary)
+            readonly property color backgroundHover: d.style("button", "secondary", "backgroundHover", tokens.palette.backgroundMuted)
+            readonly property color backgroundPressed: d.style("button", "secondary", "backgroundPressed", tokens.palette.background)
+            readonly property color border: d.style("button", "secondary", "border", tokens.palette.border)
+            readonly property color text: d.style("button", "secondary", "text", tokens.palette.text)
+        }
     }
 
     readonly property QtObject buttonRow: QtObject {

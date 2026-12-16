@@ -27,6 +27,7 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 | `mode` | Required. `"dark"` or `"light"`; read by `Theme.isDark`. |
 | `palette` | Any of Dark's colour names (`ThemeRegistry.paletteTokens`), each `"#RRGGBB"` or `"#RRGGBBAA"` (alpha last). |
 | `gradients` | Optional. See [Gradients](#gradients). |
+| `components` | Optional. See [Component styles](#component-styles). |
 
 - A dark theme may set only some colours; the rest come from Dark.
 - A light theme must set every colour, since Dark's would not fit it.
@@ -119,10 +120,68 @@ LogosSurface {
 - Set `color` to the slot's palette colour (`Theme.palette.background` or
   `Theme.palette.primary`): it is what shows without a gradient.
 - `stateLayer` is a colour laid over the gradient for hover or press, as
-  `LogosButton` does: `primaryForeground` at 8% on hover, black at 20% on
+  `LogosButton` does: its label's colour at 8% on hover, black at 20% on
   press.
 - `Theme.gradients` is the current theme's gradients by slot, for drawing
   them some other way; `ThemeRegistry.gradientsOf(id)` any theme's.
+
+## Component styles
+
+A theme may restyle a kind of control with `components`: its corners, its
+outline and its colours. Sizes stay with density, and layout and behaviour
+with the design system. The built-in themes set none.
+
+```json
+"components": {
+  "button": {
+    "radius": 999,
+    "background": "#2A2148",
+    "primary": { "background": "#6B4BFF" }
+  }
+}
+```
+
+- A colour is `#RRGGBB`, `#RRGGBBAA` or a palette colour's name
+  (`"surfaceRaised"`), which then follows the theme's palette.
+- A colour on the kind is for all its variants; one on a variant (`primary`,
+  `secondary`) wins for that variant.
+- A background the theme sets brings its own hover (its label's colour at 8%
+  over it), press (black at 20%) and label (black or white, whichever reads),
+  unless the theme sets those too.
+- What a theme leaves out is what the control draws without it, from the
+  palette.
+- `radius` is clamped to 0–999 (999 makes a pill) and `borderWidth` to 0–4. A
+  control given its own `radius` keeps it.
+- Installing warns where a label the theme sets, or a label on a background
+  it sets, is under 4.5:1, at rest, hovered or pressed. A translucent
+  background is checked as it shows over the palette's `background`.
+- Unknown controls and keys are ignored with a warning. A bad value fails an
+  install, and is dropped with a warning when an installed file loads, as in
+  the palette.
+
+Controls read their styles from `Theme.controls.<kind>`, such as
+`Theme.controls.button.secondary.background`. `ThemeStore::components()` and
+`ThemeRegistry.components` give what the current theme changes;
+`ThemeRegistry.componentsOf(id)` any theme's.
+
+### `button`
+
+| Key | On | Default (Primary / Secondary) |
+|---|---|---|
+| `radius` | `button` | `Theme.spacing.radiusXlarge` |
+| `borderWidth` | `button` | `Theme.size.borderWidth`; while active the outline is never thinner than that |
+| `borderActive` | `button` | `overlayOrange`: the outline while hovered, pressed or focused (active) |
+| `background` | `button`, `primary`, `secondary` | `primary` / `backgroundSecondary` |
+| `backgroundHover` | the same | `primaryHover` / `backgroundMuted` |
+| `backgroundPressed` | the same | `primaryPressed` / `background` |
+| `border` | the same | its `background` / `border` |
+| `text` | the same | `primaryForeground` / `text` |
+
+Where the theme's `primary` gradient paints Primary buttons, their
+`background`, `backgroundHover`, `backgroundPressed` and `border` don't show
+(installing warns when `primary` sets them); their label is `text` if set,
+else `primaryForeground`, and is checked on the gradient at 3:1, as the
+gradient's own label is. A disabled button keeps the palette's colours.
 
 ## Hosting themes
 
@@ -188,6 +247,8 @@ QObject::connect(store, &Logos::ThemeStore::paletteChanged, w, apply);
   already laid over the slot's palette colour, so paint with it alone. For
   `background`, pass the whole window, so what C++ paints lines up with QML.
   `gradients()` and `gradientsChanged()` as for the palette.
+- `components()` is what the current theme styles (`components(id)` any
+  theme's), and `componentsChanged()` fires as `paletteChanged()` does.
 
 ### One window from several views
 

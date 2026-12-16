@@ -58,6 +58,13 @@ public:
             QDir(dir.filePath(sub)).removeRecursively();
         Logos::ThemeStore::instance()->rescan();
     }
+    // What a theme's styles change, for a document as parse() reads it.
+    Q_INVOKABLE QVariantMap componentsOf(const QString& json) const
+    {
+        return Logos::ThemeStore::componentsOf(parse(json).value("theme").toMap());
+    }
+    Q_INVOKABLE QVariantList componentDefaults() const { return Logos::ThemeStore::componentDefaults(); }
+    Q_INVOKABLE QStringList paletteTokens() const { return Logos::ThemeStore::paletteTokens(); }
     Q_INVOKABLE QStringList metricTokens() const { return Logos::ThemeStore::metricTokens(); }
     Q_INVOKABLE int metric(const QString& token) const { return Logos::ThemeStore::metric(token); }
     Q_INVOKABLE QString savedTheme() const
