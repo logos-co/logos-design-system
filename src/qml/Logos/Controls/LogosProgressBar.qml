@@ -7,10 +7,10 @@ import Logos.Controls
 ProgressBar {
     id: root
 
-    property color trackColor: Theme.palette.backgroundSecondary
-    property color fillColor: Theme.palette.primary
-    property real trackRadius: height / 2
-    property real fillRadius: height / 2
+    property color trackColor: Theme.controls.progressBar.track
+    property color fillColor: Theme.controls.progressBar.fill
+    property real trackRadius: Math.min(height / 2, Theme.controls.progressBar.radius)
+    property real fillRadius: Math.min(height / 2, Theme.controls.progressBar.radius)
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias backgroundItem: bg
@@ -31,7 +31,7 @@ ProgressBar {
         // The theme's "primary" gradient, unless the app chose fillColor.
         LogosSurface {
             id: fill
-            slot: root.enabled && Qt.colorEqual(root.fillColor, Theme.palette.primary) ? "primary" : ""
+            slot: root.enabled && Qt.colorEqual(root.fillColor, Theme.controls.progressBar.fill) ? "primary" : ""
             width: root.indeterminate ? parent.width * 0.3 : root.visualPosition * parent.width
             height: parent.height
             radius: root.fillRadius

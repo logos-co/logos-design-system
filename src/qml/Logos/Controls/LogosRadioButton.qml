@@ -5,9 +5,9 @@ import Logos.Theme
 import Logos.Controls
 
 // Public API (in addition to RadioButton's text / checked / clicked()):
-//     activeColor   Inner fill when checked      (default: Theme.palette.primary)
-//     boxColor      Outer circle fill            (default: Theme.palette.surface)
-//     borderColor   Outer ring color             (default: Theme.palette.border)
+//     activeColor   The dot, and the ring when checked (default: Theme.controls.radio.mark)
+//     boxColor      Outer circle fill            (default: Theme.controls.radio.background)
+//     borderColor   Outer ring color             (default: Theme.controls.radio.border)
 //
 // Read-only inspection aliases: indicatorItem, focusRingItem, labelItem.
 //
@@ -20,9 +20,9 @@ import Logos.Controls
 RadioButton {
     id: root
 
-    property color activeColor: Theme.palette.primary
-    property color borderColor: Theme.palette.border
-    property color boxColor: Theme.palette.surface
+    property color activeColor: Theme.controls.radio.mark
+    property color borderColor: Theme.controls.radio.border
+    property color boxColor: Theme.controls.radio.background
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias indicatorItem: indicatorBox
@@ -58,7 +58,7 @@ RadioButton {
             radius: width / 2
             color: "transparent"
             border.width: root.visualFocus ? Theme.size.focusWidth : 0
-            border.color: Theme.palette.focus
+            border.color: Theme.controls.radio.borderFocus
         }
 
         Rectangle {
@@ -69,7 +69,7 @@ RadioButton {
             radius: width / 2
             color: root.boxColor
             border.color: root.checked ? root.activeColor : root.borderColor
-            border.width: Theme.size.borderWidth
+            border.width: Theme.controls.radio.borderWidth
 
             Rectangle {
                 anchors.centerIn: parent
@@ -90,7 +90,7 @@ RadioButton {
         leftPadding: root.indicator.width + root.spacing
         verticalAlignment: Text.AlignVCenter
         text: root.text
-        color: root.enabled ? Theme.palette.text : Theme.palette.textMuted
+        color: root.enabled ? Theme.controls.radio.text : Theme.palette.textMuted
     }
 
     LongPressToolTips {

@@ -93,6 +93,15 @@ QtObject {
 
     readonly property QtObject checkbox: QtObject {
         readonly property int indicatorSize: tokens.size.controlXSmall
+        readonly property real radius: d.style("checkbox", "", "radius", tokens.spacing.radiusSmall)
+        readonly property real borderWidth: d.style("checkbox", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("checkbox", "", "background", tokens.palette.surface)
+        readonly property color backgroundChecked: d.style("checkbox", "", "backgroundChecked", tokens.palette.primary)
+        readonly property color border: d.style("checkbox", "", "border", tokens.palette.border)
+        readonly property color borderFocus: d.style("checkbox", "", "borderFocus", tokens.palette.focus)
+        // The check mark.
+        readonly property color mark: d.style("checkbox", "", "mark", tokens.palette.primaryForeground)
+        readonly property color text: d.style("checkbox", "", "text", tokens.palette.text)
     }
 
     readonly property QtObject combo: QtObject {
@@ -232,6 +241,10 @@ QtObject {
     readonly property QtObject progressBar: QtObject {
         readonly property int width: 200
         readonly property int height: 8
+        // At most half the height: 999 makes a pill.
+        readonly property real radius: d.style("progressBar", "", "radius", 999)
+        readonly property color track: d.style("progressBar", "", "track", tokens.palette.backgroundSecondary)
+        readonly property color fill: d.style("progressBar", "", "fill", tokens.palette.primary)
     }
 
     readonly property QtObject qrCode: QtObject {
@@ -241,6 +254,13 @@ QtObject {
     readonly property QtObject radio: QtObject {
         readonly property int indicatorSize: 22
         readonly property int dotSize: 8
+        readonly property real borderWidth: d.style("radio", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("radio", "", "background", tokens.palette.surface)
+        readonly property color border: d.style("radio", "", "border", tokens.palette.border)
+        readonly property color borderFocus: d.style("radio", "", "borderFocus", tokens.palette.focus)
+        // The dot, and the outline while checked.
+        readonly property color mark: d.style("radio", "", "mark", tokens.palette.primary)
+        readonly property color text: d.style("radio", "", "text", tokens.palette.text)
     }
 
     readonly property QtObject scrollBar: QtObject {
@@ -278,12 +298,30 @@ QtObject {
         // Between the container's edge and the chosen segment's pill.
         readonly property int inset: tokens.spacing.tiny
         readonly property int paddingX: d.padding(tokens.spacing.medium)
+        // The container's and the pill's.
+        readonly property real radius: d.style("segmented", "", "radius", tokens.spacing.radiusPill)
+        readonly property real borderWidth: d.style("segmented", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("segmented", "", "background", tokens.palette.surfaceRecessed)
+        readonly property color backgroundChecked: d.style("segmented", "", "backgroundChecked", tokens.palette.surface)
+        readonly property color border: d.style("segmented", "", "border", tokens.palette.border)
+        readonly property color borderFocus: d.style("segmented", "", "borderFocus", tokens.palette.focus)
+        readonly property color text: d.style("segmented", "", "text", tokens.palette.textSubtle)
+        // The chosen segment's label, and a hovered one's.
+        readonly property color textChecked: d.style("segmented", "", "textChecked", tokens.palette.text)
     }
 
     readonly property QtObject slider: QtObject {
         readonly property int width: 200
         readonly property int trackHeight: 4
         readonly property int handleSize: 18
+        // The track's and its fill's.
+        readonly property real radius: d.style("slider", "", "radius", tokens.spacing.radiusTiny)
+        readonly property color track: d.style("slider", "", "track", tokens.palette.backgroundSecondary)
+        readonly property color fill: d.style("slider", "", "fill", tokens.palette.primary)
+        readonly property color handle: d.style("slider", "", "handle", fill)
+        readonly property color handlePressed: d.style("slider", "", "handlePressed", tokens.palette.primaryPressed)
+        readonly property color handleBorder: d.style("slider", "", "handleBorder", tokens.palette.border)
+        readonly property color borderFocus: d.style("slider", "", "borderFocus", tokens.palette.overlayOrange)
     }
 
     readonly property QtObject spinBox: QtObject {
@@ -345,12 +383,22 @@ QtObject {
                                                  : tokens.size.controlLarge
     }
 
-    // LogosSwitch (`switch` is reserved in JavaScript).
+    // LogosSwitch (`switch` is reserved in JavaScript); a theme's `switch`.
     readonly property QtObject toggle: QtObject {
         readonly property int width: 40
         readonly property int height: tokens.size.controlXSmall
         readonly property int trackWidth: 36
         readonly property int trackHeight: 20
+        // The track's, handle's and focus ring's, at most half their height.
+        readonly property real radius: d.style("switch", "", "radius", 999)
+        readonly property real borderWidth: d.style("switch", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color track: d.style("switch", "", "track", tokens.palette.surface)
+        readonly property color trackChecked: d.style("switch", "", "trackChecked", tokens.palette.primary)
+        readonly property color border: d.style("switch", "", "border", tokens.palette.border)
+        readonly property color borderFocus: d.style("switch", "", "borderFocus", tokens.palette.focus)
+        readonly property color handle: d.style("switch", "", "handle", tokens.palette.text)
+        readonly property color handleChecked: d.style("switch", "", "handleChecked", tokens.palette.primaryForeground)
+        readonly property color text: d.style("switch", "", "text", tokens.palette.text)
     }
 
     readonly property QtObject toolButton: QtObject {

@@ -20,6 +20,12 @@
     "toolButton": { "radius": 999, "backgroundHover": "#2A2148", "borderFocus": "#FF5E8A" },
     "field": { "radius": 10, "background": "#1E1838", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
     "search": { "radius": 999, "background": "#1E1838", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
-    "combo": { "radius": 10, "background": "#2A2148", "border": "#3A2F66", "borderFocus": "#FF5E8A" }
+    "combo": { "radius": 10, "background": "#2A2148", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
+    "checkbox": { "radius": 6, "background": "#1E1838", "border": "#5A4C99", "borderFocus": "#FF5E8A" },
+    "radio": { "background": "#1E1838", "border": "#5A4C99", "borderFocus": "#FF5E8A" },
+    "switch": { "track": "#2A2148", "border": "#5A4C99", "borderFocus": "#FF5E8A" },
+    "slider": { "radius": 999, "track": "#2A2148", "handleBorder": "#FFFFFF", "borderFocus": "#FF5E8A" },
+    "progressBar": { "track": "#2A2148" },
+    "segmented": { "background": "#1E1838", "backgroundChecked": "#3A2F66", "border": "#3A2F66" }
   }
 }

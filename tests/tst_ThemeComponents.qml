@@ -36,7 +36,13 @@ TestCase {
                && Math.abs(a.a - e.a) <= t, (what || "") + ": " + a + " is not " + e)
     }
     function token(kind, variant, key) {
-        return variant ? Theme.controls[kind][variant][key] : Theme.controls[kind][key]
+        return valueIn(Theme.controls, kind, variant, key)
+    }
+    // A kind's key in ControlTokens: `switch`'s are in `toggle`, a name
+    // JavaScript reserves.
+    function valueIn(tokens, kind, variant, key) {
+        const group = tokens[kind === "switch" ? "toggle" : kind]
+        return variant ? group[variant][key] : group[key]
     }
 
     Component {
@@ -63,7 +69,7 @@ TestCase {
         const defaults = ThemeTestHelper.componentDefaults()
         verify(defaults.length > 0)
         const at = d => d.kind + "." + (d.variant ? d.variant + "." : "") + d.key
-        const read = (kind, variant, key) => variant ? tokens[kind][variant][key] : tokens[kind][key]
+        const read = (kind, variant, key) => valueIn(tokens, kind, variant, key)
         for (const d of defaults) {
             const actual = read(d.kind, d.variant, d.key)
             verify(actual !== undefined, at(d) + " is missing from ControlTokens")
@@ -106,7 +112,7 @@ TestCase {
         verify(tokens)
         for (const e of expected) {
             const d = e.d, at = d.kind + "." + (d.variant ? d.variant + "." : "") + d.key
-            const actual = d.variant ? tokens[d.kind][d.variant][d.key] : tokens[d.kind][d.key]
+            const actual = valueIn(tokens, d.kind, d.variant, d.key)
             if (d.type === "length")
                 compare(actual, e.value, at)
             else
@@ -329,6 +335,33 @@ TestCase {
         same(c.field.spinBox.button, "#FFFFFF", "a spin box's buttons, from the kind")
         const strict = ThemeTestHelper.parse(doc({ search: { radius: "round" } }), true)
         compare(strict.errors[0], "'components.search.radius' is not a number")
+    }
+
+    // The primary gradient also paints a switch that's on and the fill of a
+    // slider or progress bar: a colour of the theme's there doesn't show,
+    // and the handle on it is checked on the gradient.
+    function test_the_primary_gradient_paints_fills() {
+        const gradients = { primary: { type: "linear", stops: [[0, "#FFB36B"], [1, "#FF5E8A"]] } }
+        const r = ThemeTestHelper.parse(doc({ "switch": { trackChecked: "#202020", handleChecked: "#FFFF00" },
+                                              slider: { fill: "#202020" }, progressBar: { fill: "#202020" } },
+                                            null, gradients))
+        const w = r.warnings.join("; ")
+        verify(hasWarning(r, "'components.switch.trackChecked' doesn't show: 'gradients.primary' paints it"), w)
+        verify(hasWarning(r, "'components.slider.fill' doesn't show"), w)
+        verify(hasWarning(r, "'components.progressBar.fill' doesn't show"), w)
+        verify(hasWarning(r, "'components.switch.handleChecked' is hard to read on 'gradients.primary'"), w)
+        verify(!hasWarning(r, "on its trackChecked"), w)
+        // A button background on the kind is for Secondary too: no warning.
+        const kind = ThemeTestHelper.parse(doc({ button: { background: "#202020" } }, null, gradients))
+        verify(!hasWarning(kind, "doesn't show"), kind.warnings.join("; "))
+        // Without the gradient they show, and the handle follows the track.
+        const flat = ThemeTestHelper.componentsOf(doc({ "switch": { trackChecked: "#101010" } }))
+        same(flat["switch"].handleChecked, "#FFFFFF", "a handle for the track")
+        // Black reads on this gradient.
+        const label = ThemeTestHelper.parse(doc({}, null, gradients)).theme.palette.primaryForeground
+        same(label, "#000000", "the gradient's label")
+        const painted = ThemeTestHelper.componentsOf(doc({ "switch": { trackChecked: "#101010" } }, null, gradients))
+        same(painted["switch"].handleChecked, label, "the handle stays the gradient's label")
     }
 
     property var componentsOnPaletteChange: null

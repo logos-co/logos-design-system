@@ -684,6 +684,35 @@ const std::vector<StyleGroup>& styleGroups()
             colour("borderFocus", "overlayOrange"), colour("text", "text"),
             colour("placeholder", "textTertiary") },
           { { "text", "background", kText, "", "backgroundPressed" } } },
+
+        { "checkbox", "",
+          { corners("spacing.radiusSmall"), outline(), colour("background", "surface"),
+            colour("backgroundChecked", "primary"), colour("border", "border"),
+            colour("borderFocus", "focus"), colour("mark", "primaryForeground"), colour("text", "text") },
+          { { "mark", "backgroundChecked", kMark }, { "text", "", kText } } },
+        { "radio", "",
+          { outline(), colour("background", "surface"), colour("border", "border"),
+            colour("borderFocus", "focus"), colour("mark", "primary"), colour("text", "text") },
+          { { "mark", "background", kMark }, { "text", "", kText } } },
+        { "switch", "",
+          { corners("999"), outline(), colour("track", "surface"), colour("trackChecked", "primary"),
+            colour("border", "border"), colour("borderFocus", "focus"), colour("handle", "text"),
+            colour("handleChecked", "primaryForeground"), colour("text", "text") },
+          { { "handle", "track", kMark }, { "handleChecked", "trackChecked", kMark }, { "text", "", kText } },
+          "primary", { "trackChecked" } },
+        { "slider", "",
+          { corners("spacing.radiusTiny"), colour("track", "backgroundSecondary"), colour("fill", "primary"),
+            colour("handle", "@fill"), colour("handlePressed", "primaryPressed"),
+            colour("handleBorder", "border"), colour("borderFocus", "overlayOrange") },
+          {}, "primary", { "fill" } },
+        { "progressBar", "",
+          { corners("999"), colour("track", "backgroundSecondary"), colour("fill", "primary") },
+          {}, "primary", { "fill" } },
+        { "segmented", "",
+          { corners("spacing.radiusPill"), outline(), colour("background", "surfaceRecessed"),
+            colour("backgroundChecked", "surface"), colour("border", "border"),
+            colour("borderFocus", "focus"), colour("text", "textSubtle"), colour("textChecked", "text") },
+          { { "text", "background", kText }, { "textChecked", "backgroundChecked", kText } } },
     };
     return groups;
 }
@@ -949,9 +978,10 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
         const QString slot = QLatin1String(g.gradientSlot);
         const auto set = [&](const char* key) { return *key && authoredIn(g, mine, QLatin1String(key)).isValid(); };
         if (painted) {
-            const QVariantMap variant = mine.value(QLatin1String(g.variant)).toMap();
+            // A variant's own; one on the kind is for its other variants too.
+            const QVariantMap where = *g.variant ? mine.value(QLatin1String(g.variant)).toMap() : mine;
             for (const char* key : g.painted)
-                if (variant.contains(QLatin1String(key)))
+                if (where.contains(QLatin1String(key)))
                     warnings << QStringLiteral("'%1.%2' doesn't show: 'gradients.%3' paints it")
                                     .arg(at, QLatin1String(key), slot);
         }

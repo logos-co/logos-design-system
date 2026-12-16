@@ -33,6 +33,12 @@ TestCase {
         return item
     }
 
+    // `switch`'s keys are in Theme.controls.toggle, a name JavaScript reserves.
+    function valueIn(d) {
+        const group = Theme.controls[d.kind === "switch" ? "toggle" : d.kind]
+        return d.variant ? group[d.variant][d.key] : group[d.key]
+    }
+
     // The fixture sets every key, and each to a colour unlike Dark's.
     function test_the_fixture_sets_every_key() {
         const theme = ThemeRegistry.componentsOf("test.controls")
@@ -43,10 +49,10 @@ TestCase {
             const group = d.variant ? theme[d.kind][d.variant] : theme[d.kind]
             verify(group && group[d.key] !== undefined, at + " isn't in test.controls")
             // As strings: a colour read off a property follows it.
-            const token = "" + (d.variant ? Theme.controls[d.kind][d.variant][d.key] : Theme.controls[d.kind][d.key])
+            const token = "" + valueIn(d)
             if (d.type === "colour") {
                 ThemeManager.select("dark")
-                const dark = "" + (d.variant ? Theme.controls[d.kind][d.variant][d.key] : Theme.controls[d.kind][d.key])
+                const dark = "" + valueIn(d)
                 ThemeManager.select("test.controls")
                 verify(!Qt.colorEqual(token, dark), at + " is Dark's own")
             }
@@ -206,5 +212,118 @@ TestCase {
         same(focused.backgroundItem.border.color, t.borderFocus, "focused")
         const empty = make(emptyComboComp)
         same(empty.contentLabel.color, t.placeholder, "placeholder")
+    }
+
+    Component { id: checkboxComp; LogosCheckbox { text: "Agree" } }
+    Component { id: radioComp; LogosRadioButton { text: "One" } }
+    Component { id: switchComp; LogosSwitch { text: "On" } }
+
+    function test_checkbox() {
+        const t = Theme.controls.checkbox
+        const c = make(checkboxComp)
+        const box = c.indicatorItem
+        same(box.color, t.background, "background")
+        same(box.border.color, t.border, "border")
+        compare(box.border.width, t.borderWidth)
+        compare(box.radius, t.radius)
+        compare(c.focusRingItem.radius, t.radius)
+        same(c.focusRingItem.border.color, t.borderFocus, "focus ring")
+        same(c.labelItem.color, t.text, "text")
+        same(c.checkmarkColor, t.mark, "mark")
+        c.checked = true
+        same(box.color, t.backgroundChecked, "checked")
+    }
+
+    function test_radio() {
+        const t = Theme.controls.radio
+        const r = make(radioComp)
+        const circle = r.indicatorItem
+        same(circle.color, t.background, "background")
+        same(circle.border.color, t.border, "border")
+        compare(circle.border.width, t.borderWidth)
+        same(r.focusRingItem.border.color, t.borderFocus, "focus ring")
+        same(r.labelItem.color, t.text, "text")
+        r.checked = true
+        same(circle.border.color, t.mark, "checked ring")
+        same(circle.children[0].color, t.mark, "dot")
+    }
+
+    function test_switch() {
+        const t = Theme.controls.toggle
+        const s = make(switchComp)
+        const track = s.indicatorItem
+        same(track.color, t.track, "track")
+        same(track.border.color, t.border, "border")
+        compare(track.border.width, t.borderWidth)
+        compare(track.radius, Math.min(track.height / 2, t.radius))
+        compare(s.handleItem.radius, Math.min(s.handleItem.height / 2, t.radius))
+        same(s.handleItem.color, t.handle, "handle")
+        same(s.focusRingItem.border.color, t.borderFocus, "focus ring")
+        same(s.labelItem.color, t.text, "text")
+        s.checked = true
+        tryVerify(() => Qt.colorEqual(track.color, t.trackChecked), 1000, "checked track")
+        same(s.handleItem.color, t.handleChecked, "checked handle")
+        compare(track.slot, "primary", "a theme's gradient would still paint it")
+    }
+
+    Component { id: sliderComp; LogosSlider { value: 0.5 } }
+    Component { id: progressComp; LogosProgressBar { value: 0.5 } }
+
+    function test_slider() {
+        const t = Theme.controls.slider
+        const s = make(sliderComp)
+        same(s.trackItem.color, t.track, "track")
+        compare(s.trackItem.radius, t.radius)
+        same(s.fillItem.color, t.fill, "fill")
+        compare(s.fillItem.radius, t.radius)
+        compare(s.fillItem.slot, "primary")
+        same(s.handleItem.color, t.handle, "handle")
+        same(s.handleItem.border.color, t.handleBorder, "handle border")
+        mousePress(s.handleItem)
+        same(s.handleItem.color, t.handlePressed, "pressed")
+        mouseRelease(s.handleItem)
+        const focused = make(sliderComp)
+        focused.forceActiveFocus(Qt.TabFocusReason)
+        same(focused.handleItem.border.color, t.borderFocus, "focused")
+    }
+
+    function test_progress_bar() {
+        const t = Theme.controls.progressBar
+        const p = make(progressComp)
+        same(p.backgroundItem.color, t.track, "track")
+        same(p.fillItem.color, t.fill, "fill")
+        compare(p.fillItem.slot, "primary")
+        compare(p.trackRadius, Math.min(p.height / 2, t.radius))
+        compare(p.fillRadius, Math.min(p.height / 2, t.radius))
+    }
+
+    Component { id: segmentedComp; LogosSegmentedControl { model: ["One", "Two"] } }
+
+    function test_segmented() {
+        const t = Theme.controls.segmented
+        const s = make(segmentedComp)
+        same(s.containerItem.color, t.background, "background")
+        same(s.containerItem.border.color, t.border, "border")
+        compare(s.containerItem.border.width, t.borderWidth)
+        compare(s.containerItem.radius, t.radius)
+        same(s.pillItem.color, t.backgroundChecked, "pill")
+        compare(s.pillItem.radius, t.radius)
+        same(s.pillItem.border.color, t.borderFocus, "pill focus ring")
+        const labels = findChildren(s, "labelItem")
+        verify(labels.length === 2)
+        same(labels[0].labelItem.color, t.textChecked, "chosen")
+        same(labels[1].labelItem.color, t.text, "other")
+    }
+
+    // Children of `item` with a `name` property, in order.
+    function findChildren(item, name) {
+        let out = []
+        for (let i = 0; i < item.children.length; ++i) {
+            const c = item.children[i]
+            if (c[name] !== undefined)
+                out.push(c)
+            out = out.concat(findChildren(c, name))
+        }
+        return out
     }
 }

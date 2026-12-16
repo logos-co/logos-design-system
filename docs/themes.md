@@ -62,7 +62,7 @@ themes have none, and a theme's gradients are its own: none comes from Dark.
 | Slot | Paints | Spans |
 |---|---|---|
 | `background` | A page, and the parts in the page's colour on top of it: `LogosPageBar`, the panel of `LogosSidePanel`. | The window, so every part painting it lines up. |
-| `primary` | A high-emphasis fill: an enabled Primary `LogosButton`, a `LogosSwitch` that is on, the filled part of `LogosSlider` and `LogosProgressBar`. Not where an app gave the control a colour other than `primary`. | The item. |
+| `primary` | A high-emphasis fill: an enabled Primary `LogosButton`, a `LogosSwitch` that is on, the filled part of `LogosSlider` and `LogosProgressBar`. Not where an app gave the control a colour of its own. | The item. |
 
 Everything else stays flat: cards, fields, tabs, menus, a disabled control.
 These are the two places apps that theme with gradients use them (a backdrop
@@ -265,6 +265,86 @@ border.
 | `placeholder` | `textTertiary` |
 
 A disabled combo box keeps the palette's colours.
+
+### `checkbox`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall`: the box and its focus ring |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `surface` |
+| `backgroundChecked` | `primary` |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `mark` | `primaryForeground`: the check mark, checked at 3:1 |
+| `text` | `text`: the label |
+
+### `radio`
+
+| Key | Default |
+|---|---|
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `surface` |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `mark` | `primary`: the dot, and the ring while checked |
+| `text` | `text`: the label |
+
+### `switch`
+
+`LogosSwitch`; its keys are in `Theme.controls.toggle`.
+
+| Key | Default |
+|---|---|
+| `radius` | 999: the track, the handle and the focus ring, each at most half its height |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `track` | `surface` |
+| `trackChecked` | `primary` |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `handle` | `text` |
+| `handleChecked` | `primaryForeground` |
+| `text` | `text`: the label |
+
+### `slider`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusTiny`: the track and its fill |
+| `track` | `backgroundSecondary` |
+| `fill` | `primary` |
+| `handle` | its `fill` |
+| `handlePressed` | `primaryPressed` |
+| `handleBorder` | `border` |
+| `borderFocus` | `overlayOrange`: the handle's outline while focused |
+
+### `progressBar`
+
+| Key | Default |
+|---|---|
+| `radius` | 999: at most half the bar's height |
+| `track` | `backgroundSecondary` |
+| `fill` | `primary` |
+
+Where the theme's `primary` gradient paints them, a switch's `trackChecked`
+and a slider's or progress bar's `fill` don't show (installing warns when it
+sets them), and `handleChecked` is checked on the gradient at 3:1.
+
+### `segmented`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusPill`: the container and the chosen segment's pill |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `surfaceRecessed` |
+| `backgroundChecked` | `surface`: the pill |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `text` | `textSubtle` |
+| `textChecked` | `text`: the chosen segment's label, and a hovered one's |
+
+An app's colours (`activeColor`, `trackColorOn`, `fillColor`, `pillColor` and
+the like) win, and a disabled control keeps the palette's.
 
 ## Hosting themes
 
