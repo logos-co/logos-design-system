@@ -579,8 +579,9 @@ void warnLowContrast(const QVariantMap& gradients, const QVariantMap& palette,
 // ===== Component styles =====
 // What a theme's `components` may set, by kind of control and variant
 // (docs/themes.md): colours, and lengths within limits. A colour's default
-// is the palette colour the control draws with today, "@key" (another colour
-// of the group) or "#RRGGBBAA"; a length's is a metric or a number.
+// is the palette colour the control draws with today, that colour at an
+// alpha ("primary:0.18"), "@key" (another colour of the group) or
+// "#RRGGBBAA"; a length's is a metric or a number.
 // ControlTokens.qml has the same defaults, which tst_ThemeComponents checks.
 struct StyleKey
 {
@@ -601,9 +602,10 @@ StyleKey outline() { return length("borderWidth", "size.borderWidth", 4); }
 
 // A label (text, an icon, a mark) drawn on one of the group's colours, or on
 // the page for "". A surface the theme sets brings its label (black or
-// white, whichever reads), unless the theme sets that too; only on the
-// label's first surface here. Its hover (the label at 8% over it) and press
-// (black at 20%) follow it too, where named. What the theme sets is checked.
+// white, whichever reads), unless the theme sets that too or `derives` is
+// off; only on the label's first surface here. Its hover (the label at 8%
+// over it) and press (black at 20%) follow it too, where named. What the
+// theme sets is checked.
 struct StyleLabel
 {
     const char* label;
@@ -611,6 +613,7 @@ struct StyleLabel
     double contrast;            // WCAG: 4.5 for text, 3 for icons and marks
     const char* hover = "";
     const char* pressed = "";
+    bool derives = true;        // off for a second label kept apart from the first
 };
 constexpr double kText = 4.5;
 constexpr double kMark = 3;
@@ -713,6 +716,32 @@ const std::vector<StyleGroup>& styleGroups()
             colour("backgroundChecked", "surface"), colour("border", "border"),
             colour("borderFocus", "focus"), colour("text", "textSubtle"), colour("textChecked", "text") },
           { { "text", "background", kText }, { "textChecked", "backgroundChecked", kText } } },
+
+        { "tab", "",
+          { colour("text", "textTertiary"), colour("textChecked", "primary"), colour("indicator", "@textChecked"),
+            colour("track", "borderHairline"), colour("borderFocus", "overlayOrange") },
+          { { "text", "", kText }, { "textChecked", "", kText } } },
+        { "listItem", "",
+          { corners("0"), colour("background", "#00000000"), colour("backgroundHover", "hover"),
+            colour("backgroundPressed", "pressed"), colour("backgroundSelected", "primary:0.18"),
+            colour("text", "text"), colour("textSecondary", "textSecondary"),
+            colour("textTertiary", "textTertiary"), colour("separator", "borderSubtle") },
+          { { "text", "background", kText, "backgroundHover", "backgroundPressed" },
+            { "text", "backgroundSelected", kText },
+            { "textSecondary", "background", kText, "", "", false },
+            { "textTertiary", "background", kText, "", "", false } } },
+        { "menu", "",
+          { corners("spacing.radiusSmall"), length("sheetRadius", "spacing.radiusXlarge", 999), outline(),
+            colour("background", "backgroundSecondary"), colour("backgroundHover", "surface"),
+            colour("border", "border"), colour("borderFocus", "overlayOrange"), colour("handle", "borderStrong"),
+            colour("text", "text") },
+          { { "text", "background", kText, "backgroundHover" } } },
+        { "table", "",
+          { colour("headerBackground", "backgroundInset:0.6"), colour("headerText", "textSecondary"),
+            colour("text", "text"), colour("grid", "borderTertiaryMuted"),
+            colour("backgroundPressed", "pressed"), colour("backgroundSelected", "primary:0.18") },
+          { { "headerText", "headerBackground", kText }, { "text", "", kText, "", "backgroundPressed" },
+            { "text", "backgroundSelected", kText } } },
     };
     return groups;
 }
@@ -901,7 +930,13 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
         if (fallback.startsWith(QLatin1Char('@')))
             return valueOf(fallback.mid(1));
         QColor c;
-        return parseColor(fallback, &c) ? c : resolved(palette, fallback);
+        if (parseColor(fallback, &c))
+            return c;
+        const QStringList alpha = fallback.split(QLatin1Char(':'));
+        c = resolved(palette, alpha.first());
+        if (alpha.size() == 2)
+            c.setAlphaF(alpha.last().toDouble());
+        return c;
     };
     const QColor page = resolved(palette, QStringLiteral("background"));
     const QColor press = QColor::fromRgbF(0, 0, 0, kPressShade);
@@ -914,7 +949,7 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
             continue;
         const QColor bg = out.value(QLatin1String(l.surface)).value<QColor>();
         const QColor shown = over(bg, page);
-        if (first && !out.contains(QLatin1String(l.label)))
+        if (first && l.derives && !out.contains(QLatin1String(l.label)))
             out.insert(QLatin1String(l.label), *l.pressed ? readableOn({ shown, over(press, shown) })
                                                           : readableOn({ shown }));
         if (*l.hover && !out.contains(QLatin1String(l.hover))) {
@@ -1141,10 +1176,14 @@ QStringList Logos::ThemeStore::componentTableProblems()
             QColor c;
             bool number = false;
             const double n = fallback.toDouble(&number);
+            const QStringList alpha = fallback.split(QLatin1Char(':'));
+            bool alphaOk = false;
+            const double a = alpha.size() == 2 ? alpha.last().toDouble(&alphaOk) : 0;
             const bool fine = k.isLength()
                 ? metricTokens().contains(fallback) || (number && n >= k.min && n <= k.max)
                 : fallback.startsWith(QLatin1Char('@')) ? isColour(k.fallback + 1)
-                : parseColor(fallback, &c) || palette.contains(fallback);
+                : parseColor(fallback, &c) || palette.contains(fallback)
+                  || (alphaOk && a >= 0 && a <= 1 && palette.contains(alpha.first()));
             if (!fine)
                 problems << at + QStringLiteral(".%1: bad default '%2'").arg(k.key, fallback);
         }

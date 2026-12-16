@@ -346,6 +346,67 @@ sets them), and `handleChecked` is checked on the gradient at 3:1.
 An app's colours (`activeColor`, `trackColorOn`, `fillColor`, `pillColor` and
 the like) win, and a disabled control keeps the palette's.
 
+### `tab`
+
+`LogosTabButton` and `LogosTabBar`.
+
+| Key | Default |
+|---|---|
+| `text` | `textTertiary`: a tab's label and icon |
+| `textChecked` | `primary`: the current tab's |
+| `indicator` | its `textChecked`: the bar's line under the current tab |
+| `track` | `borderHairline`: the bar's line under every tab |
+| `borderFocus` | `overlayOrange`: a focused tab's underline |
+
+### `listItem`
+
+`LogosItemDelegate` and `LogosListRow`.
+
+| Key | Default |
+|---|---|
+| `radius` | 0 |
+| `background` | transparent |
+| `backgroundHover` | `hover`; also while focused |
+| `backgroundPressed` | `pressed` |
+| `backgroundSelected` | `primary` at 18% |
+| `text` | `text`: the label, a row's title |
+| `textSecondary` | `textSecondary`: a row's subtitle, value, icon and chevron |
+| `textTertiary` | `textTertiary`: a row's caption |
+| `separator` | `borderSubtle`: the line under a row |
+
+A `background` the theme sets brings a `text` that reads on it, but not the
+other two, which keep their own colour and are checked. A destructive row
+keeps the palette's `error`.
+
+### `menu`
+
+`LogosMenu`, its `LogosMenuItem`s, and a `LogosComboBox`'s list.
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall`: the menu and its items |
+| `sheetRadius` | `Theme.spacing.radiusXlarge`: the top corners of a phone's bottom sheet |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `backgroundSecondary` |
+| `backgroundHover` | `surface`: a highlighted or focused item |
+| `border` | `border` |
+| `borderFocus` | `overlayOrange`: a focused item's outline |
+| `handle` | `borderStrong`: a sheet's drag handle |
+| `text` | `text` |
+
+### `table`
+
+`LogosTable`'s header and rows; its selection boxes are `checkbox`.
+
+| Key | Default |
+|---|---|
+| `headerBackground` | `backgroundInset` at 60%, over `backgroundButton`: the header's cells |
+| `headerText` | `textSecondary` |
+| `text` | `text`: a cell's |
+| `grid` | `borderTertiaryMuted`: the line between rows |
+| `backgroundPressed` | `pressed`: a row, under touch |
+| `backgroundSelected` | `primary` at 18%: a selected row, under touch |
+
 ## Hosting themes
 
 Themes are the host's business; QML can read them but not change them. The

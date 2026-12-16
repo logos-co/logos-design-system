@@ -109,6 +109,7 @@ Rectangle {
 
     // ─── Read-only inspection aliases ───
     readonly property alias view: list
+    readonly property alias headerItem: header
     readonly property alias cardsView: cards
 
     // ─── Signals ───
@@ -314,7 +315,7 @@ Rectangle {
 
                             Rectangle {
                                 anchors.fill: parent
-                                color: Theme.colors.getColor(Theme.palette.backgroundInset, 0.6)
+                                color: Theme.controls.table.headerBackground
                             }
 
                             Loader {
@@ -429,7 +430,7 @@ Rectangle {
 
                 LogosText {
                     text: columnDef.title
-                    color: Theme.palette.textSecondary
+                    color: Theme.controls.table.headerText
                     font.pixelSize: Theme.typography.secondaryText
                     font.weight: Theme.typography.weightMedium
                     verticalAlignment: Text.AlignVCenter
@@ -488,9 +489,9 @@ Rectangle {
             Rectangle {
                 anchors.fill: parent
                 visible: Theme.touch && color.a > 0
-                color: rowMouse.pressed ? Theme.palette.pressed
+                color: rowMouse.pressed ? Theme.controls.table.backgroundPressed
                      : d._isSelected(_rowRoot.capturedRowIndex)
-                       ? Theme.colors.getColor(Theme.palette.primary, 0.18) : "transparent"
+                       ? Theme.controls.table.backgroundSelected : "transparent"
             }
 
             RowLayout {
@@ -539,7 +540,7 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: Theme.size.borderWidth
-                color: Theme.palette.borderTertiaryMuted
+                color: Theme.controls.table.grid
             }
         }
     }
@@ -551,7 +552,7 @@ Rectangle {
             LogosText {
                 anchors.fill: parent
                 text: rowItem && columnDef.role !== "" ? (rowItem[columnDef.role] || "") : ""
-                color: Theme.palette.text
+                color: Theme.controls.table.text
                 font.pixelSize: Theme.typography.primaryText
                 horizontalAlignment: (columnDef.alignment & Qt.AlignHCenter) ? Text.AlignHCenter
                                    : (columnDef.alignment & Qt.AlignRight)   ? Text.AlignRight

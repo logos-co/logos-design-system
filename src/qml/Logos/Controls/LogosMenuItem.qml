@@ -7,7 +7,7 @@ import Logos.Controls
 MenuItem {
     id: root
 
-    property color highlightColor: Theme.palette.surface
+    property color highlightColor: Theme.controls.menu.backgroundHover
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias labelItem: label
@@ -24,15 +24,15 @@ MenuItem {
         rightPadding: Theme.controls.menuItem.paddingX
         verticalAlignment: Text.AlignVCenter
         text: root.text
-        color: root.enabled ? Theme.palette.text : Theme.palette.textMuted
+        color: root.enabled ? Theme.controls.menu.text : Theme.palette.textMuted
     }
 
     background: Rectangle {
         id: bg
-        radius: Theme.spacing.radiusSmall
+        radius: Theme.controls.menu.radius
         color: root.highlighted || root.visualFocus ? root.highlightColor : "transparent"
         border.width: root.visualFocus ? Theme.size.borderWidth : 0
-        border.color: Theme.palette.overlayOrange
+        border.color: Theme.controls.menu.borderFocus
     }
 
     HoverHandler {

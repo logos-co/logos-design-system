@@ -31,11 +31,11 @@ import Logos.Controls
 ItemDelegate {
     id: root
 
-    property color hoverColor: Theme.palette.hover
-    property color pressedColor: Theme.palette.pressed
-    property color highlightColor: Theme.colors.getColor(Theme.palette.primary, 0.18)
-    property color textColor: Theme.palette.text
-    property real radius: 0
+    property color hoverColor: Theme.controls.listItem.backgroundHover
+    property color pressedColor: Theme.controls.listItem.backgroundPressed
+    property color highlightColor: Theme.controls.listItem.backgroundSelected
+    property color textColor: Theme.controls.listItem.text
+    property real radius: Theme.controls.listItem.radius
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias backgroundItem: bg
@@ -72,7 +72,7 @@ ItemDelegate {
                : (root.highlighted
                     ? root.highlightColor
                     : (root.hovered || root.visualFocus
-                        ? root.hoverColor : "transparent"))
+                        ? root.hoverColor : Theme.controls.listItem.background))
     }
 
     HoverHandler {

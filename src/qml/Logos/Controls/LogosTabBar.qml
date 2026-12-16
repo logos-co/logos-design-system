@@ -7,11 +7,11 @@ import Logos.Icons
 // Themed TabBar that owns a sliding indicator beneath the active tab.
 //
 // Public API:
-//     indicatorColor      color of the selected underline (default: Theme.palette.primary)
+//     indicatorColor      color of the selected underline (default: Theme.controls.tab.indicator)
 //     indicatorHeight     pixel height of the underline (default: 3)
 //     animationDuration   slide duration in ms (default: 200)
 //     trackColor          full-width baseline under all tabs
-//                         (default: Theme.palette.borderHairline)
+//                         (default: Theme.controls.tab.track)
 //     edgeColor           the colour under the bar, which the scroll arrows
 //                         fade from (default: Theme.palette.background)
 //
@@ -49,10 +49,10 @@ import Logos.Icons
 TabBar {
     id: root
 
-    property color indicatorColor: Theme.palette.primary
+    property color indicatorColor: Theme.controls.tab.indicator
     property int indicatorHeight: Theme.controls.tabBar.indicatorHeight
     property int animationDuration: 200
-    property color trackColor: Theme.palette.borderHairline
+    property color trackColor: Theme.controls.tab.track
     property color edgeColor: Theme.palette.background
 
     // Exposed for inspection (e.g., from tests). Read-only.

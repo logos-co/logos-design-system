@@ -326,4 +326,173 @@ TestCase {
         }
         return out
     }
+
+    Component {
+        id: tabBarComp
+        LogosTabBar {
+            width: 400
+            LogosTabButton { text: "One" }
+            LogosTabButton { text: "Two" }
+        }
+    }
+
+    function test_tabs() {
+        const t = Theme.controls.tab
+        const bar = make(tabBarComp)
+        same(bar.indicatorItem.color, t.indicator, "indicator")
+        same(bar.trackItem.color, t.track, "track")
+        const chosen = bar.itemAt(0), other = bar.itemAt(1)
+        same(chosen.labelItem.color, t.textChecked, "checked")
+        same(other.labelItem.color, t.text, "text")
+        other.forceActiveFocus(Qt.TabFocusReason)
+        same(other.underlineItem.color, t.borderFocus, "focus underline")
+    }
+
+    Component { id: delegateComp; LogosItemDelegate { text: "Row"; width: 200 } }
+    Component {
+        id: listRowComp
+        LogosListRow {
+            width: 360; title: "Ana"; subtitle: "Weekly sync"; caption: "Bring screenshots."
+            value: "3"; showChevron: true; iconSource: "qrc:/test-icon.png"; showSeparator: true
+        }
+    }
+
+    function test_item_delegate() {
+        const t = Theme.controls.listItem
+        const r = make(delegateComp)
+        same(r.backgroundItem.color, t.background, "background")
+        same(r.hoverColor, t.backgroundHover, "hover")
+        same(r.pressedColor, t.backgroundPressed, "pressed")
+        same(r.highlightColor, t.backgroundSelected, "selected")
+        compare(r.radius, t.radius)
+        same(r.labelItem.color, t.text, "text")
+        r.highlighted = true
+        same(r.backgroundItem.color, t.backgroundSelected, "highlighted")
+    }
+
+    function test_list_row() {
+        const t = Theme.controls.listItem
+        const r = make(listRowComp)
+        same(r.backgroundItem.color, t.background, "background")
+        compare(r.backgroundItem.radius, t.radius)
+        same(r.titleItem.color, t.text, "title")
+        same(r.subtitleItem.color, t.textSecondary, "subtitle")
+        same(r.valueItem.color, t.textSecondary, "value")
+        same(r.chevronItem.color, t.textSecondary, "chevron")
+        same(r.captionItem.color, t.textTertiary, "caption")
+        same(r.separatorItem.color, t.separator, "separator")
+        r.selected = true
+        same(r.backgroundItem.color, t.backgroundSelected, "selected")
+        r.selected = false
+        r.forceActiveFocus(Qt.TabFocusReason)
+        same(r.backgroundItem.color, t.backgroundHover, "focused")
+        mousePress(r)
+        same(r.backgroundItem.color, t.backgroundPressed, "pressed")
+        mouseRelease(r)
+    }
+
+    Component {
+        id: menuComp
+        LogosMenu {
+            LogosMenuItem { text: "One" }
+            LogosMenuItem { text: "Two" }
+        }
+    }
+
+    function test_menu() {
+        const t = Theme.controls.menu
+        const m = make(menuComp)
+        same(m.backgroundItem.color, t.background, "background")
+        same(m.backgroundItem.border.color, t.border, "border")
+        compare(m.backgroundItem.border.width, t.borderWidth)
+        compare(m.backgroundItem.radius, t.radius)
+        same(m.handleItem.color, t.handle, "handle")
+        const item = m.itemAt(0)
+        same(item.labelItem.color, t.text, "text")
+        same(item.highlightColor, t.backgroundHover, "highlight")
+        compare(item.backgroundItem.radius, t.radius)
+        same(item.backgroundItem.border.color, t.borderFocus, "focus ring")
+    }
+
+    function test_combo_list_is_a_menu() {
+        const t = Theme.controls.menu
+        const c = make(comboComp)
+        const bg = c.popupItem.background
+        same(bg.color, t.background, "background")
+        same(bg.border.color, t.border, "border")
+        compare(bg.border.width, t.borderWidth)
+        compare(bg.radius, t.radius)
+        same(c.popupHandleItem.color, t.handle, "handle")
+        c.popup.open()
+        tryVerify(() => c.popupListView.itemAtIndex(0) !== null)
+        const entry = c.popupListView.itemAtIndex(0)
+        same(entry.contentItem.color, t.text, "entry text")
+        entry.highlighted = true
+        same(entry.background.color, t.backgroundHover, "highlighted entry")
+        c.popup.close()
+    }
+
+    ListModel {
+        id: peopleModel
+        ListElement { name: "Ana"; role_: "Design" }
+        ListElement { name: "Ben"; role_: "Code" }
+    }
+    Component {
+        id: tableComp
+        LogosTable {
+            width: 400; height: 300
+            model: peopleModel
+            selectionMode: LogosTable.Multi
+            columns: [
+                LogosTableColumn { title: "Name"; role: "name"; minWidth: 100; fillWidth: true },
+                LogosTableColumn { title: "Role"; role: "role_"; minWidth: 100 }
+            ]
+        }
+    }
+
+    // Items under `item` for which `pred` holds, depth first.
+    function findAll(item, pred) {
+        let out = []
+        for (let i = 0; i < item.children.length; ++i) {
+            const c = item.children[i]
+            if (pred(c))
+                out.push(c)
+            out = out.concat(findAll(c, pred))
+        }
+        return out
+    }
+
+    function test_table() {
+        const t = Theme.controls.table
+        const table = make(tableComp)
+        const isText = i => i.text !== undefined && i.elide !== undefined
+        const headerTexts = findAll(table.headerItem, i => isText(i) && (i.text === "Name" || i.text === "Role"))
+        compare(headerTexts.length, 2)
+        same(headerTexts[0].color, t.headerText, "header text")
+        // The header's row of cells, each with its fill first.
+        const cells = []
+        for (const cell of table.headerItem.children[0].children)
+            if (cell.children.length > 0 && cell.children[0].color !== undefined)
+                cells.push(cell.children[0])
+        // Name, Role and the selection column.
+        compare(cells.length, 3, "the header's cells")
+        for (const cell of cells)
+            same(cell.color, t.headerBackground, "header cell")
+        tryVerify(() => table.view.itemAtIndex(0) !== null)
+        // The default row, inside the list's delegate.
+        const row = findAll(table.view.itemAtIndex(0), i => i.capturedRowIndex !== undefined)[0]
+        verify(row)
+        const body = findAll(row, i => isText(i) && i.text === "Ana")
+        compare(body.length, 1)
+        same(body[0].color, t.text, "text")
+        // The row's own rectangles: its fill under touch, and the line under it.
+        const rects = []
+        for (const child of row.children)
+            if (child.color !== undefined && child.border !== undefined)
+                rects.push(child)
+        compare(rects.length, 2)
+        same(rects[1].color, t.grid, "grid")
+        table.selectedIndices = [0]
+        same(rects[0].color, t.backgroundSelected, "selected")
+    }
 }

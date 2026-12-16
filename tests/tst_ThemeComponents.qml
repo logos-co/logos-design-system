@@ -79,7 +79,10 @@ TestCase {
                         at(d))
             else if (d.default[0] === "@")
                 same(actual, read(d.kind, d.variant, d.default.slice(1)), at(d))
-            else if (d.default[0] === "#")
+            else if (d.default.indexOf(":") > 0) {
+                const c = palette[d.default.split(":")[0]]
+                same(actual, Qt.rgba(c.r, c.g, c.b, Number(d.default.split(":")[1])), at(d))
+            } else if (d.default[0] === "#")
                 same(actual, d.default.length === 9 ? "#" + d.default.slice(7) + d.default.slice(1, 7) : d.default,
                      at(d))
             else
@@ -362,6 +365,27 @@ TestCase {
         same(label, "#000000", "the gradient's label")
         const painted = ThemeTestHelper.componentsOf(doc({ "switch": { trackChecked: "#101010" } }, null, gradients))
         same(painted["switch"].handleChecked, label, "the handle stays the gradient's label")
+    }
+
+    // A list row's title follows a background the theme gives it; its other
+    // text keeps its own colour, so stays apart from the title, and warns
+    // where it no longer reads.
+    function test_secondary_text_is_kept_and_checked() {
+        const c = ThemeTestHelper.componentsOf(doc({ listItem: { background: "#F0F0F0" } }))
+        same(c.listItem.text, "#000000", "the title")
+        same(c.listItem.textSecondary, ThemeRegistry.paletteOf("dark").textSecondary, "the rest")
+        near(c.listItem.backgroundHover, "#DDDDDD", "hover")
+        // A default at an alpha: primary at 18%.
+        const primary = ThemeRegistry.paletteOf("dark").primary
+        near(c.listItem.backgroundSelected, Qt.rgba(primary.r, primary.g, primary.b, 0.18), "selected")
+        const r = ThemeTestHelper.parse(doc({ listItem: { background: "#F0F0F0" } }))
+        verify(hasWarning(r, "'components.listItem.textSecondary' is hard to read on its background"),
+               r.warnings.join("; "))
+        verify(!hasWarning(r, "'components.listItem.text' is hard"), r.warnings.join("; "))
+        // A selected row's fill is checked against the title too.
+        const sel = ThemeTestHelper.parse(doc({ listItem: { backgroundSelected: "#FFFFFF" } }))
+        verify(hasWarning(sel, "'components.listItem.text' is hard to read on its backgroundSelected"),
+               sel.warnings.join("; "))
     }
 
     property var componentsOnPaletteChange: null

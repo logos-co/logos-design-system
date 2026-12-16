@@ -38,6 +38,10 @@ QtObject {
             return Math.round(px * d.scale)
         }
 
+        function alpha(c, a) {
+            return Qt.rgba(c.r, c.g, c.b, a)
+        }
+
         // The theme's style for `key`, else `fallback`.
         function style(kind, variant, key, fallback) {
             let group = tokens.components[kind]
@@ -201,9 +205,22 @@ QtObject {
         readonly property int dialogWidth: 560
     }
 
+    // LogosItemDelegate and LogosListRow.
     readonly property QtObject listItem: QtObject {
         readonly property int height: d.tappable(tokens.size.controlMedium)
         readonly property int paddingX: d.padding(tokens.spacing.medium)
+        readonly property real radius: d.style("listItem", "", "radius", 0)
+        readonly property color background: d.style("listItem", "", "background", "transparent")
+        // Also while focused.
+        readonly property color backgroundHover: d.style("listItem", "", "backgroundHover", tokens.palette.hover)
+        readonly property color backgroundPressed: d.style("listItem", "", "backgroundPressed", tokens.palette.pressed)
+        readonly property color backgroundSelected: d.style("listItem", "", "backgroundSelected", d.alpha(tokens.palette.primary, 0.18))
+        readonly property color text: d.style("listItem", "", "text", tokens.palette.text)
+        // A row's subtitle, value, icon and chevron.
+        readonly property color textSecondary: d.style("listItem", "", "textSecondary", tokens.palette.textSecondary)
+        // A row's caption.
+        readonly property color textTertiary: d.style("listItem", "", "textTertiary", tokens.palette.textTertiary)
+        readonly property color separator: d.style("listItem", "", "separator", tokens.palette.borderSubtle)
     }
 
     readonly property QtObject listRow: QtObject {
@@ -213,8 +230,22 @@ QtObject {
         readonly property int iconSize: tokens.size.iconMedium
     }
 
+    // LogosMenu, its LogosMenuItems, and a LogosComboBox's list.
     readonly property QtObject menu: QtObject {
         readonly property int width: 200
+        // The menu's and its items'.
+        readonly property real radius: d.style("menu", "", "radius", tokens.spacing.radiusSmall)
+        // The top corners of a phone's bottom sheet.
+        readonly property real sheetRadius: d.style("menu", "", "sheetRadius", tokens.spacing.radiusXlarge)
+        readonly property real borderWidth: d.style("menu", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("menu", "", "background", tokens.palette.backgroundSecondary)
+        // A highlighted or focused item.
+        readonly property color backgroundHover: d.style("menu", "", "backgroundHover", tokens.palette.surface)
+        readonly property color border: d.style("menu", "", "border", tokens.palette.border)
+        readonly property color borderFocus: d.style("menu", "", "borderFocus", tokens.palette.overlayOrange)
+        // A sheet's drag handle.
+        readonly property color handle: d.style("menu", "", "handle", tokens.palette.borderStrong)
+        readonly property color text: d.style("menu", "", "text", tokens.palette.text)
     }
 
     readonly property QtObject menuItem: QtObject {
@@ -355,12 +386,22 @@ QtObject {
         readonly property int iconSize: tokens.size.iconSmall
     }
 
+    // LogosTabButton and LogosTabBar.
     readonly property QtObject tab: QtObject {
         readonly property int height: d.tappable(tokens.size.controlLarge)
         readonly property int paddingX: d.padding(tokens.spacing.small)
         readonly property int spacing: 6
         readonly property int iconSize: tokens.size.iconMedium
         readonly property int underlineHeight: 2
+        // A tab's label and icon.
+        readonly property color text: d.style("tab", "", "text", tokens.palette.textTertiary)
+        readonly property color textChecked: d.style("tab", "", "textChecked", tokens.palette.primary)
+        // The bar's line under the current tab.
+        readonly property color indicator: d.style("tab", "", "indicator", textChecked)
+        // The bar's line under every tab.
+        readonly property color track: d.style("tab", "", "track", tokens.palette.borderHairline)
+        // A focused tab's underline.
+        readonly property color borderFocus: d.style("tab", "", "borderFocus", tokens.palette.overlayOrange)
     }
 
     readonly property QtObject tabBar: QtObject {
@@ -376,6 +417,15 @@ QtObject {
                                                                  : tokens.size.controlLarge
         readonly property int sortIconWidth: tokens.size.iconXSmall
         readonly property int sortIconHeight: 8
+        // The header's cells, over the header's backgroundButton.
+        readonly property color headerBackground: d.style("table", "", "headerBackground", d.alpha(tokens.palette.backgroundInset, 0.6))
+        readonly property color headerText: d.style("table", "", "headerText", tokens.palette.textSecondary)
+        readonly property color text: d.style("table", "", "text", tokens.palette.text)
+        // The line between rows.
+        readonly property color grid: d.style("table", "", "grid", tokens.palette.borderTertiaryMuted)
+        // A row, under touch.
+        readonly property color backgroundPressed: d.style("table", "", "backgroundPressed", tokens.palette.pressed)
+        readonly property color backgroundSelected: d.style("table", "", "backgroundSelected", d.alpha(tokens.palette.primary, 0.18))
     }
 
     readonly property QtObject tile: QtObject {

@@ -267,9 +267,10 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: Theme.palette.backgroundSecondary
-            border.color: Theme.palette.border
-            radius: sheetState.active ? Theme.spacing.radiusXlarge : Theme.spacing.radiusSmall
+            color: Theme.controls.menu.background
+            border.color: Theme.controls.menu.border
+            border.width: Theme.controls.menu.borderWidth
+            radius: sheetState.active ? Theme.controls.menu.sheetRadius : Theme.controls.menu.radius
             // Only for a sheet: setting any corner's radius redraws the whole border.
             Binding on bottomLeftRadius { when: sheetState.active; value: 0 }
             Binding on bottomRightRadius { when: sheetState.active; value: 0 }
@@ -282,7 +283,7 @@ ComboBox {
                 width: Theme.controls.dialog.handleWidth
                 height: Theme.controls.dialog.handleHeight
                 radius: height / 2
-                color: Theme.palette.borderStrong
+                color: Theme.controls.menu.handle
             }
 
             // Only the handle's strip drags it: a swipe on the entries scrolls them.
@@ -327,12 +328,12 @@ ComboBox {
 
         contentItem: EntryText {
             text: d.entryText(index)
-            color: Theme.palette.text
+            color: Theme.controls.menu.text
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         background: Rectangle {
-            color: parent.highlighted ? Theme.palette.surface : "transparent"
+            color: parent.highlighted ? Theme.controls.menu.backgroundHover : "transparent"
         }
 
         HoverHandler {
