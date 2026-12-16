@@ -161,6 +161,8 @@ with the design system. The built-in themes set none.
   hovered or pressed. A translucent background is checked as it shows over
   what it's drawn on: the palette's `background`, or the control's own
   background for a chosen segment, a spin box's − and +, and a menu's hover.
+  Their labels are checked again when the theme changes that background,
+  even where it leaves the translucent colour itself alone.
 - A label the theme derives is checked on every background it shows on,
   including one the theme left alone, such as a list's selected row.
 - Placeholders are checked too. They keep the palette's colour: a

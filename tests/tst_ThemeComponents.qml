@@ -501,6 +501,25 @@ TestCase {
         near(glass.menu.backgroundHover, "#14000000", "black at 8%")
     }
 
+    // A surface the theme leaves alone can still be translucent (here the
+    // palette's surface, a chosen segment's and a spin box's buttons). Its
+    // labels are checked again when the theme changes what's under it, in
+    // the same group or, for a variant, its kind's.
+    function test_inherited_translucent_surfaces_follow_what_is_under_them() {
+        const glass = { surface: "#FFFFFF1A" }
+        const seg = ThemeTestHelper.parse(doc({ segmented: { background: "#FFFFFF" } }, glass))
+        verify(hasWarning(seg, "'components.segmented.textChecked' is hard to read on its backgroundChecked"),
+               seg.warnings.join("; "))
+        const spin = ThemeTestHelper.parse(doc({ field: { background: "#FFFFFF" } }, glass))
+        verify(hasWarning(spin, "'components.field.spinBox.buttonText' is hard to read on its button"),
+               spin.warnings.join("; "))
+        // An opaque surface hides what's under it: nothing to say.
+        const solid = ThemeTestHelper.parse(doc({ segmented: { background: "#FFFFFF" },
+                                                  field: { background: "#FFFFFF" } }))
+        verify(!hasWarning(solid, "'components.segmented.textChecked'"), solid.warnings.join("; "))
+        verify(!hasWarning(solid, "'components.field.spinBox"), solid.warnings.join("; "))
+    }
+
     function test_placeholders_are_checked() {
         const r = ThemeTestHelper.parse(doc({ field: { background: "#FFFFFF" }, search: { background: "#FFFFFF" },
                                               combo: { background: "#FFFFFF" } }))

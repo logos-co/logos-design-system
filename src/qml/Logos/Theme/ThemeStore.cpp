@@ -1012,6 +1012,17 @@ const StyleGroup* groupWith(const StyleGroup& g, const QString& key)
     return nullptr;
 }
 
+// Whether the theme sets the colour a label's surface is drawn over (an
+// "@key" under): a translucent surface, even one left alone, shows it.
+bool underSet(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind)
+{
+    if (*l.under != '@')
+        return false;
+    const QString key = QLatin1String(l.under + 1);
+    const StyleGroup* owner = groupWith(g, key);
+    return owner && authoredIn(*owner, kind, key).isValid();
+}
+
 // What a label's surface is drawn over, as it shows (StyleLabel::under).
 QColor underOf(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind,
                const QVariantMap& palette)
@@ -1128,10 +1139,17 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
     const QColor page = resolved(palette, QStringLiteral("background"));
     for (const StyleGroup& g : styleGroups()) {
         const QVariantMap mine = own.value(QLatin1String(g.kind)).toMap();
-        if (!touched(g, mine))
+        // Checked where the theme sets one of its colours, or what one is drawn over.
+        if (!touched(g, mine) && std::none_of(g.labels.begin(), g.labels.end(),
+                                              [&](const StyleLabel& l) { return underSet(g, l, mine); }))
             continue;
         const QVariantMap kind = styles.value(QLatin1String(g.kind)).toMap();
-        const QVariantMap colours = *g.variant ? kind.value(QLatin1String(g.variant)).toMap() : kind;
+        QVariantMap colours = *g.variant ? kind.value(QLatin1String(g.variant)).toMap() : kind;
+        // One the theme leaves alone, checked for what's under it, draws its defaults.
+        if (!touched(g, mine))
+            for (const StyleKey& k : g.keys)
+                if (!k.isLength())
+                    colours.insert(QLatin1String(k.key), plainColour(g, mine, palette, QLatin1String(k.key)));
         const QString at = QStringLiteral("components.%1%2").arg(
             QLatin1String(g.kind), *g.variant ? QStringLiteral(".") + QLatin1String(g.variant) : QString());
         const bool painted = paintedIn(g, gradients);
@@ -1173,9 +1191,9 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
                 if (!g.followsPage)
                     continue;
             }
-            // A label the theme sets or derives, or a surface it sets, is
-            // checked in every state.
-            const bool all = set(l.label) || set(l.surface)
+            // A label the theme sets or derives, a surface it sets, or what
+            // that is drawn over, is checked in every state.
+            const bool all = set(l.label) || set(l.surface) || underSet(g, l, mine)
                              || fg.rgba() != plainColour(g, {}, palette, label).rgba();
             const QString on = *l.surface ? QStringLiteral("its ") + QLatin1String(l.surface)
                                           : QStringLiteral("the page");
