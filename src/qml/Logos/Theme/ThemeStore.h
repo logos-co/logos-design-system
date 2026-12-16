@@ -71,6 +71,8 @@ public:
     static QStringList densities();
     static QString defaultDensity();
     QString density() const;
+    // The saved choice, "" while it follows the platform's default.
+    QString densityChoice() const;
     // "" goes back to the platform's default. False for an unknown density.
     bool setDensity(const QString& density);
 
@@ -85,6 +87,7 @@ signals:
     void paletteChanged();
     void gradientsChanged();
     void densityChanged();
+    void densityChoiceChanged();
 
 private:
     ThemeStore();

@@ -21,6 +21,8 @@ Logos::ThemeManager::ThemeManager(const QString& dir, QObject* parent)
         ThemeStore::instance()->setChoiceFile(m_dir + QStringLiteral("/theme.ini"));
         ThemeStore::instance()->addDirectory(m_dir);
     }
+    connect(ThemeStore::instance(), &ThemeStore::densityChoiceChanged,
+            this, &ThemeManager::densityChoiceChanged);
 }
 
 QVariantMap Logos::ThemeManager::install(const QUrl& file) const
@@ -84,6 +86,16 @@ bool Logos::ThemeManager::select(const QString& id) const
 bool Logos::ThemeManager::setDensity(const QString& density) const
 {
     return ThemeStore::instance()->setDensity(density);
+}
+
+QString Logos::ThemeManager::densityChoice() const
+{
+    return ThemeStore::instance()->densityChoice();
+}
+
+QString Logos::ThemeManager::defaultDensity() const
+{
+    return ThemeStore::defaultDensity();
 }
 
 void Logos::ThemeManager::followViewWidth(QQuickItem* viewRoot)

@@ -17,6 +17,10 @@ namespace Logos {
 class ThemeManager : public QObject
 {
     Q_OBJECT
+    // For a host's density setting: the saved choice, "" while it follows
+    // the platform's default, which is defaultDensity.
+    Q_PROPERTY(QString densityChoice READ densityChoice NOTIFY densityChoiceChanged)
+    Q_PROPERTY(QString defaultDensity READ defaultDensity CONSTANT)
 
 public:
     // `dir` must be absolute. ThemeStore reads themes from it, and the choice
@@ -44,6 +48,8 @@ public:
     // "touch") and save it; "" goes back to the platform's default (touch on
     // phones and tablets). False for an unknown density.
     Q_INVOKABLE bool setDensity(const QString& density) const;
+    QString densityChoice() const;
+    QString defaultDensity() const;
 
     // Keep the Theme in `viewRoot`'s engine told the view's width, so its
     // layouts and touch sizes follow it (Theme.viewWidth, Theme.viewClass),
@@ -59,6 +65,9 @@ public:
     // view. Call again whenever either changes. It is kept per QML engine, as
     // followViewWidth's width is: views sharing an engine share it.
     static void placeView(QQuickItem* viewRoot, const QPointF& offset, const QSizeF& windowSize);
+
+signals:
+    void densityChoiceChanged();
 
 private:
     QString m_dir;

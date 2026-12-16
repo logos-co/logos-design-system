@@ -152,7 +152,11 @@ view->rootContext()->setContextProperty("themeManager", themes);
 - `themes->setDensity(density)` sizes every view's controls for `compact`,
   `comfortable` or `touch` and saves it in the same file; `""` goes back to
   the platform's default (comfortable, or touch on Android and iOS). Apps read
-  it as `Theme.density`; see the README.
+  it as `Theme.density`; see the README. For the host's own setting,
+  `themes->densityChoice()` is the saved one, `""` while it follows the
+  default, which is `themes->defaultDensity()`; `densityChoiceChanged()`
+  says when the choice changes, also where the size stays the same. In QML
+  they are the properties `densityChoice` and `defaultDensity`.
 
 `Logos::ThemeStore` holds the themes and the current one once per process.
 More directories can be added with `ThemeStore::instance()->addDirectory()`;

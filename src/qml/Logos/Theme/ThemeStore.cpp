@@ -729,6 +729,7 @@ void Logos::ThemeStore::setChoiceFile(const QString& path)
         return;
     const QString shownBefore = current();
     const QString densityBefore = density();
+    const QString choiceBefore = densityChoice();
     m_choiceFile = path;
     if (path.isEmpty()) {
         m_saved = QStringLiteral("dark");
@@ -741,6 +742,8 @@ void Logos::ThemeStore::setChoiceFile(const QString& path)
     settle(shownBefore);
     if (density() != densityBefore)
         emit densityChanged();
+    if (densityChoice() != choiceBefore)
+        emit densityChoiceChanged();
 }
 
 QStringList Logos::ThemeStore::paletteTokens()
@@ -832,11 +835,17 @@ QString Logos::ThemeStore::density() const
     return densities().contains(m_density) ? m_density : defaultDensity();
 }
 
+QString Logos::ThemeStore::densityChoice() const
+{
+    return densities().contains(m_density) ? m_density : QString();
+}
+
 bool Logos::ThemeStore::setDensity(const QString& density)
 {
     if (!density.isEmpty() && !densities().contains(density))
         return false;
     const QString shownBefore = this->density();
+    const QString choiceBefore = densityChoice();
     m_density = density;
     if (!m_choiceFile.isEmpty()) {
         QSettings settings(m_choiceFile, QSettings::IniFormat);
@@ -851,6 +860,8 @@ bool Logos::ThemeStore::setDensity(const QString& density)
     }
     if (this->density() != shownBefore)
         emit densityChanged();
+    if (densityChoice() != choiceBefore)
+        emit densityChoiceChanged();
     return true;
 }
 
