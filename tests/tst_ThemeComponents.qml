@@ -388,6 +388,26 @@ TestCase {
                sel.warnings.join("; "))
     }
 
+    // Surfaces: a dialog's title and a tooltip's text follow their
+    // background; a shadow's size is clamped like any length.
+    function test_surfaces_follow_their_background() {
+        const c = ThemeTestHelper.componentsOf(doc({ dialog: { background: "#F0F0F0" },
+                                                     toolTip: { background: "#F0F0F0" },
+                                                     card: { tile: { background: "#F0F0F0" } } }))
+        same(c.dialog.text, "#000000", "dialog title")
+        same(c.dialog.textSecondary, ThemeRegistry.paletteOf("dark").textSecondary, "dialog message kept")
+        same(c.toolTip.text, "#000000", "tooltip text")
+        same(c.card.tile.text, "#000000", "monogram")
+        near(c.card.tile.backgroundPressed, "#C0C0C0", "tile press")
+        const r = ThemeTestHelper.parse(doc({ card: { shadow: "#00000066", shadowBlur: 100, shadowOffset: -2 } }))
+        verify(hasWarning(r, "'components.card.shadowBlur' 100 is outside 0 to 64; clamped"), r.warnings.join("; "))
+        verify(hasWarning(r, "'components.card.shadowOffset' -2 is outside 0 to 32; clamped"), r.warnings.join("; "))
+        const shadow = ThemeTestHelper.componentsOf(doc({ card: { shadow: "#00000066", shadowBlur: 100 } }))
+        compare(shadow.card.shadowBlur, 64)
+        compare(shadow.card.tile.shadowBlur, 64, "a variant takes the kind's")
+        near(shadow.card.statCard.shadow, Qt.rgba(0, 0, 0, 0x66 / 255), "and its colour")
+    }
+
     property var componentsOnPaletteChange: null
     Connections {
         target: ThemeRegistry

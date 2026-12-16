@@ -53,7 +53,7 @@ import Logos.Icons
 //                  label that has nothing to say (and, for Info, one that is
 //                  indistinguishable from a LogosInfoButton beside it)
 //     valueColor   plain tint for the value, no icon and no verdict implied.
-//                  Default = Theme.palette.text. `severity` outranks it
+//                  Default = Theme.controls.card.statCard.text. `severity` outranks it
 //     valueFontSizeMode  how the value reacts when it is too wide for the card.
 //                  Default Text.FixedSize — hold the type size and elide, which
 //                  is right for a figure that is long because it is a hash or a
@@ -116,7 +116,7 @@ LogosAbstractButton {
     property int severity: LogosStatCard.None
     // Tint without a verdict. `severity` outranks it: a card that is flagging
     // something must not have its flag colour quietly overridden.
-    property color valueColor: Theme.palette.text
+    property color valueColor: Theme.controls.card.statCard.text
 
     // Elide by default: most long values are long because they are identifiers,
     // and shrinking a hash buys nothing. Opt into shrinking for the values
@@ -128,9 +128,9 @@ LogosAbstractButton {
     property color flashColor: Theme.palette.primary
     property int flashDuration: 1260
 
-    property color backgroundColor: Theme.palette.surfaceRaised
-    property color borderColor: "transparent"
-    property real radius: Theme.spacing.radiusLarge
+    property color backgroundColor: Theme.controls.card.statCard.background
+    property color borderColor: Theme.controls.card.statCard.border
+    property real radius: Theme.controls.card.statCard.radius
     property real minimumHeight: Theme.controls.statCard.minHeight
 
     // Exposed for inspection (e.g., from tests). Read-only.
@@ -174,9 +174,9 @@ LogosAbstractButton {
             if (!root.interactive)
                 return root.backgroundColor
             if (root.pressed)
-                return Theme.palette.surfaceRaised
+                return Theme.controls.card.statCard.backgroundPressed
             if (root.hovered)
-                return Theme.palette.surfaceInteractiveHover
+                return Theme.controls.card.statCard.backgroundHover
             return root.backgroundColor
         }
 
@@ -203,8 +203,10 @@ LogosAbstractButton {
         id: bg
         color: d.surfaceColor
         border.color: root.borderColor
-        border.width: root.borderColor.a > 0 ? Theme.size.borderWidth : 0
+        border.width: root.borderColor.a > 0 ? Theme.controls.card.borderWidth : 0
         radius: root.radius
+        layer.enabled: Theme.controls.card.statCard.shadow.a > 0
+        layer.effect: CardShadow { style: Theme.controls.card.statCard }
         Behavior on color {
             enabled: root.interactive
             ColorAnimation { duration: 120 }
@@ -224,7 +226,7 @@ LogosAbstractButton {
                 id: labelText
                 Layout.fillWidth: true
                 text: root.label
-                color: Theme.palette.textSecondary
+                color: Theme.controls.card.statCard.textSecondary
                 font.pixelSize: Theme.typography.secondaryText
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
@@ -298,7 +300,7 @@ LogosAbstractButton {
                 Layout.fillWidth: true
                 Layout.maximumWidth: Math.ceil(captionMetrics.advanceWidth)
                 text: root.caption
-                color: Theme.palette.textTertiary
+                color: Theme.controls.card.statCard.textTertiary
                 font.pixelSize: Theme.typography.secondaryText
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter

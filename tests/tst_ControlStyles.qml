@@ -495,4 +495,128 @@ TestCase {
         table.selectedIndices = [0]
         same(rects[0].color, t.backgroundSelected, "selected")
     }
+
+    Component { id: frameComp; LogosFrame { width: 100; height: 60 } }
+    Component { id: groupBoxComp; LogosGroupBox { title: "Group"; width: 100; height: 60 } }
+    Component { id: tileComp; LogosTile { label: "App"; interactive: true } }
+    Component { id: statCardComp; LogosStatCard { label: "Peers"; value: "12"; caption: "now"; interactive: true } }
+
+    // A card's shadow is a layer on its background, only while it shows.
+    function checkShadow(background, style, what) {
+        verify(background.layer.enabled, what + ": a shadow")
+        const effects = findAll(background.parent, i => i.shadowEnabled === true)
+        verify(effects.length > 0, what + ": the shadow's effect")
+        same(effects[0].shadowColor, style.shadow, what + " shadow")
+        compare(effects[0].blurMax, style.shadowBlur, what + " blur")
+        compare(effects[0].shadowVerticalOffset, style.shadowOffset, what + " offset")
+    }
+
+    function test_frame() {
+        const t = Theme.controls.card
+        const f = make(frameComp)
+        same(f.backgroundItem.color, t.background, "background")
+        same(f.backgroundItem.border.color, t.border, "border")
+        compare(f.backgroundItem.border.width, t.borderWidth)
+        compare(f.backgroundItem.radius, t.radius)
+        checkShadow(f.backgroundItem, t, "frame")
+        ThemeManager.select("dark")
+        verify(!f.backgroundItem.layer.enabled, "no shadow, no layer")
+    }
+
+    function test_group_box() {
+        const t = Theme.controls.card
+        const g = make(groupBoxComp)
+        same(g.backgroundItem.color, t.groupBox.background, "background")
+        same(g.backgroundItem.border.color, t.groupBox.border, "border")
+        compare(g.backgroundItem.border.width, t.borderWidth)
+        compare(g.backgroundItem.radius, t.radius)
+        same(g.labelItem.color, t.groupBox.text, "title")
+    }
+
+    function test_tile() {
+        const t = Theme.controls.card.tile
+        const tile = make(tileComp)
+        same(tile.plateItem.color, t.background, "background")
+        same(tile.plateItem.border.color, t.border, "border")
+        compare(tile.plateItem.border.width, Theme.controls.card.borderWidth)
+        compare(tile.plateItem.radius, t.radius)
+        same(tile.monogramItem.color, t.text, "monogram")
+        checkShadow(tile.plateItem, t, "tile")
+        // With artwork the plate shows its states.
+        tile.source = "qrc:/test-icon.png"
+        tryVerify(() => tile.hasArtwork, 2000, "the artwork loads")
+        // Its colours animate.
+        const settles = (get, want, what) => tryVerify(() => Qt.colorEqual(get(), want), 1000, what)
+        tile.highlighted = true
+        settles(() => tile.plateItem.color, t.backgroundHover, "hovered")
+        settles(() => tile.plateItem.border.color, t.borderHover, "hovered border")
+        tile.highlighted = false
+        mousePress(tile)
+        settles(() => tile.plateItem.color, t.backgroundPressed, "pressed")
+        settles(() => tile.plateItem.border.color, t.borderPressed, "pressed border")
+        mouseRelease(tile)
+    }
+
+    function test_stat_card() {
+        const t = Theme.controls.card.statCard
+        const c = make(statCardComp)
+        same(c.backgroundItem.color, t.background, "background")
+        same(c.backgroundItem.border.color, t.border, "border")
+        compare(c.backgroundItem.radius, t.radius)
+        same(c.valueItem.color, t.text, "value")
+        same(c.labelItem.color, t.textSecondary, "label")
+        same(c.captionItem.color, t.textTertiary, "caption")
+        checkShadow(c.backgroundItem, t, "stat card")
+        mouseMove(c, c.width / 2, c.height / 2)
+        tryVerify(() => Qt.colorEqual(c.backgroundItem.color, t.backgroundHover), 1000, "hovered")
+        mousePress(c)
+        tryVerify(() => Qt.colorEqual(c.backgroundItem.color, t.backgroundPressed), 1000, "pressed")
+        mouseRelease(c)
+        mouseMove(tc, tc.width - 1, tc.height - 1)
+    }
+
+    Component { id: dialogComp; LogosDialog { title: "Title"; message: "Message"; width: 300 } }
+    Component { id: drawerComp; LogosDrawer { width: 200; height: 300 } }
+    Component { id: toolTipComp; LogosToolTip { text: "Tip" } }
+
+    function test_dialog() {
+        const t = Theme.controls.dialog
+        const dlg = make(dialogComp)
+        dlg.open()
+        tryVerify(() => dlg.opened)
+        same(dlg.backgroundItem.color, t.background, "background")
+        same(dlg.backgroundItem.border.color, t.border, "border")
+        compare(dlg.backgroundItem.border.width, t.borderWidth)
+        compare(dlg.backgroundItem.radius, t.radius)
+        same(dlg.handleItem.color, t.handle, "handle")
+        same(dlg.headerItem.color, t.text, "title")
+        same(dlg.messageItem.color, t.textSecondary, "message")
+        // The popup's item sits in the window's overlay, with the scrim.
+        const overlay = dlg.backgroundItem.parent.parent
+        const scrims = findAll(overlay, i => i.objectName === "modalScrim")
+        verify(scrims.length > 0, "the scrim")
+        same(scrims[0].color, t.scrim, "scrim")
+        const lines = findAll(dlg.backgroundItem, i => i.color !== undefined && i.height === Theme.size.borderWidth
+                                                       && i.visible !== undefined && i !== dlg.handleItem)
+        verify(lines.length > 0, "the full page's line")
+        same(lines[0].color, t.separator, "separator")
+        dlg.close()
+    }
+
+    function test_drawer() {
+        const t = Theme.controls.dialog
+        const dr = make(drawerComp)
+        same(dr.backgroundItem.color, t.background, "background")
+        same(dr.backgroundItem.border.color, t.border, "border")
+        compare(dr.backgroundItem.border.width, t.borderWidth)
+    }
+
+    function test_tool_tip() {
+        const t = Theme.controls.toolTip
+        const tip = make(toolTipComp)
+        same(tip.backgroundItem.color, t.background, "bubble")
+        compare(tip.backgroundItem.radius, t.radius)
+        same(tip.tailItem.color, t.background, "tail")
+        same(tip.labelItem.color, t.text, "text")
+    }
 }

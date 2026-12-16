@@ -407,6 +407,58 @@ keeps the palette's `error`.
 | `backgroundPressed` | `pressed`: a row, under touch |
 | `backgroundSelected` | `primary` at 18%: a selected row, under touch |
 
+### `card`
+
+`LogosFrame`; its variants are `LogosGroupBox` (`groupBox`), `LogosTile`
+(`tile`) and `LogosStatCard` (`statCard`).
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `card`, `tile`, `statCard` | `Theme.spacing.radiusSmall` (also a group box's) / `radiusMedium` / `radiusLarge` |
+| `borderWidth` | `card` | `Theme.size.borderWidth`, for all four |
+| `background` | `card`, `groupBox`, `tile`, `statCard` | `surface` / transparent / `surface` / `surfaceRaised` |
+| `backgroundHover` | `tile`, `statCard` | `surfaceInteractiveHover`: a tile with artwork, an interactive stat card |
+| `backgroundPressed` | `tile`, `statCard` | `surfaceRaised` |
+| `border` | `card`, `groupBox`, `tile`, `statCard` | `border` / `border` / `borderSubtle` / transparent, which draws none |
+| `borderHover` | `tile` | `border` |
+| `borderPressed` | `tile` | `borderStrong` |
+| `text` | `groupBox`, `tile`, `statCard` | `textSecondary`: the title / `text`: the monogram / `text`: the value |
+| `textSecondary` | `statCard` | `textSecondary`: the label |
+| `textTertiary` | `statCard` | `textTertiary`: the caption |
+| `shadow` | `card`, `tile`, `statCard` | transparent: none |
+| `shadowBlur` | the same | 16: its blur, in pixels, 0–64 |
+| `shadowOffset` | the same | 4: how far down it falls, in pixels, 0–32 |
+
+A shadow draws its card's background in a layer, which costs a texture per
+card; the built-in themes have none. A stat card's severity keeps the
+palette's colours.
+
+### `dialog`
+
+`LogosDialog` (and `LogosWarningDialog`); `LogosDrawer` takes its
+`background`, `border` and `borderWidth`.
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusLarge` |
+| `sheetRadius` | `Theme.spacing.radiusXlarge`: the top corners of a phone's bottom sheet |
+| `borderWidth` | `Theme.size.borderWidth`; a full page has none |
+| `background` | `backgroundSecondary` |
+| `border` | `border` |
+| `scrim` | `scrim`: what covers the page behind it |
+| `handle` | `borderStrong`: a sheet's drag handle |
+| `separator` | `borderSubtle`: the line under a full page's title |
+| `text` | `text`: the title |
+| `textSecondary` | `textSecondary`: the message, kept like a list's |
+
+### `toolTip`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall` |
+| `background` | `backgroundSecondary`: the bubble and its tail |
+| `text` | `text` at 60% |
+
 ## Hosting themes
 
 Themes are the host's business; QML can read them but not change them. The

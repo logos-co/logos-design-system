@@ -95,6 +95,56 @@ QtObject {
         readonly property int minButtonWidth: 140
     }
 
+    // LogosFrame; LogosGroupBox, LogosTile and LogosStatCard are its variants.
+    // A shadow shows where its colour isn't transparent.
+    readonly property QtObject card: QtObject {
+        readonly property real radius: d.style("card", "", "radius", tokens.spacing.radiusSmall)
+        readonly property real borderWidth: d.style("card", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("card", "", "background", tokens.palette.surface)
+        readonly property color border: d.style("card", "", "border", tokens.palette.border)
+        readonly property color shadow: d.style("card", "", "shadow", "transparent")
+        readonly property real shadowBlur: d.style("card", "", "shadowBlur", 16)
+        // Downwards.
+        readonly property real shadowOffset: d.style("card", "", "shadowOffset", 4)
+        readonly property QtObject groupBox: QtObject {
+            readonly property color background: d.style("card", "groupBox", "background", "transparent")
+            readonly property color border: d.style("card", "groupBox", "border", tokens.palette.border)
+            // The title.
+            readonly property color text: d.style("card", "groupBox", "text", tokens.palette.textSecondary)
+        }
+        readonly property QtObject tile: QtObject {
+            readonly property real radius: d.style("card", "tile", "radius", tokens.spacing.radiusMedium)
+            readonly property color background: d.style("card", "tile", "background", tokens.palette.surface)
+            readonly property color backgroundHover: d.style("card", "tile", "backgroundHover", tokens.palette.surfaceInteractiveHover)
+            readonly property color backgroundPressed: d.style("card", "tile", "backgroundPressed", tokens.palette.surfaceRaised)
+            readonly property color border: d.style("card", "tile", "border", tokens.palette.borderSubtle)
+            readonly property color borderHover: d.style("card", "tile", "borderHover", tokens.palette.border)
+            readonly property color borderPressed: d.style("card", "tile", "borderPressed", tokens.palette.borderStrong)
+            // The monogram.
+            readonly property color text: d.style("card", "tile", "text", tokens.palette.text)
+            readonly property color shadow: d.style("card", "tile", "shadow", "transparent")
+            readonly property real shadowBlur: d.style("card", "tile", "shadowBlur", 16)
+            readonly property real shadowOffset: d.style("card", "tile", "shadowOffset", 4)
+        }
+        readonly property QtObject statCard: QtObject {
+            readonly property real radius: d.style("card", "statCard", "radius", tokens.spacing.radiusLarge)
+            readonly property color background: d.style("card", "statCard", "background", tokens.palette.surfaceRaised)
+            readonly property color backgroundHover: d.style("card", "statCard", "backgroundHover", tokens.palette.surfaceInteractiveHover)
+            readonly property color backgroundPressed: d.style("card", "statCard", "backgroundPressed", tokens.palette.surfaceRaised)
+            // Drawn only where it isn't transparent.
+            readonly property color border: d.style("card", "statCard", "border", "transparent")
+            // The value.
+            readonly property color text: d.style("card", "statCard", "text", tokens.palette.text)
+            // The label.
+            readonly property color textSecondary: d.style("card", "statCard", "textSecondary", tokens.palette.textSecondary)
+            // The caption.
+            readonly property color textTertiary: d.style("card", "statCard", "textTertiary", tokens.palette.textTertiary)
+            readonly property color shadow: d.style("card", "statCard", "shadow", "transparent")
+            readonly property real shadowBlur: d.style("card", "statCard", "shadowBlur", 16)
+            readonly property real shadowOffset: d.style("card", "statCard", "shadowOffset", 4)
+        }
+    }
+
     readonly property QtObject checkbox: QtObject {
         readonly property int indicatorSize: tokens.size.controlXSmall
         readonly property real radius: d.style("checkbox", "", "radius", tokens.spacing.radiusSmall)
@@ -129,10 +179,27 @@ QtObject {
         readonly property int iconSize: tokens.size.iconSmall
     }
 
+    // LogosDialog, and LogosDrawer's fill and outline.
     readonly property QtObject dialog: QtObject {
         readonly property int handleWidth: 32
         readonly property int handleHeight: 4
         readonly property int sheetTopGap: tokens.size.touchTarget
+        readonly property real radius: d.style("dialog", "", "radius", tokens.spacing.radiusLarge)
+        // The top corners of a phone's bottom sheet.
+        readonly property real sheetRadius: d.style("dialog", "", "sheetRadius", tokens.spacing.radiusXlarge)
+        readonly property real borderWidth: d.style("dialog", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("dialog", "", "background", tokens.palette.backgroundSecondary)
+        readonly property color border: d.style("dialog", "", "border", tokens.palette.border)
+        // What covers the page behind it.
+        readonly property color scrim: d.style("dialog", "", "scrim", tokens.palette.scrim)
+        // A sheet's drag handle.
+        readonly property color handle: d.style("dialog", "", "handle", tokens.palette.borderStrong)
+        // The line under a full page's title.
+        readonly property color separator: d.style("dialog", "", "separator", tokens.palette.borderSubtle)
+        // The title.
+        readonly property color text: d.style("dialog", "", "text", tokens.palette.text)
+        // The message.
+        readonly property color textSecondary: d.style("dialog", "", "textSecondary", tokens.palette.textSecondary)
     }
 
     readonly property QtObject dotMatrix: QtObject {
@@ -469,6 +536,10 @@ QtObject {
         readonly property int height: 20
         readonly property int paddingX: 6
         readonly property int paddingY: 2
+        readonly property real radius: d.style("toolTip", "", "radius", tokens.spacing.radiusSmall)
+        // The bubble and its tail.
+        readonly property color background: d.style("toolTip", "", "background", tokens.palette.backgroundSecondary)
+        readonly property color text: d.style("toolTip", "", "text", d.alpha(tokens.palette.text, 0.6))
     }
 
     readonly property QtObject warningDialog: QtObject {
