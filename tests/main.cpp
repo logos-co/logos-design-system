@@ -65,8 +65,8 @@ public:
             const QFileInfo entry(m_installDir + QLatin1Char('/') + name);
             if (entry.isDir() && !Logos::ThemeFiles::isLink(entry))
                 QDir(entry.filePath()).removeRecursively();
-            else
-                QFile::remove(entry.filePath());
+            else if (!QFile::remove(entry.filePath()))
+                QDir().rmdir(entry.filePath());     // a junction on Windows
         }
         Logos::ThemeStore::instance()->rescan();
     }
@@ -133,6 +133,20 @@ public:
         return { { "data", QString::fromUtf8(data) }, { "problem", Logos::ThemeFiles::describe(problem) } };
     }
     Q_INVOKABLE bool removeThemeEntry(const QString& path) const { return Logos::ThemeFiles::remove(path); }
+    // For the owner only; where the platform has no such right (Windows
+    // folders, root), the change is ignored.
+    Q_INVOKABLE bool setWritable(const QString& path, bool writable) const
+    {
+        // Qt keeps the owner's right while either flag is set.
+        const QFileDevice::Permissions now = QFile::permissions(path);
+        const QFileDevice::Permissions write = QFileDevice::WriteOwner | QFileDevice::WriteUser;
+        return QFile::setPermissions(path, writable ? now | write : now & ~write);
+    }
+    // Where install() sets theme `id` aside while its new version goes in.
+    Q_INVOKABLE QString replacedName(const QString& id) const
+    {
+        return Logos::ThemeFiles::replacedName(m_installDir, id);
+    }
     // A host starting again on the same folder.
     Q_INVOKABLE void startAgain() const { Logos::ThemeManager again(m_installDir); }
     // What a theme's styles change, for a document as parse() reads it.

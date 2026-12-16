@@ -312,6 +312,68 @@ TestCase {
                faint.warnings.join("; "))
     }
 
+    // A label on the page, a see-through background, and what's on a card
+    // are read over the page's gradient too.
+    function test_labels_are_read_over_the_page_gradient() {
+        const grey = { background: { type: "linear", stops: [[0, "#505050"], [1, "#505050"]] } }
+        const tab = ThemeTestHelper.parse(doc({ tab: { text: "#505050" } }, { background: "#000000" }, grey), true)
+        verify(!tab.ok)
+        compare(tab.errors, ["'components.tab.text' is hard to read on 'gradients.background' (1.0:1)"])
+        const tool = ThemeTestHelper.parse(doc({ toolButton: { text: "#505050" } }, { background: "#000000" }, grey), true)
+        verify(tool.errors.indexOf("'components.toolButton.text' is hard to read on its background over 'gradients.background' (1.0:1)") >= 0,
+               tool.errors.join("; "))
+        const flat = ThemeTestHelper.parse(doc({ tab: { text: "#505050" } }, { background: "#000000" }), true)
+        verify(flat.ok, flat.errors.join("; "))
+
+        // Every text colour reads on the black page and the white gradient.
+        const text = { background: "#000000", surface: "#000000" }
+        const keys = ["text", "textSecondary", "textTertiary", "textSubtle", "error", "warning", "success", "info"]
+        for (let i = 0; i < keys.length; ++i)
+            text[keys[i]] = "#606060"
+        const white = { background: { type: "linear", stops: [[0, "#FFFFFF"], [1, "#FFFFFF"]] } }
+        const card = ThemeTestHelper.parse(doc({ card: { background: "#000000C0" } }, text, white), true)
+        verify(!card.ok)
+        verify(card.errors.indexOf("an app's text is hard to read on 'components.card.background' over 'gradients.background' ('palette.text', 1.6:1)") >= 0,
+               card.errors.join("; "))
+        verify(card.errors.join().indexOf("can't be seen") < 0, card.errors.join("; "))
+    }
+
+    // A label the theme brings is picked where its background shows: over
+    // the page's gradient too. A page bar's own colour shows where the page
+    // is solid, so its label is read there.
+    function test_labels_are_picked_and_read_where_shown() {
+        const white = { background: "#000000", primary: "#FFFFFF", primaryForeground: "#000000" }
+        const keys = ["text", "textSecondary", "textTertiary", "textSubtle", "error", "warning", "success", "info"]
+        for (let i = 0; i < keys.length; ++i)
+            white[keys[i]] = "#FFFFFF"
+        const mid = { background: { type: "linear", stops: [[0, "#767676"], [1, "#767676"]] } }
+        const tool = doc({ toolButton: { background: "#FFFFFF80" } }, white, mid)
+        const picked = ThemeTestHelper.parse(tool, true)
+        verify(picked.ok, picked.errors.join("; "))
+        same(ThemeTestHelper.componentsOf(tool).toolButton.text, "#000000", "toolButton.text")
+
+        const fade = { background: { type: "linear", stops: [[0, "#000000"], [1, "#A0A0A0"]] } }
+        const bar = ThemeTestHelper.parse(doc({ navigation: { pageBar: { background: "#FFFFFF50", text: "#FFFFFF" } } },
+                                              white, fade), true)
+        verify(bar.ok, bar.errors.join("; "))
+        verify(hasWarning(bar, "'components.navigation.pageBar.text' is hard to read on 'gradients.background' (2.6:1)"),
+               bar.warnings.join("; "))
+    }
+
+    // A hover or a press is read only where the control draws one: the page
+    // bar has neither, a Primary button both.
+    function test_states_are_read_only_where_drawn() {
+        const grey = { type: "linear", stops: [[0, "#484848"], [1, "#484848"]] }
+        const bar = ThemeTestHelper.parse(doc({ navigation: { pageBar: { text: "#000000" } } },
+                                              { background: "#484848" }, { background: grey }), true)
+        verify(bar.ok, bar.errors.join("; "))
+        verify(hasWarning(bar, "'components.navigation.pageBar.text' is hard to read on 'gradients.background' (2.2:1)"),
+               bar.warnings.join("; "))
+        const button = ThemeTestHelper.parse(doc({ button: { primary: { text: "#000000" } } }, {}, { primary: grey }), true)
+        verify(!button.ok)
+        compare(button.errors, ["'components.button.primary.text' is hard to read on 'gradients.primary' (1.8:1)"])
+    }
+
     // The controls' own defaults, written down, install: some are under 3:1
     // in Dark, and only what can't be seen fails.
     function test_restated_defaults_install() {

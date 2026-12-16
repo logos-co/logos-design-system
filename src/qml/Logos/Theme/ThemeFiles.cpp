@@ -18,6 +18,7 @@
 
 const QString Logos::ThemeFiles::installingPrefix = QStringLiteral(".installing-");
 const QString Logos::ThemeFiles::removingPrefix = QStringLiteral(".removing-");
+const QString Logos::ThemeFiles::replacingPrefix = QStringLiteral(".replacing-");
 
 QByteArray Logos::ThemeFiles::read(const QString& path, qint64 maxBytes, bool followLink,
                                    Problem* problem)
@@ -103,18 +104,17 @@ QString Logos::ThemeFiles::hiddenName(const QString& dir, const QString& prefix)
            + QString::number(QRandomGenerator::system()->generate64(), 16);
 }
 
+QString Logos::ThemeFiles::replacedName(const QString& dir, const QString& id)
+{
+    return hiddenName(dir, replacingPrefix) + QLatin1Char('-') + id;
+}
+
 bool Logos::ThemeFiles::isLink(const QFileInfo& info)
 {
     return info.isSymLink() || info.isJunction();
 }
 
-namespace {
-
-// `path` was renamed to a hidden name by this process: delete it, a link
-// itself, a folder with the files directly in it. Nothing is followed: on
-// Unix the folder is opened once and its entries unlinked through that
-// handle, so a link swapped in for it, or for an entry, is never entered.
-bool removeRenamed(const QString& path)
+bool Logos::ThemeFiles::removeHidden(const QString& path)
 {
     const QFileInfo info(path);
     if (Logos::ThemeFiles::isLink(info) || !info.isDir())
@@ -150,22 +150,37 @@ bool removeRenamed(const QString& path)
 #endif
 }
 
-} // namespace
-
 bool Logos::ThemeFiles::remove(const QString& path)
 {
     const QString aside = hiddenName(QFileInfo(path).absolutePath(), removingPrefix);
     if (!QDir().rename(path, aside))
         return false;
-    removeRenamed(aside);
+    removeHidden(aside);
     return true;
 }
 
 void Logos::ThemeFiles::removeLeftovers(const QString& dir)
 {
-    const QStringList names = QDir(dir).entryList(
-        { installingPrefix + QLatin1Char('*'), removingPrefix + QLatin1Char('*') },
-        QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-    for (const QString& name : names)
-        removeRenamed(dir + QLatin1Char('/') + name);
+    const auto named = [&dir](const QStringList& prefixes) {
+        QStringList globs;
+        for (const QString& prefix : prefixes)
+            globs << prefix + QLatin1Char('*');
+        return QDir(dir).entryList(globs, QDir::AllEntries | QDir::Hidden | QDir::System
+                                              | QDir::NoDotAndDotDot);
+    };
+    // Its new version, in an .installing- folder, is deleted below. One that
+    // can't be put back now is kept for the next start.
+    QStringList kept;
+    for (const QString& name : named({ replacingPrefix })) {
+        const QString rest = name.mid(replacingPrefix.size());
+        const int dash = rest.indexOf(QLatin1Char('-'));
+        const QString id = dash > 0 ? rest.mid(dash + 1) : QString();
+        const QFileInfo aside(dir + QLatin1Char('/') + name), there(dir + QLatin1Char('/') + id);
+        if (!id.isEmpty() && !id.startsWith(QLatin1Char('.')) && !isLink(aside) && aside.isDir()
+            && !isLink(there) && !there.exists() && !QDir().rename(aside.filePath(), there.filePath()))
+            kept << name;
+    }
+    for (const QString& name : named({ installingPrefix, removingPrefix, replacingPrefix }))
+        if (!kept.contains(name))
+            removeHidden(dir + QLatin1Char('/') + name);
 }

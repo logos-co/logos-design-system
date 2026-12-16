@@ -852,6 +852,67 @@ TestCase {
         compare(ThemeTestHelper.readFile(target + "/keep.txt"), "keep me")
     }
 
+    // A replace that stopped between its two renames: the old theme set
+    // aside is put back, its new version deleted.
+    function test_an_interrupted_replace_keeps_the_old_theme() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        var folder = ThemeTestHelper.installed("test.installed")
+        var old = ThemeTestHelper.readFile(folder + "/theme.json")
+        verify(ThemeTestHelper.removeThemeEntry(folder))
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.replacedName("test.installed") + "/theme.json", old))
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed(".installing-2e/theme.json"),
+            ThemeTestHelper.readFile(ThemeTestHelper.urlPath(installPath("good-v2.theme.json")))))
+        ThemeTestHelper.startAgain()
+        compare(ThemeTestHelper.installedEntries(), ["test.installed"])
+        compare(ThemeTestHelper.readFile(folder + "/theme.json"), old)
+        compare(findTheme("test.installed").name, "Installed")
+    }
+
+    // One that can't be put back now isn't deleted: the next start tries again.
+    function test_an_old_theme_that_cant_be_put_back_is_kept() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        var folder = ThemeTestHelper.installed("test.installed")
+        var old = ThemeTestHelper.readFile(folder + "/theme.json")
+        verify(ThemeTestHelper.removeThemeEntry(folder))
+        var aside = ThemeTestHelper.replacedName("test.installed")
+        verify(ThemeTestHelper.writeFile(aside + "/theme.json", old))
+        // Renaming in a read-only folder fails; deleting inside the theme's doesn't.
+        var dir = ThemeTestHelper.installed("")
+        verify(ThemeTestHelper.setWritable(dir, false))
+        try {
+            ThemeTestHelper.startAgain()
+        } finally {
+            verify(ThemeTestHelper.setWritable(dir, true))
+        }
+        verify(ThemeTestHelper.readFile(aside + "/theme.json") === old
+               || ThemeTestHelper.readFile(folder + "/theme.json") === old)
+        ThemeTestHelper.startAgain()
+        compare(ThemeTestHelper.installedEntries(), ["test.installed"])
+        compare(ThemeTestHelper.readFile(folder + "/theme.json"), old)
+    }
+
+    // Once the new version is in, the old one set aside is a leftover.
+    function test_a_finished_replace_drops_the_old_theme() {
+        verify(ThemeManager.install(installPath("good-v2.theme.json")).ok)
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed(".replacing-1f-test.installed/theme.json"), "{}"))
+        ThemeTestHelper.startAgain()
+        compare(ThemeTestHelper.installedEntries(), ["test.installed"])
+        compare(findTheme("test.installed").name, "Installed v2")
+    }
+
+    // One with no id, a hidden id, or that is a link isn't put back.
+    function test_odd_replace_leftovers_are_deleted() {
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed(".replacing-1f/theme.json"), "{}"))
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed(".replacing-2e-.hidden/theme.json"), "{}"))
+        var target = ThemeTestHelper.outside("aside")
+        verify(ThemeTestHelper.writeFile(target + "/theme.json", "keep me"))
+        // Where links can be made.
+        ThemeTestHelper.makeLink(ThemeTestHelper.installed(".replacing-3d-test.linked"), target)
+        ThemeTestHelper.startAgain()
+        compare(ThemeTestHelper.installedEntries(), [])
+        compare(ThemeTestHelper.readFile(target + "/theme.json"), "keep me")
+    }
+
     // ----- gradients -----
 
     function gradientDoc(gradients, palette) {

@@ -168,8 +168,8 @@ with the design system. The built-in themes set none.
 - A key on the kind is for all its variants; one on a variant (`primary`,
   `secondary`) wins for that variant.
 - A background the theme sets brings its own hover (its label's colour at 8%
-  over it), press (black at 20%) and label (black or white, whichever reads),
-  unless the theme sets those too.
+  over it), press (black at 20%) and label (black or white, whichever reads
+  there, over the page's gradient too), unless the theme sets those too.
 - What a theme leaves out is what the control draws without it, from the
   palette.
 - A length is a number of pixels, clamped to its range: `radius` 0–999 (999
@@ -181,9 +181,11 @@ with the design system. The built-in themes set none.
 - Installing warns where a label the theme sets, or a label on a background
   it sets, is under 4.5:1 for text or 3:1 for an icon or a mark, at rest,
   hovered or pressed. Under 2:1 it fails, and an installed file loads with
-  a warning. A translucent background is checked as it shows over
-  what it's drawn on: the palette's `background`, or the control's own
-  background for a chosen segment, a spin box's − and +, and a menu's hover.
+  a warning. A label on the page, and a translucent background, are checked
+  as they show over what they're drawn on: the page (its `background`, and
+  each colour along the `background` gradient where there is one), or the
+  control's own background for a chosen segment, a spin box's − and +, and
+  a menu's hover.
   Their labels are checked again when the theme changes that background,
   even where it leaves the translucent colour itself alone.
 - A label the theme derives is checked on every background it shows on,
@@ -219,8 +221,8 @@ Controls read their styles from `Theme.controls.<kind>`, such as
 Where the theme's `primary` gradient paints Primary buttons, their
 `background`, `backgroundHover`, `backgroundPressed` and `border` don't show
 (installing warns when `primary` sets them); their label is `text` if set,
-else `primaryForeground`, and is checked on the gradient at 3:1, as the
-gradient's own label is. A disabled button keeps the palette's colours.
+else `primaryForeground`, and is checked on the gradient at 3:1, at rest,
+hovered and pressed, as the gradient's own label is. A disabled button keeps the palette's colours.
 
 ### `iconButton`
 
@@ -377,7 +379,8 @@ A disabled combo box keeps the palette's colours.
 Where the theme's `primary` gradient paints them, a switch's `trackChecked`
 and a slider's or progress bar's `fill` don't show (installing warns when it
 sets them; a slider's `handle` still takes its `fill`), and `handleChecked`
-is checked on the gradient at 3:1.
+is checked on the gradient at 3:1, at rest: a switch has no hover or press
+over it.
 
 ### `segmented`
 
@@ -568,7 +571,9 @@ view->rootContext()->setContextProperty("themeManager", themes);
   failed to load) is replaced without asking. The theme is listed at once,
   not selected. The folder is built under a hidden name, written to disk,
   and renamed into place, so a link planted in `<dir>` isn't written
-  through; a link or junction where the theme's folder goes is refused.
+  through; a link or junction where the theme's folder goes is refused. A
+  theme being replaced is set aside under a hidden name until the new
+  folder is in.
 - `themes->remove(id)` deletes a theme installed in `<dir>`; themes from other
   directories and Dark can't be removed. Removing the current theme switches
   to Dark. The folder is renamed aside first, so the theme is gone at once,
@@ -577,8 +582,9 @@ view->rootContext()->setContextProperty("themeManager", themes);
   folder as opened, so a link swapped in for it can't redirect it.
 - Theme files are read without following a link (an installed one; on
   Windows a junction counts as one) or, on Linux and macOS, waiting on a
-  FIFO or device. What an install or remove that stopped half way left is
-  deleted the same way when the next `ThemeManager` starts on `<dir>`.
+  FIFO or device. When the next `ThemeManager` starts on `<dir>`, a theme
+  set aside for a new version that didn't get in is put back, and what else
+  an install or remove that stopped half way left is deleted the same way.
 - `themes->select(id)` switches every QML engine in the process and saves the
   choice in `<dir>/theme.ini` (a failed save is logged; the switch still holds
   until restart), so an isolated instance with its own directory

@@ -602,6 +602,16 @@ QList<QColor> coloursOf(const QList<Surface>& surfaces)
     return colours;
 }
 
+// What the page shows: its colour, then with a gradient each along it.
+QList<QColor> pageColours(const QVariantMap& palette, const QVariantMap& gradients)
+{
+    const QString page = QStringLiteral("background");
+    QList<QColor> out{ resolved(palette, page) };
+    if (gradients.contains(page))
+        out << coloursOf(surfacesOf(page, gradients.value(page).toMap(), palette));
+    return out;
+}
+
 // LogosButton's hover and press over the primary gradient: the label's
 // colour at 8%, black at 20%.
 constexpr double kHoverTint = 0.08;
@@ -1182,11 +1192,11 @@ bool underSet(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind)
     return owner && authoredIn(*owner, kind, key).isValid();
 }
 
-// What a label's surface is drawn over, as it shows (StyleLabel::under).
+// What a label's surface is drawn over, as it shows (StyleLabel::under), at
+// a point of the page that shows `page`.
 QColor underOf(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind,
-               const QVariantMap& palette)
+               const QVariantMap& palette, const QColor& page)
 {
-    const QColor page = resolved(palette, QStringLiteral("background"));
     const QString under = QLatin1String(l.under);
     if (under.isEmpty())
         return page;
@@ -1199,7 +1209,7 @@ QColor underOf(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind
 // A group as the theme sets it: its lengths, and if it sets a colour, all
 // its colours, filled in from the labels (StyleLabel), else the defaults.
 QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QVariantMap& palette,
-                          bool painted)
+                          bool painted, const QList<QColor>& pages)
 {
     QVariantMap out;
     for (const StyleKey& k : g.keys) {
@@ -1230,7 +1240,6 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
             c.setAlphaF(alpha.last().toDouble());
         return c;
     };
-    const QColor page = resolved(palette, QStringLiteral("background"));
     const QColor press = QColor::fromRgbF(0, 0, 0, kPressShade);
     QStringList labelled;
     for (const StyleLabel& l : g.labels) {
@@ -1240,10 +1249,16 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
             || (painted && hides(g, QLatin1String(l.surface))))
             continue;
         const QColor bg = out.value(QLatin1String(l.surface)).value<QColor>();
-        const QColor shown = over(bg, underOf(g, l, kind, palette));
-        if (first && l.derives && !out.contains(QLatin1String(l.label)))
-            out.insert(QLatin1String(l.label), *l.pressed ? readableOn({ shown, over(press, shown) })
-                                                          : readableOn({ shown }));
+        if (first && l.derives && !out.contains(QLatin1String(l.label))) {
+            // Read wherever the page shows it, pressed too where it can be.
+            QList<QColor> shown;
+            for (const QColor& page : pages) {
+                shown << over(bg, underOf(g, l, kind, palette, page));
+                if (*l.pressed)
+                    shown << over(press, shown.last());
+            }
+            out.insert(QLatin1String(l.label), readableOn(shown));
+        }
         if (*l.hover && !out.contains(QLatin1String(l.hover))) {
             const QColor fg = valueOf(QLatin1String(l.label));
             const QColor tint = QColor::fromRgbF(fg.redF(), fg.greenF(), fg.blueF(), kHoverTint);
@@ -1264,6 +1279,7 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
 QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palette,
                                const QVariantMap& gradients)
 {
+    const QList<QColor> pages = pageColours(palette, gradients);
     QVariantMap out;
     for (auto k = own.cbegin(); k != own.cend(); ++k) {
         const QVariantMap mine = k.value().toMap();
@@ -1273,7 +1289,8 @@ QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palett
                 continue;
             // One that follows the page shows its colour where the page is solid.
             const QVariantMap values = resolvedGroup(g, mine, palette,
-                                                     paintedIn(g, gradients) && !g.followsPage);
+                                                     paintedIn(g, gradients) && !g.followsPage,
+                                                     g.followsPage ? pages.mid(0, 1) : pages);
             if (values.isEmpty())
                 continue;
             if (*g.variant)
@@ -1296,7 +1313,17 @@ void checkComponents(const QVariantMap& own, const QVariantMap& palette,
                      const QVariantMap& gradients, QStringList& low, QStringList& warnings)
 {
     const QVariantMap styles = resolvedComponents(own, palette, gradients);
-    const QColor page = resolved(palette, QStringLiteral("background"));
+    const QList<QColor> pages = pageColours(palette, gradients);
+    // Where a label reads worst, and whether that's on the page's gradient.
+    struct Low { double ratio = 21; bool onGradient = false; };
+    const auto lowest = [](const QList<QColor>& on, const std::function<double(const QColor&)>& ratioOn) {
+        Low out;
+        for (qsizetype i = 0; i < on.size(); ++i)
+            if (const double ratio = ratioOn(on.at(i)); ratio < out.ratio)
+                out = { ratio, i > 0 };
+        return out;
+    };
+    const QString overGradient = QStringLiteral(" over 'gradients.background'");
     for (const StyleGroup& g : styleGroups()) {
         const QVariantMap mine = own.value(QLatin1String(g.kind)).toMap();
         // Checked where the theme sets one of its colours, or what one is drawn over.
@@ -1313,6 +1340,8 @@ void checkComponents(const QVariantMap& own, const QVariantMap& palette,
         const QString at = QStringLiteral("components.%1%2").arg(
             QLatin1String(g.kind), *g.variant ? QStringLiteral(".") + QLatin1String(g.variant) : QString());
         const bool painted = paintedIn(g, gradients);
+        // One that follows the page shows its own colours where the page is solid.
+        const QList<QColor> shownOn = g.followsPage ? pages.mid(0, 1) : pages;
         const QString slot = QLatin1String(g.gradientSlot);
         const auto set = [&](const char* key) { return *key && authoredIn(g, mine, QLatin1String(key)).isValid(); };
         // One that follows the page shows its colour where the page is solid.
@@ -1343,7 +1372,9 @@ void checkComponents(const QVariantMap& own, const QVariantMap& palette,
                 if (set(l.label) || (g.followsPage && set(l.surface))) {
                     const Readability r = readabilityOf(fg, surfacesOf(slot, gradients.value(slot).toMap(),
                                                                        palette), true);
-                    const double worst = std::min({ r.rest.ratio, r.hovered.ratio, r.pressed.ratio });
+                    // A hover or press only where the control draws one.
+                    const double worst = std::min({ r.rest.ratio, *l.hover ? r.hovered.ratio : 21,
+                                                    *l.pressed ? r.pressed.ratio : 21 });
                     if (worst < kHardToRead)
                         (worst < kUnseen ? low : warnings)
                             << QStringLiteral("'%1.%2' is hard to read on 'gradients.%3' (%4:1)")
@@ -1361,22 +1392,26 @@ void checkComponents(const QVariantMap& own, const QVariantMap& palette,
             const std::pair<const char*, const char*> states[] = {
                 { l.surface, "" }, { l.hover, " when hovered" }, { l.pressed, " when pressed" },
             };
-            const QColor under = underOf(g, l, mine, palette);
-            const QColor surface = *l.surface ? over(colours.value(QLatin1String(l.surface)).value<QColor>(), under)
-                                              : under;
             for (const auto& [key, when] : states) {
                 // At rest on the page; a hover or press only where there's one.
                 if ((*when && !*key) || !(all || set(key)))
                     continue;
-                // A layered hover or press is over the surface, else in its place.
-                const QColor base = *when && l.layered ? surface : under;
-                const QColor bg = *key ? over(colours.value(QLatin1String(key)).value<QColor>(), base)
-                                       : base;
-                const double ratio = readability(fg, bg);
-                if (ratio < l.contrast)
-                    (ratio < kUnseen ? low : warnings)
+                const Low worst = lowest(shownOn, [&, key = key, when = when](const QColor& page) {
+                    const QColor under = underOf(g, l, mine, palette, page);
+                    const QColor surface = *l.surface
+                        ? over(colours.value(QLatin1String(l.surface)).value<QColor>(), under) : under;
+                    // A layered hover or press is over the surface, else in its place.
+                    const QColor base = *when && l.layered ? surface : under;
+                    return readability(fg, *key ? over(colours.value(QLatin1String(key)).value<QColor>(), base)
+                                                : base);
+                });
+                const QString where = !worst.onGradient ? on
+                                      : *l.surface ? on + overGradient
+                                                   : QStringLiteral("'gradients.background'");
+                if (worst.ratio < l.contrast)
+                    (worst.ratio < kUnseen ? low : warnings)
                         << QStringLiteral("'%1.%2' is hard to read on %3%4 (%5:1)")
-                                    .arg(at, label, on, QLatin1String(when), ratioText(ratio));
+                                    .arg(at, label, where, QLatin1String(when), ratioText(worst.ratio));
             }
         }
         // An app's own text on it is the palette's.
@@ -1384,12 +1419,13 @@ void checkComponents(const QVariantMap& own, const QVariantMap& palette,
         for (const char* key : g.content) {
             if (!set(key))
                 continue;
-            const QColor bg = over(colours.value(QLatin1String(key)).value<QColor>(), page);
-            const double ratio = readability(text, bg);
-            if (ratio < kText)
-                (ratio < kUnseen ? low : warnings)
-                    << QStringLiteral("an app's text is hard to read on '%1.%2' ('palette.text', %3:1)")
-                                .arg(at, QLatin1String(key), ratioText(ratio));
+            const QColor colour = colours.value(QLatin1String(key)).value<QColor>();
+            const Low worst = lowest(shownOn, [&](const QColor& page) { return readability(text, over(colour, page)); });
+            if (worst.ratio < kText)
+                (worst.ratio < kUnseen ? low : warnings)
+                    << QStringLiteral("an app's text is hard to read on '%1.%2'%3 ('palette.text', %4:1)")
+                                .arg(at, QLatin1String(key), worst.onGradient ? overGradient : QString(),
+                                     ratioText(worst.ratio));
         }
     }
 }

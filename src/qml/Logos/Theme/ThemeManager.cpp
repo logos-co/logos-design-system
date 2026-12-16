@@ -132,7 +132,8 @@ QVariantMap Logos::ThemeManager::install(const QUrl& file, const QString& replac
         return fail(tr("Can't replace %1").arg(target));
     }
     if (existing.exists()) {
-        old = ThemeFiles::hiddenName(m_dir, ThemeFiles::removingPrefix);
+        // Put back at start if the new one doesn't get in.
+        old = ThemeFiles::replacedName(m_dir, id);
         if (!QDir().rename(target, old)) {
             ThemeFiles::remove(building);
             return fail(tr("Can't replace %1").arg(target));
@@ -144,8 +145,10 @@ QVariantMap Logos::ThemeManager::install(const QUrl& file, const QString& replac
         ThemeFiles::remove(building);
         return fail(tr("Can't write %1").arg(target));
     }
-    if (!old.isEmpty())
-        ThemeFiles::remove(old);
+    // Deleted where it lies if it can't be renamed, so a start can't put it
+    // back after the user removes the new one.
+    if (!old.isEmpty() && !ThemeFiles::remove(old))
+        ThemeFiles::removeHidden(old);
 
     ThemeStore::instance()->addDirectory(m_dir);
     return out;

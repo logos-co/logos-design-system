@@ -5,9 +5,10 @@
 #include <QFileInfo>
 #include <QString>
 
-// Reading and replacing theme files where other code running as the user may
-// swap a file for a link or a FIFO between a check and its use. Internal: not
-// installed with the public headers.
+// Reading and replacing theme files without following a link or waiting on a
+// FIFO that is already there. Code running as the user that swaps one in
+// while this runs can change the user's files anyway; that isn't guarded
+// against everywhere. Internal: not installed with the public headers.
 namespace Logos::ThemeFiles {
 
 enum class Problem { None, Unreadable, NotRegular, Link };
@@ -29,6 +30,11 @@ QString hiddenName(const QString& dir, const QString& prefix);
 
 extern const QString installingPrefix;
 extern const QString removingPrefix;
+extern const QString replacingPrefix;
+
+// The hidden name in `dir` for theme `id` set aside while its new version
+// is renamed in.
+QString replacedName(const QString& dir, const QString& id);
 
 // A symlink, or on Windows also a junction, which QFileInfo calls a folder.
 bool isLink(const QFileInfo& info);
@@ -40,7 +46,14 @@ bool isLink(const QFileInfo& info);
 // removeLeftovers().
 bool remove(const QString& path);
 
-// Deletes what an install or a remove that stopped half way left in `dir`.
+// Deletes `path`, a hidden name this code made, as remove() does once it is
+// renamed: a link itself, or a folder with the files directly in it, nothing
+// followed. On Unix the folder is opened once and its entries unlinked
+// through that handle, so a link swapped in for it or an entry isn't entered.
+bool removeHidden(const QString& path);
+
+// Deletes what an install or a remove that stopped half way left in `dir`,
+// after putting back a theme set aside for a new version that didn't get in.
 void removeLeftovers(const QString& dir);
 
 } // namespace Logos::ThemeFiles
