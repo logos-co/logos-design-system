@@ -190,8 +190,8 @@ Item {
         Accessible.name: qsTr("Back to %1").arg(label)
 
         background: Rectangle {
-            radius: Theme.spacing.radiusLarge
-            color: backButton.pressed ? Theme.palette.pressed : "transparent"
+            radius: Theme.controls.navigation.radius
+            color: backButton.pressed ? Theme.controls.navigation.backgroundPressed : "transparent"
         }
         contentItem: RowLayout {
             spacing: Theme.spacing.tiny
@@ -329,11 +329,13 @@ Item {
                     width: ListView.view.width
                     text: modelData.title
                     highlighted: index === root.currentIndex
-                    radius: Theme.spacing.radiusLarge
-                    highlightColor: Theme.palette.backgroundButton
+                    radius: Theme.controls.navigation.radius
+                    highlightColor: Theme.controls.navigation.sections.backgroundSelected
+                    backgroundColor: "transparent"
                     hoverColor: "transparent"
-                    textColor: pill.highlighted || pill.hovered ? Theme.palette.text
-                                                                : Theme.palette.textTertiary
+                    textColor: pill.highlighted ? Theme.controls.navigation.sections.textSelected
+                             : pill.hovered ? Theme.controls.navigation.sections.textHover
+                             : Theme.controls.navigation.sections.text
                     onClicked: root.currentIndex = index
                 }
             }
@@ -350,8 +352,8 @@ Item {
                 Rectangle {
                     implicitWidth: phoneList.availableWidth
                     implicitHeight: rows.implicitHeight
-                    radius: Theme.spacing.radiusXlarge
-                    color: Theme.palette.surfaceRaised
+                    radius: Theme.controls.navigation.sections.cardRadius
+                    color: Theme.controls.navigation.sections.card
                     clip: true
 
                     ColumnLayout {
@@ -390,8 +392,8 @@ Item {
                 Layout.minimumWidth: 0
                 Layout.maximumWidth: Math.max(0, root.width - 2 * Theme.pageMargin(root.width)
                                               - (root.twoPane ? d.listWidth + Theme.spacing.medium : 0))
-                color: Theme.palette.surfaceRaised
-                radius: Theme.spacing.radiusXlarge
+                color: Theme.controls.navigation.sections.card
+                radius: Theme.controls.navigation.sections.cardRadius
                 clip: true
 
                 // Beside the list, the way back from the section's own level.

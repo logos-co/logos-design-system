@@ -99,10 +99,11 @@ LogosAbstractButton {
 
     background: Rectangle {
         id: bg
-        color: root.pressed ? Theme.palette.pressed
-             : root.selected ? Theme.colors.getColor(Theme.palette.primary, 0.18)
-             : root.hovered || root.visualFocus ? Theme.palette.hover
-             : "transparent"
+        radius: Theme.controls.listItem.radius
+        color: root.pressed ? Theme.controls.listItem.backgroundPressed
+             : root.selected ? Theme.controls.listItem.backgroundSelected
+             : root.hovered || root.visualFocus ? Theme.controls.listItem.backgroundHover
+             : Theme.controls.listItem.background
     }
 
     contentItem: RowLayout {
@@ -112,7 +113,7 @@ LogosAbstractButton {
         LogosIcon {
             visible: d.hasIcon
             source: root.iconSource
-            color: root.destructive ? Theme.palette.error : Theme.palette.textSecondary
+            color: root.destructive ? Theme.palette.error : Theme.controls.listItem.textSecondary
             Layout.preferredWidth: Theme.controls.listRow.iconSize
             Layout.preferredHeight: Theme.controls.listRow.iconSize
         }
@@ -126,7 +127,7 @@ LogosAbstractButton {
                 Layout.fillWidth: true
                 text: root.title
                 elide: Text.ElideRight
-                color: root.destructive ? Theme.palette.error : Theme.palette.text
+                color: root.destructive ? Theme.palette.error : Theme.controls.listItem.text
             }
             LogosText {
                 id: subtitleText
@@ -136,7 +137,7 @@ LogosAbstractButton {
                 elide: root.subtitleWraps ? Text.ElideNone : root.subtitleElide
                 wrapMode: root.subtitleWraps ? Text.Wrap : Text.NoWrap
                 font.pixelSize: Theme.typography.secondaryText
-                color: Theme.palette.textSecondary
+                color: Theme.controls.listItem.textSecondary
             }
             LogosText {
                 id: captionText
@@ -145,7 +146,7 @@ LogosAbstractButton {
                 text: root.caption
                 elide: Text.ElideRight
                 font.pixelSize: Theme.typography.secondaryText
-                color: Theme.palette.textTertiary
+                color: Theme.controls.listItem.textTertiary
             }
         }
 
@@ -155,7 +156,7 @@ LogosAbstractButton {
             Layout.maximumWidth: root.width * 0.4
             text: root.value
             elide: root.valueElide
-            color: Theme.palette.textSecondary
+            color: Theme.controls.listItem.textSecondary
         }
 
         Item {
@@ -179,7 +180,7 @@ LogosAbstractButton {
             id: chevron
             visible: root.showChevron
             source: LogosIcons.arrowRight
-            color: Theme.palette.textSecondary
+            color: Theme.controls.listItem.textSecondary
             Layout.preferredWidth: Theme.controls.listRow.iconSize
             Layout.preferredHeight: Theme.controls.listRow.iconSize
         }
@@ -193,6 +194,6 @@ LogosAbstractButton {
         anchors.bottom: parent.bottom
         anchors.leftMargin: root.leftPadding + (d.hasIcon ? Theme.controls.listRow.iconSize + contentRow.spacing : 0)
         height: Theme.size.borderWidth
-        color: Theme.palette.borderSubtle
+        color: Theme.controls.listItem.separator
     }
 }

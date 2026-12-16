@@ -7,8 +7,8 @@ import Logos.Controls
 ToolButton {
     id: root
 
-    property color hoverColor: Theme.palette.surface
-    property color pressedColor: Theme.palette.pressed
+    property color hoverColor: Theme.controls.toolButton.backgroundHover
+    property color pressedColor: Theme.controls.toolButton.backgroundPressed
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias labelItem: label
@@ -22,19 +22,19 @@ ToolButton {
         text: root.text
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
-        color: root.enabled ? Theme.palette.text : Theme.palette.textMuted
+        color: root.enabled ? Theme.controls.toolButton.text : Theme.palette.textMuted
     }
 
     background: Rectangle {
         id: bg
         implicitWidth: Theme.controls.toolButton.size
         implicitHeight: Theme.controls.toolButton.size
-        radius: Theme.spacing.radiusSmall
+        radius: Theme.controls.toolButton.radius
         color: root.pressed
                ? root.pressedColor
-               : (root.hovered || root.visualFocus ? root.hoverColor : "transparent")
+               : (root.hovered || root.visualFocus ? root.hoverColor : Theme.controls.toolButton.background)
         border.width: root.visualFocus ? Theme.size.borderWidth : 0
-        border.color: Theme.palette.overlayOrange
+        border.color: Theme.controls.toolButton.borderFocus
     }
 
     HoverHandler {

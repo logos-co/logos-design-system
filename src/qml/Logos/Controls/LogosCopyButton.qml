@@ -48,8 +48,8 @@ LogosIconButton {
     iconSize: Theme.controls.copyButton.iconSize
     iconSource: d.recentlyCopied ? LogosIcons.check : LogosIcons.copy
     iconColor: d.recentlyCopied ? Theme.palette.success
-                                : (root.isActive ? Theme.palette.text
-                                                 : Theme.palette.textTertiary)
+                                : (root.isActive ? Theme.controls.iconButton.flat.iconActive
+                                                 : Theme.controls.iconButton.flat.icon)
 
     Accessible.role: Accessible.Button
     Accessible.name: root.value.length > 0 ? ("Copy " + root.value) : "Copy"

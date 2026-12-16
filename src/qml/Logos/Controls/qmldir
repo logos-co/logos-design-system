@@ -60,3 +60,4 @@ LogosQrCode 1.0 LogosQrCode.qml
 LogosAccountItem 1.0 LogosAccountItem.qml
 LogosSurface 1.0 LogosSurface.qml
 internal LongPressToolTips LongPressToolTips.qml
+internal CardShadow CardShadow.qml

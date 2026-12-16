@@ -7,9 +7,9 @@ import Logos.Controls
 Slider {
     id: root
 
-    property color trackColor: Theme.palette.backgroundSecondary
-    property color fillColor: Theme.palette.primary
-    property color handleColor: Theme.palette.primary
+    property color trackColor: Theme.controls.slider.track
+    property color fillColor: Theme.controls.slider.fill
+    property color handleColor: Theme.controls.slider.handle
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias trackItem: track
@@ -33,17 +33,17 @@ Slider {
         implicitHeight: Theme.controls.slider.trackHeight
         width: root.availableWidth
         height: Theme.controls.slider.trackHeight
-        radius: Theme.spacing.radiusTiny
+        radius: Theme.controls.slider.radius
         color: root.trackColor
 
         // The theme's "primary" gradient, unless the app chose fillColor.
         LogosSurface {
             id: fill
-            slot: root.enabled && Qt.colorEqual(root.fillColor, Theme.palette.primary) ? "primary" : ""
+            slot: root.enabled && Qt.colorEqual(root.fillColor, Theme.controls.slider.fill) ? "primary" : ""
             width: root.visualPosition * parent.width
             height: parent.height
             color: root.fillColor
-            radius: Theme.spacing.radiusTiny
+            radius: Theme.controls.slider.radius
         }
     }
 
@@ -54,8 +54,8 @@ Slider {
         implicitWidth: Theme.controls.slider.handleSize
         implicitHeight: Theme.controls.slider.handleSize
         radius: width / 2
-        color: root.pressed ? Theme.palette.primaryPressed : root.handleColor
-        border.color: root.visualFocus ? Theme.palette.overlayOrange : Theme.palette.border
+        color: root.pressed ? Theme.controls.slider.handlePressed : root.handleColor
+        border.color: root.visualFocus ? Theme.controls.slider.borderFocus : Theme.controls.slider.handleBorder
         border.width: root.visualFocus ? Theme.size.focusWidth : Theme.size.borderWidth
     }
 }

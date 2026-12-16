@@ -48,8 +48,8 @@ ToolTip {
     // Default is Placement.Top (=1). Do not write LogosToolTip.Top here —
     // see enum NOTE above.
     property int placement: 1
-    property color tipColor: Theme.palette.backgroundSecondary
-    property color textColor: Theme.colors.getColor(Theme.palette.text, 0.6)
+    property color tipColor: Theme.controls.toolTip.background
+    property color textColor: Theme.controls.toolTip.text
     property int textFormat: Text.PlainText
     // Consumer-supplied position in the tooltip's parent coordinate space.
     // Leave `undefined` for auto placement driven by `placement`; set a
@@ -174,7 +174,7 @@ ToolTip {
             id: bubble
             anchors.fill: parent
             color: root.tipColor
-            radius: Theme.spacing.radiusSmall
+            radius: Theme.controls.toolTip.radius
         }
 
         Rectangle {

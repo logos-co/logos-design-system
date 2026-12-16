@@ -25,8 +25,8 @@ import Logos.Theme
 Menu {
     id: root
 
-    property color borderColor: Theme.palette.border
-    property color backgroundColor: Theme.palette.backgroundSecondary
+    property color borderColor: Theme.controls.menu.border
+    property color backgroundColor: Theme.controls.menu.background
     readonly property bool sheet: d.sheet
     property Item contextFor: null
 
@@ -163,7 +163,8 @@ Menu {
         implicitWidth: Theme.controls.menu.width
         color: root.backgroundColor
         border.color: root.borderColor
-        radius: d.sheet ? Theme.spacing.radiusXlarge : Theme.spacing.radiusSmall
+        border.width: Theme.controls.menu.borderWidth
+        radius: d.sheet ? Theme.controls.menu.sheetRadius : Theme.controls.menu.radius
         // Only for a sheet: setting any corner's radius redraws the whole border.
         Binding on bottomLeftRadius { when: d.sheet; value: 0 }
         Binding on bottomRightRadius { when: d.sheet; value: 0 }
@@ -176,7 +177,7 @@ Menu {
             width: Theme.controls.dialog.handleWidth
             height: Theme.controls.dialog.handleHeight
             radius: height / 2
-            color: Theme.palette.borderStrong
+            color: Theme.controls.menu.handle
         }
 
         // Only the handle's strip drags it: a swipe on the items scrolls them.

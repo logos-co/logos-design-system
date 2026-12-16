@@ -4,5 +4,6 @@
         <file>main.qml</file>
         <file>PhoneChecks.js</file>
         <file>themes/storybook.gradient/theme.json</file>
+        <file>themes/storybook.styled/theme.json</file>
     </qresource>
 </RCC>

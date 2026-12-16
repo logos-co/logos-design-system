@@ -80,7 +80,7 @@ Control {
     background: LogosSurface {
         slot: "background"
         followsPage: true
-        color: Theme.palette.background
+        color: Theme.controls.navigation.pageBar.background
 
         Rectangle {
             id: divider
@@ -88,7 +88,8 @@ Control {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: Theme.size.borderWidth
-            color: d.searching ? Theme.palette.primary : Theme.palette.borderSubtle
+            color: d.searching ? Theme.controls.navigation.pageBar.dividerActive
+                               : Theme.controls.navigation.pageBar.divider
         }
     }
 
@@ -113,7 +114,7 @@ Control {
                     width: Theme.size.iconXSmall
                     height: Theme.size.iconXSmall
                     source: LogosIcons.back
-                    color: Theme.palette.textTertiary
+                    color: Theme.controls.navigation.pageBar.icon
                 }
             }
         }
@@ -134,6 +135,7 @@ Control {
             elide: Text.ElideRight
             font.pixelSize: root.phone ? Theme.typography.subtitleText : Theme.typography.panelTitleText
             font.weight: Theme.typography.weightBold
+            color: Theme.controls.navigation.pageBar.text
         }
 
         LogosSearchToggle {
@@ -141,6 +143,11 @@ Control {
             visible: root.searchEnabled
             Layout.leftMargin: d.searching ? d.textInset : 0
             folds: root.phone
+            iconColor: Theme.controls.navigation.pageBar.icon
+            // Open on a phone, the search is the bar: it takes the bar's colours.
+            textColor: Theme.controls.navigation.pageBar.text
+            placeholderTextColor: Theme.controls.navigation.pageBar.placeholder
+            searchIconColor: Theme.controls.navigation.pageBar.searchIcon
             placeholderText: root.searchPlaceholder
             onSubmitted: function(text) { root.searchSubmitted(text) }
         }
@@ -155,6 +162,7 @@ Control {
             id: moreButton
             visible: root.menu !== null && !d.searching
             flat: true
+            iconColor: Theme.controls.navigation.pageBar.icon
             size: Theme.size.touchTarget
             iconSource: LogosIcons.more
             Accessible.name: qsTr("More")

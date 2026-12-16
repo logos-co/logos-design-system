@@ -1,0 +1,268 @@
+{
+ "formatVersion": 1,
+ "id": "test.controls",
+ "name": "Test Controls",
+ "author": "tests",
+ "mode": "dark",
+ "components": {
+  "card": {
+   "radius": 20,
+   "borderWidth": 2,
+   "background": "#2FAA81",
+   "border": "#36B79E",
+   "shadow": "#3DC4BB",
+   "shadowBlur": 25,
+   "shadowOffset": 26,
+   "groupBox": {
+    "background": "#52EB12",
+    "border": "#59F82F",
+    "text": "#60054C"
+   },
+   "tile": {
+    "radius": 30,
+    "background": "#6E1F86",
+    "backgroundHover": "#752CA3",
+    "backgroundPressed": "#7C39C0",
+    "border": "#8346DD",
+    "borderHover": "#8A53FA",
+    "borderPressed": "#916017",
+    "text": "#986D34",
+    "shadow": "#9F7A51",
+    "shadowBlur": 39,
+    "shadowOffset": 40
+   },
+   "statCard": {
+    "radius": 41,
+    "background": "#BBAEC5",
+    "backgroundHover": "#C2BBE2",
+    "backgroundPressed": "#C9C8FF",
+    "border": "#D0D51C",
+    "text": "#D7E239",
+    "textSecondary": "#DEEF56",
+    "textTertiary": "#E5FC73",
+    "shadow": "#EC0990",
+    "shadowBlur": 50,
+    "shadowOffset": 51
+   }
+  },
+  "checkbox": {
+   "radius": 52,
+   "borderWidth": 3,
+   "background": "#0F4A21",
+   "backgroundChecked": "#16573E",
+   "border": "#1D645B",
+   "borderFocus": "#247178",
+   "mark": "#2B7E95",
+   "text": "#328BB2"
+  },
+  "combo": {
+   "radius": 60,
+   "borderWidth": 4,
+   "background": "#47B209",
+   "backgroundPressed": "#4EBF26",
+   "border": "#55CC43",
+   "borderFocus": "#5CD960",
+   "text": "#63E67D",
+   "placeholder": "#6AF39A"
+  },
+  "dialog": {
+   "radius": 68,
+   "sheetRadius": 69,
+   "borderWidth": 0,
+   "background": "#86270E",
+   "border": "#8D342B",
+   "scrim": "#944148",
+   "handle": "#9B4E65",
+   "separator": "#A25B82",
+   "text": "#A9689F",
+   "textSecondary": "#B075BC"
+  },
+  "field": {
+   "radius": 78,
+   "borderWidth": 2,
+   "background": "#C59C13",
+   "border": "#CCA930",
+   "borderFocus": "#D3B64D",
+   "text": "#DAC36A",
+   "placeholder": "#E1D087",
+   "textArea": {
+    "border": "#E8DDA4",
+    "borderFocus": "#EFEAC1"
+   },
+   "spinBox": {
+    "border": "#F6F7DE",
+    "button": "#FD04FB",
+    "buttonPressed": "#041118",
+    "buttonText": "#0B1E35"
+   }
+  },
+  "iconButton": {
+   "radius": 91,
+   "borderWidth": 3,
+   "background": "#20458C",
+   "backgroundHover": "#2752A9",
+   "backgroundPressed": "#2E5FC6",
+   "border": "#356CE3",
+   "borderActive": "#3C7900",
+   "icon": "#43861D",
+   "flat": {
+    "icon": "#4A933A",
+    "iconActive": "#51A057"
+   },
+   "paginator": {
+    "radius": 101,
+    "borderWidth": 4,
+    "background": "#66C7AE",
+    "backgroundPressed": "#6DD4CB",
+    "backgroundCurrent": "#74E1E8",
+    "border": "#7BEE05",
+    "borderActive": "#82FB22",
+    "text": "#89083F",
+    "textCurrent": "#90155C",
+    "icon": "#972279"
+   },
+   "info": {
+    "border": "#9E2F96",
+    "borderActive": "#A53CB3",
+    "icon": "#AC49D0",
+    "iconActive": "#B356ED"
+   }
+  },
+  "listItem": {
+   "radius": 115,
+   "background": "#C17027",
+   "backgroundHover": "#C87D44",
+   "backgroundPressed": "#CF8A61",
+   "backgroundSelected": "#D6977E",
+   "text": "#DDA49B",
+   "textSecondary": "#E4B1B8",
+   "textTertiary": "#EBBED5",
+   "separator": "#F2CBF2"
+  },
+  "menu": {
+   "radius": 124,
+   "sheetRadius": 125,
+   "borderWidth": 0,
+   "background": "#0EFF66",
+   "backgroundHover": "#150C83",
+   "border": "#1C19A0",
+   "borderFocus": "#2326BD",
+   "handle": "#2A33DA",
+   "text": "#3140F7"
+  },
+  "navigation": {
+   "radius": 133,
+   "backgroundPressed": "#3F5A31",
+   "pageBar": {
+    "background": "#46674E",
+    "divider": "#4D746B",
+    "dividerActive": "#548188",
+    "icon": "#5B8EA5",
+    "text": "#629BC2",
+    "searchIcon": "#69A8DF",
+    "placeholder": "#70B5FC"
+   },
+   "sections": {
+    "backgroundSelected": "#77C219",
+    "text": "#7ECF36",
+    "textSelected": "#85DC53",
+    "textHover": "#8CE970",
+    "card": "#93F68D",
+    "cardRadius": 147
+   },
+   "wizard": {
+    "step": "#A110C7",
+    "stepDone": "#A81DE4",
+    "text": "#AF2A01",
+    "textCurrent": "#B6371E"
+   }
+  },
+  "progressBar": {
+   "radius": 152,
+   "track": "#C45158",
+   "fill": "#CB5E75"
+  },
+  "radio": {
+   "borderWidth": 2,
+   "background": "#D978AF",
+   "border": "#E085CC",
+   "borderFocus": "#E792E9",
+   "mark": "#EE9F06",
+   "text": "#F5AC23"
+  },
+  "search": {
+   "radius": 161,
+   "borderWidth": 3,
+   "background": "#0AD37A",
+   "border": "#11E097",
+   "borderFocus": "#18EDB4",
+   "icon": "#1FFAD1",
+   "text": "#2607EE",
+   "placeholder": "#2D140B",
+   "flat": {
+    "icon": "#342128",
+    "text": "#3B2E45",
+    "placeholder": "#423B62"
+   }
+  },
+  "segmented": {
+   "radius": 172,
+   "borderWidth": 4,
+   "background": "#5762B9",
+   "backgroundChecked": "#5E6FD6",
+   "border": "#657CF3",
+   "borderFocus": "#6C8910",
+   "text": "#73962D",
+   "textChecked": "#7AA34A",
+   "textHover": "#81B067"
+  },
+  "slider": {
+   "radius": 181,
+   "track": "#8FCAA1",
+   "fill": "#96D7BE",
+   "handle": "#9DE4DB",
+   "handlePressed": "#A4F1F8",
+   "handleBorder": "#ABFE15",
+   "borderFocus": "#B20B32"
+  },
+  "tab": {
+   "text": "#B9184F",
+   "textChecked": "#C0256C",
+   "indicator": "#C73289",
+   "track": "#CE3FA6",
+   "borderFocus": "#D54CC3"
+  },
+  "table": {
+   "headerBackground": "#DC59E0",
+   "headerText": "#E366FD",
+   "text": "#EA731A",
+   "grid": "#F18037",
+   "backgroundPressed": "#F88D54",
+   "backgroundSelected": "#FF9A71"
+  },
+  "switch": {
+   "radius": 199,
+   "borderWidth": 0,
+   "track": "#14C1C8",
+   "trackChecked": "#1BCEE5",
+   "border": "#22DB02",
+   "borderFocus": "#29E81F",
+   "handle": "#30F53C",
+   "handleChecked": "#370259",
+   "text": "#3E0F76"
+  },
+  "toolButton": {
+   "radius": 208,
+   "background": "#4C29B0",
+   "backgroundHover": "#5336CD",
+   "backgroundPressed": "#5A43EA",
+   "borderFocus": "#615007",
+   "text": "#685D24"
+  },
+  "toolTip": {
+   "radius": 214,
+   "background": "#76775E",
+   "text": "#7D847B"
+  }
+ }
+}

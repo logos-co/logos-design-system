@@ -1,0 +1,3 @@
+{"formatVersion":1,"id":"test.gradient-label","name":"Test Gradient Label","author":"tests","mode":"dark",
+ "gradients":{"primary":{"type":"linear","angle":0,"stops":[[0,"#FFB36B"],[1,"#FF5E8A"]]}},
+ "components":{"button":{"primary":{"text":"#3A0A1A"}}}}

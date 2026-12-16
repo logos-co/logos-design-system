@@ -57,7 +57,7 @@ LogosAbstractButton {
 
     property string label: ""
     property url source: ""
-    property color fallbackColor: Theme.palette.surface
+    property color fallbackColor: Theme.controls.card.tile.background
     // Forces the hovered chrome without a pointer — for a selected/current
     // tile (basecamp's sidebar marks the active app this way). Pressed still
     // wins over it.
@@ -65,7 +65,7 @@ LogosAbstractButton {
     // Artwork is inset and uncropped rather than bleeding to the tile edge.
     property bool insetArtwork: true
     property int tileSize: Theme.controls.tile.size
-    property real radius: Theme.spacing.radiusMedium
+    property real radius: Theme.controls.card.tile.radius
     property real dimOpacity: 1.0
 
     readonly property bool hasArtwork: source.toString().length > 0
@@ -92,15 +92,15 @@ LogosAbstractButton {
         readonly property color plateColor: {
             if (!root.hasArtwork)
                 return root.fallbackColor
-            if (d.isPressed) return Theme.palette.surfaceRaised
-            if (d.isHovered) return Theme.palette.surfaceInteractiveHover
-            return Theme.palette.surface
+            if (d.isPressed) return Theme.controls.card.tile.backgroundPressed
+            if (d.isHovered) return Theme.controls.card.tile.backgroundHover
+            return Theme.controls.card.tile.background
         }
 
         readonly property color ringColor: {
-            if (d.isPressed) return Theme.palette.borderStrong
-            if (d.isHovered) return Theme.palette.border
-            return Theme.palette.borderSubtle
+            if (d.isPressed) return Theme.controls.card.tile.borderPressed
+            if (d.isHovered) return Theme.controls.card.tile.borderHover
+            return Theme.controls.card.tile.border
         }
 
         readonly property real artworkBrightness:
@@ -129,8 +129,10 @@ LogosAbstractButton {
         id: plate
         radius: root.radius
         color: d.plateColor
-        border.width: Theme.size.borderWidth
+        border.width: Theme.controls.card.borderWidth
         border.color: d.ringColor
+        layer.enabled: Theme.controls.card.tile.shadow.a > 0
+        layer.effect: CardShadow { style: Theme.controls.card.tile }
         Behavior on color { enabled: root.interactive; ColorAnimation { duration: 120 } }
         Behavior on border.color { enabled: root.interactive; ColorAnimation { duration: 120 } }
     }
@@ -157,7 +159,7 @@ LogosAbstractButton {
             text: root.monogram
             font.pixelSize: Math.round(root.tileSize * 0.375)
             font.weight: Theme.typography.weightBold
-            color: Theme.palette.text
+            color: Theme.controls.card.tile.text
             visible: root.showsMonogram
         }
     }

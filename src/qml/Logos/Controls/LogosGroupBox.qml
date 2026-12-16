@@ -7,8 +7,8 @@ import Logos.Controls
 GroupBox {
     id: root
 
-    property color borderColor: Theme.palette.border
-    property color labelColor: Theme.palette.textSecondary
+    property color borderColor: Theme.controls.card.groupBox.border
+    property color labelColor: Theme.controls.card.groupBox.text
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias backgroundItem: bg
@@ -30,9 +30,9 @@ GroupBox {
         id: bg
         y: root.topPadding - root.padding
         height: root.height - y
-        color: "transparent"
+        color: Theme.controls.card.groupBox.background
         border.color: root.borderColor
-        border.width: Theme.size.borderWidth
-        radius: Theme.spacing.radiusSmall
+        border.width: Theme.controls.card.borderWidth
+        radius: Theme.controls.card.radius
     }
 }

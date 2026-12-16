@@ -27,6 +27,7 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 | `mode` | Required. `"dark"` or `"light"`; read by `Theme.isDark`. |
 | `palette` | Any of Dark's colour names (`ThemeRegistry.paletteTokens`), each `"#RRGGBB"` or `"#RRGGBBAA"` (alpha last). |
 | `gradients` | Optional. See [Gradients](#gradients). |
+| `components` | Optional. See [Component styles](#component-styles). |
 
 - A dark theme may set only some colours; the rest come from Dark.
 - A light theme must set every colour, since Dark's would not fit it.
@@ -61,7 +62,7 @@ themes have none, and a theme's gradients are its own: none comes from Dark.
 | Slot | Paints | Spans |
 |---|---|---|
 | `background` | A page, and the parts in the page's colour on top of it: `LogosPageBar`, the panel of `LogosSidePanel`. | The window, so every part painting it lines up. |
-| `primary` | A high-emphasis fill: an enabled Primary `LogosButton`, a `LogosSwitch` that is on, the filled part of `LogosSlider` and `LogosProgressBar`. Not where an app gave the control a colour other than `primary`. | The item. |
+| `primary` | A high-emphasis fill: an enabled Primary `LogosButton`, a `LogosSwitch` that is on, the filled part of `LogosSlider` and `LogosProgressBar`. Not where an app gave the control a colour of its own. | The item. |
 
 Everything else stays flat: cards, fields, tabs, menus, a disabled control.
 These are the two places apps that theme with gradients use them (a backdrop
@@ -119,10 +120,401 @@ LogosSurface {
 - Set `color` to the slot's palette colour (`Theme.palette.background` or
   `Theme.palette.primary`): it is what shows without a gradient.
 - `stateLayer` is a colour laid over the gradient for hover or press, as
-  `LogosButton` does: `primaryForeground` at 8% on hover, black at 20% on
+  `LogosButton` does: its label's colour at 8% on hover, black at 20% on
   press.
 - `Theme.gradients` is the current theme's gradients by slot, for drawing
   them some other way; `ThemeRegistry.gradientsOf(id)` any theme's.
+
+## Component styles
+
+A theme may restyle a kind of control with `components`: its corners, its
+outline and its colours. Sizes stay with density, and layout and behaviour
+with the design system. The built-in themes set none.
+
+```json
+"components": {
+  "button": {
+    "radius": 999,
+    "background": "#2A2148",
+    "primary": { "background": "#6B4BFF" }
+  }
+}
+```
+
+- A colour is `#RRGGBB`, `#RRGGBBAA` or a palette colour's name
+  (`"surfaceRaised"`), which then follows the theme's palette.
+- A key on the kind is for all its variants; one on a variant (`primary`,
+  `secondary`) wins for that variant.
+- A background the theme sets brings its own hover (its label's colour at 8%
+  over it), press (black at 20%) and label (black or white, whichever reads),
+  unless the theme sets those too.
+- What a theme leaves out is what the control draws without it, from the
+  palette.
+- A length is a number of pixels, clamped to its range: `radius` 0–999 (999
+  makes a pill), `borderWidth` 0–4. A control given its own `radius` keeps it.
+- `borderWidth: 0` takes the outline away at rest only: a focused field,
+  text area, spin box, search, combo box or icon button, a segmented
+  control with none chosen, and an invalid field, still draw one at least
+  `Theme.size.borderWidth` wide.
+- Installing warns where a label the theme sets, or a label on a background
+  it sets, is under 4.5:1 for text or 3:1 for an icon or a mark, at rest,
+  hovered or pressed. A translucent background is checked as it shows over
+  what it's drawn on: the palette's `background`, or the control's own
+  background for a chosen segment, a spin box's − and +, and a menu's hover.
+  Their labels are checked again when the theme changes that background,
+  even where it leaves the translucent colour itself alone.
+- A label the theme derives is checked on every background it shows on,
+  including one the theme left alone, such as a list's selected row.
+- Placeholders are checked too. They keep the palette's colour: a
+  background the theme sets doesn't pick one.
+- A background that holds an app's own content (a card's, a group box's, a
+  dialog's, a section's card) can't change that content's colour, which is
+  the palette's `text`: installing warns where that is under 4.5:1 on it.
+- Unknown controls and keys are ignored with a warning. A bad value fails an
+  install, and is dropped with a warning when an installed file loads, as in
+  the palette.
+
+Controls read their styles from `Theme.controls.<kind>`, such as
+`Theme.controls.button.secondary.background`. `ThemeStore::components()` and
+`ThemeRegistry.components` give what the current theme changes;
+`ThemeRegistry.componentsOf(id)` any theme's.
+
+### `button`
+
+| Key | On | Default (Primary / Secondary) |
+|---|---|---|
+| `radius` | `button` | `Theme.spacing.radiusXlarge` |
+| `borderWidth` | `button` | `Theme.size.borderWidth`; while active the outline is never thinner than that |
+| `borderActive` | `button` | `overlayOrange`: the outline while hovered, pressed or focused (active) |
+| `background` | `button`, `primary`, `secondary` | `primary` / `backgroundSecondary` |
+| `backgroundHover` | the same | `primaryHover` / `backgroundMuted` |
+| `backgroundPressed` | the same | `primaryPressed` / `background` |
+| `border` | the same | its `background` / `border` |
+| `text` | the same | `primaryForeground` / `text` |
+
+Where the theme's `primary` gradient paints Primary buttons, their
+`background`, `backgroundHover`, `backgroundPressed` and `border` don't show
+(installing warns when `primary` sets them); their label is `text` if set,
+else `primaryForeground`, and is checked on the gradient at 3:1, as the
+gradient's own label is. A disabled button keeps the palette's colours.
+
+### `iconButton`
+
+`LogosIconButton`; its variants are flat ones (`flat`, also
+`LogosCopyButton`, `LogosSearchToggle` and the ✕ and ⋯ buttons in other
+controls, but a page bar's, which are `navigation.pageBar`'s), `LogosPaginator` (`paginator`: its page cells, its page-size
+picker and its arrows) and `LogosInfoButton`
+(`info`).
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `iconButton`, `paginator` | `Theme.spacing.radiusPill` / `radiusLarge` |
+| `borderWidth` | `iconButton`, `paginator` | `Theme.size.borderWidth` |
+| `background` | `iconButton`, `paginator` | `backgroundButton` / `surfaceRecessed` (a page cell, the picker) |
+| `backgroundHover` | `iconButton` | `backgroundMuted`; also while focused |
+| `backgroundPressed` | `iconButton`, `paginator` | `background` / `pressed` |
+| `backgroundCurrent` | `paginator` | `surfaceContrast`: the current page's cell |
+| `border` | `iconButton`, `paginator`, `info` | `borderStrong` / `borderStrong` / `borderGlyph` (the ring) |
+| `borderActive` | `iconButton`, `paginator`, `info` | `overlayOrange`: the outline while hovered, pressed or focused / `overlayOrange`: the focus ring / `text`: the ring while hovered or open |
+| `text` | `paginator` | `textMuted`: the page numbers, the picker's text |
+| `textCurrent` | `paginator` | `backgroundBlack`: the current page's number |
+| `icon` | `iconButton`, `flat`, `paginator`, `info` | `textTertiary` / `textTertiary` / `text` (the arrows on the page, and the picker's chevron) / `textMuted` (the "i") |
+| `iconActive` | `flat`, `info` | `text`: a `LogosCopyButton`'s while hovered, pressed or focused / the "i" while hovered or open |
+
+An app's `iconColor` wins. Icons are checked at 3:1.
+
+### `toolButton`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall` |
+| `background` | transparent |
+| `backgroundHover` | `surface`; also while focused |
+| `backgroundPressed` | `pressed` |
+| `borderFocus` | `overlayOrange` |
+| `text` | `text` |
+
+### `field`
+
+`LogosTextField`; `LogosTextArea` (`textArea`) and `LogosSpinBox`
+(`spinBox`) are its variants. `LogosSearchBar` is `search`.
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `field` | `Theme.spacing.radiusSmall`; a spin box's buttons too |
+| `borderWidth` | `field` | `Theme.size.borderWidth` |
+| `background` | `field` | `backgroundSecondary` |
+| `border` | `field`, `textArea`, `spinBox` | `backgroundElevated` / `border` / `border` |
+| `borderFocus` | `field`, `textArea` | `overlayOrange` / `primary` |
+| `text` | `field` | `text`; a spin box's value |
+| `placeholder` | `field` | `textTertiary` |
+| `button` | `spinBox` | `surface`: the − and + buttons |
+| `buttonPressed` | `spinBox` | `pressed` |
+| `buttonText` | `spinBox` | `text`: the − and + |
+
+Invalid input keeps the palette's `error`.
+
+### `search`
+
+`LogosSearchBar`; a flat one (`flat`: `LogosSearchToggle` on a phone, a
+section's search) draws no background or border, so its text and icons are
+checked on the page. A page bar's open search on a phone is the bar: it
+takes `navigation.pageBar`'s colours instead. `LogosSearchBar`'s
+`textColor`, `placeholderTextColor` and `iconColor`, and
+`LogosSearchToggle`'s `iconColor`, `textColor`, `placeholderTextColor` and
+`searchIconColor`, win over these.
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `search` | `Theme.spacing.radiusLarge` |
+| `borderWidth` | `search` | `Theme.size.borderWidth` |
+| `background` | `search` | `background` |
+| `border` | `search` | `borderSubtle` |
+| `borderFocus` | `search` | `primary` |
+| `icon` | `search`, `flat` | `textSecondary`: the magnifier and the clear button |
+| `text` | `search`, `flat` | `text` |
+| `placeholder` | `search`, `flat` | `textTertiary` |
+
+### `combo`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall` |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `backgroundButton` |
+| `backgroundPressed` | `pressed` |
+| `border` | `border` |
+| `borderFocus` | `overlayOrange` |
+| `text` | `text`: the value and the chevron |
+| `placeholder` | `textTertiary` |
+
+A disabled combo box keeps the palette's colours.
+
+### `checkbox`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall`: the box and its focus ring |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `surface` |
+| `backgroundChecked` | `primary` |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `mark` | `primaryForeground`: the check mark, checked at 3:1 |
+| `text` | `text`: the label |
+
+### `radio`
+
+| Key | Default |
+|---|---|
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `surface` |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `mark` | `primary`: the dot, and the ring while checked |
+| `text` | `text`: the label |
+
+### `switch`
+
+`LogosSwitch`; its keys are in `Theme.controls.toggle`.
+
+| Key | Default |
+|---|---|
+| `radius` | 999: the track, the handle and the focus ring, each at most half its height |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `track` | `surface` |
+| `trackChecked` | `primary` |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `handle` | `text` |
+| `handleChecked` | `primaryForeground` |
+| `text` | `text`: the label |
+
+### `slider`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusTiny`: the track and its fill |
+| `track` | `backgroundSecondary` |
+| `fill` | `primary` |
+| `handle` | its `fill` |
+| `handlePressed` | `primaryPressed` |
+| `handleBorder` | `border` |
+| `borderFocus` | `overlayOrange`: the handle's outline while focused |
+
+### `progressBar`
+
+| Key | Default |
+|---|---|
+| `radius` | 999: at most half the bar's height |
+| `track` | `backgroundSecondary` |
+| `fill` | `primary` |
+
+Where the theme's `primary` gradient paints them, a switch's `trackChecked`
+and a slider's or progress bar's `fill` don't show (installing warns when it
+sets them; a slider's `handle` still takes its `fill`), and `handleChecked`
+is checked on the gradient at 3:1.
+
+### `segmented`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusPill`: the container and the chosen segment's pill |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `surfaceRecessed` |
+| `backgroundChecked` | `surface`: the pill |
+| `border` | `border` |
+| `borderFocus` | `focus` |
+| `text` | `textSubtle` |
+| `textChecked` | `text`: the chosen segment's label |
+| `textHover` | `text`: a hovered segment's, on the `background` |
+
+An app's colours (`activeColor`, `trackColorOn`, `fillColor`, `pillColor` and
+the like) win, and a disabled control keeps the palette's.
+
+### `tab`
+
+`LogosTabButton` and `LogosTabBar`.
+
+| Key | Default |
+|---|---|
+| `text` | `textTertiary`: a tab's label and icon |
+| `textChecked` | `primary`: the current tab's |
+| `indicator` | its `textChecked`: the bar's line under the current tab |
+| `track` | `borderHairline`: the bar's line under every tab |
+| `borderFocus` | `overlayOrange`: a focused tab's underline |
+
+### `listItem`
+
+`LogosItemDelegate` and `LogosListRow`.
+
+| Key | Default |
+|---|---|
+| `radius` | 0 |
+| `background` | transparent |
+| `backgroundHover` | `hover`; also while focused |
+| `backgroundPressed` | `pressed` |
+| `backgroundSelected` | `primary` at 18% |
+| `text` | `text`: the label, a row's title |
+| `textSecondary` | `textSecondary`: a row's subtitle, value, icon and chevron |
+| `textTertiary` | `textTertiary`: a row's caption |
+| `separator` | `borderSubtle`: the line under a row |
+
+A `background` the theme sets brings a `text` that reads on it, but not the
+other two, which keep their own colour and are checked. A destructive row
+keeps the palette's `error`.
+
+### `menu`
+
+`LogosMenu`, its `LogosMenuItem`s, and a `LogosComboBox`'s list.
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall`: the menu and its items |
+| `sheetRadius` | `Theme.spacing.radiusXlarge`: the top corners of a phone's bottom sheet |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `backgroundSecondary` |
+| `backgroundHover` | `surface`: a highlighted or focused item |
+| `border` | `border` |
+| `borderFocus` | `overlayOrange`: a focused item's outline |
+| `handle` | `borderStrong`: a sheet's drag handle |
+| `text` | `text` |
+
+### `table`
+
+`LogosTable`'s header and rows; its selection boxes are `checkbox`.
+
+| Key | Default |
+|---|---|
+| `headerBackground` | `backgroundInset` at 60%, over `backgroundButton`: the header's cells |
+| `headerText` | `textSecondary`, checked on the header's cells over `backgroundButton` |
+| `text` | `text`: a cell's |
+| `grid` | `borderTertiaryMuted`: the line between rows |
+| `backgroundPressed` | `pressed`: a row, under touch |
+| `backgroundSelected` | `primary` at 18%: a selected row, under touch |
+
+### `card`
+
+`LogosFrame`; its variants are `LogosGroupBox` (`groupBox`), `LogosTile`
+(`tile`) and `LogosStatCard` (`statCard`).
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `card`, `tile`, `statCard` | `Theme.spacing.radiusSmall` (also a group box's) / `radiusMedium` / `radiusLarge` |
+| `borderWidth` | `card` | `Theme.size.borderWidth`, for all four |
+| `background` | `card`, `groupBox`, `tile`, `statCard` | `surface` / transparent / `surface` / `surfaceRaised` |
+| `backgroundHover` | `tile`, `statCard` | `surfaceInteractiveHover`: a tile with artwork, an interactive stat card |
+| `backgroundPressed` | `tile`, `statCard` | `surfaceRaised` |
+| `border` | `card`, `groupBox`, `tile`, `statCard` | `border` / `border` / `borderSubtle` / transparent, which draws none |
+| `borderHover` | `tile` | `border` |
+| `borderPressed` | `tile` | `borderStrong` |
+| `text` | `groupBox`, `tile`, `statCard` | `textSecondary`: the title / `text`: the monogram / `text`: the value |
+| `textSecondary` | `statCard` | `textSecondary`: the label |
+| `textTertiary` | `statCard` | `textTertiary`: the caption |
+| `shadow` | `card`, `tile`, `statCard` | transparent: none |
+| `shadowBlur` | the same | 16: its blur, in pixels, 0–64 |
+| `shadowOffset` | the same | 4: how far down it falls, in pixels, 0–32 |
+
+A shadow draws its card's background in a layer, which costs a texture per
+card; the built-in themes have none. A stat card's severity keeps the
+palette's colours.
+
+### `dialog`
+
+`LogosDialog` (and `LogosWarningDialog`); `LogosDrawer` takes its
+`background`, `border` and `borderWidth`.
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusLarge` |
+| `sheetRadius` | `Theme.spacing.radiusXlarge`: the top corners of a phone's bottom sheet |
+| `borderWidth` | `Theme.size.borderWidth`; a full page has none |
+| `background` | `backgroundSecondary` |
+| `border` | `border` |
+| `scrim` | `scrim`: what covers the page behind it |
+| `handle` | `borderStrong`: a sheet's drag handle |
+| `separator` | `borderSubtle`: the line under a full page's title |
+| `text` | `text`: the title |
+| `textSecondary` | `textSecondary`: the message, kept like a list's |
+
+### `toolTip`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall` |
+| `background` | `backgroundSecondary`: the bubble and its tail |
+| `text` | `text` at 60% |
+
+### `navigation`
+
+`Logos.Layouts`' navigation: `LogosPageBar` (`pageBar`), `LogosPageHeader`,
+`LogosSections` (`sections`) and `LogosWizard`'s steps (`wizard`). Its keys
+are in `Theme.controls.navigation`.
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `navigation` | `Theme.spacing.radiusLarge`: a back button, and a section's row on a desktop |
+| `backgroundPressed` | `navigation` | `pressed`: a back button |
+| `background` | `pageBar` | `background` |
+| `divider` | `pageBar` | `borderSubtle`: the line under the bar |
+| `dividerActive` | `pageBar` | `primary`: the line while the bar is a search |
+| `icon` | `pageBar` | `textTertiary`: the back arrow, and the bar's 🔍, ✕ and ⋯ |
+| `text` | `pageBar` | `text`: the title, and a phone's search query |
+| `searchIcon` | `pageBar` | `textSecondary`: a phone's open search's magnifier |
+| `placeholder` | `pageBar` | `textTertiary`: a phone's open search's placeholder |
+| `backgroundSelected` | `sections` | `backgroundButton`: the current section on a desktop |
+| `text` | `sections`, `wizard` | `textTertiary`: a section's / a step's name |
+| `textSelected` | `sections` | `text`: the current section's |
+| `textHover` | `sections` | `text`: a hovered section's, on the page |
+| `card` | `sections` | `surfaceRaised`: the cards holding a phone's list and a section |
+| `cardRadius` | `sections` | `Theme.spacing.radiusXlarge` |
+| `step` | `wizard` | `border`: a step's bar ahead of the current one |
+| `stepDone` | `wizard` | `primary`: a step's bar up to the current one |
+| `textCurrent` | `wizard` | `text`: the current step's name |
+
+Where a view paints the theme's `background` gradient on its page, the page
+bar continues it; where the page stays solid, so does the bar, in its
+`background`. Its arrow and title are checked on both.
 
 ## Hosting themes
 
@@ -152,7 +544,11 @@ view->rootContext()->setContextProperty("themeManager", themes);
 - `themes->setDensity(density)` sizes every view's controls for `compact`,
   `comfortable` or `touch` and saves it in the same file; `""` goes back to
   the platform's default (comfortable, or touch on Android and iOS). Apps read
-  it as `Theme.density`; see the README.
+  it as `Theme.density`; see the README. For the host's own setting,
+  `themes->densityChoice()` is the saved one, `""` while it follows the
+  default, which is `themes->defaultDensity()`; `densityChoiceChanged()`
+  says when the choice changes, also where the size stays the same. In QML
+  they are the properties `densityChoice` and `defaultDensity`.
 
 `Logos::ThemeStore` holds the themes and the current one once per process.
 More directories can be added with `ThemeStore::instance()->addDirectory()`;
@@ -184,6 +580,8 @@ QObject::connect(store, &Logos::ThemeStore::paletteChanged, w, apply);
   already laid over the slot's palette colour, so paint with it alone. For
   `background`, pass the whole window, so what C++ paints lines up with QML.
   `gradients()` and `gradientsChanged()` as for the palette.
+- `components()` is what the current theme styles (`components(id)` any
+  theme's), and `componentsChanged()` fires as `paletteChanged()` does.
 
 ### One window from several views
 

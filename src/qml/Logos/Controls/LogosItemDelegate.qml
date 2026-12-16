@@ -17,7 +17,8 @@ import Logos.Controls
 //     }
 //
 // Public extension knobs:
-//     hoverColor / pressedColor / highlightColor   surface colors per state
+//     backgroundColor / hoverColor / pressedColor / highlightColor
+//                  surface colors per state; backgroundColor at rest
 //                  (hoverColor also used for keyboard visualFocus;
 //                   highlightColor is for highlighted/selected only)
 //     textColor                                    label color when enabled
@@ -31,11 +32,12 @@ import Logos.Controls
 ItemDelegate {
     id: root
 
-    property color hoverColor: Theme.palette.hover
-    property color pressedColor: Theme.palette.pressed
-    property color highlightColor: Theme.colors.getColor(Theme.palette.primary, 0.18)
-    property color textColor: Theme.palette.text
-    property real radius: 0
+    property color backgroundColor: Theme.controls.listItem.background
+    property color hoverColor: Theme.controls.listItem.backgroundHover
+    property color pressedColor: Theme.controls.listItem.backgroundPressed
+    property color highlightColor: Theme.controls.listItem.backgroundSelected
+    property color textColor: Theme.controls.listItem.text
+    property real radius: Theme.controls.listItem.radius
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias backgroundItem: bg
@@ -72,7 +74,7 @@ ItemDelegate {
                : (root.highlighted
                     ? root.highlightColor
                     : (root.hovered || root.visualFocus
-                        ? root.hoverColor : "transparent"))
+                        ? root.hoverColor : root.backgroundColor))
     }
 
     HoverHandler {

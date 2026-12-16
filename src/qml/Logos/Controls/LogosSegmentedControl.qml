@@ -23,9 +23,9 @@ import Logos.Controls
 //     count              the number of options (read-only)
 //     currentText        the chosen option's text (read-only)
 //     textAt(index)      an option's text
-//     pillColor          fill of the chosen segment (default Theme.palette.surface)
-//     containerColor     fill behind the segments (default Theme.palette.surfaceRecessed)
-//     borderColor        the container's outline (default Theme.palette.border)
+//     pillColor          fill of the chosen segment (default Theme.controls.segmented.backgroundChecked)
+//     containerColor     fill behind the segments (default Theme.controls.segmented.background)
+//     borderColor        the container's outline (default Theme.controls.segmented.border)
 //     animationDuration  the pill's slide, in ms (default 200)
 //
 // Keyboard: one Tab stop, and a click focuses it too, so the keys work after
@@ -67,9 +67,9 @@ Control {
 
     property var model: []
     property int currentIndex: 0
-    property color pillColor: Theme.palette.surface
-    property color containerColor: Theme.palette.surfaceRecessed
-    property color borderColor: Theme.palette.border
+    property color pillColor: Theme.controls.segmented.backgroundChecked
+    property color containerColor: Theme.controls.segmented.background
+    property color borderColor: Theme.controls.segmented.border
     property int animationDuration: 200
 
     readonly property int count: d.length
@@ -205,10 +205,13 @@ Control {
 
     background: Rectangle {
         id: container
-        radius: Theme.spacing.radiusPill
+        radius: Theme.controls.segmented.radius
         color: root.containerColor
-        border.width: Theme.size.borderWidth
-        border.color: root.visualFocus && root.currentIndex < 0 ? Theme.palette.focus
+        // With none chosen the outline is the focus ring, however thin the theme makes it.
+        border.width: root.visualFocus && root.currentIndex < 0
+                      ? Math.max(Theme.controls.segmented.borderWidth, Theme.size.borderWidth)
+                      : Theme.controls.segmented.borderWidth
+        border.color: root.visualFocus && root.currentIndex < 0 ? Theme.controls.segmented.borderFocus
                                                                 : root.borderColor
     }
 
@@ -224,10 +227,10 @@ Control {
             y: inset
             width: Math.max(0, d.segmentWidth - 2 * inset)
             height: Math.max(0, parent.height - 2 * inset)
-            radius: Theme.spacing.radiusPill
+            radius: Theme.controls.segmented.radius
             color: root.pillColor
             border.width: root.visualFocus ? Theme.size.focusWidth : 0
-            border.color: Theme.palette.focus
+            border.color: Theme.controls.segmented.borderFocus
 
             Behavior on x {
                 enabled: d.sliding && root.animationDuration > 0
@@ -297,8 +300,9 @@ Control {
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                     color: !segment.enabled ? Theme.palette.textMuted
-                         : segment.chosen || segment.hovered ? Theme.palette.text
-                         : Theme.palette.textSubtle
+                         : segment.chosen ? Theme.controls.segmented.textChecked
+                         : segment.hovered ? Theme.controls.segmented.textHover
+                         : Theme.controls.segmented.text
                 }
 
                 HoverHandler {

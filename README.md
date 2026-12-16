@@ -21,9 +21,9 @@ nix flake check              # CI: build + test
 | `Spacing.qml` | Spacing scale (`tiny:4` … `xxlarge:40`) and corner radii (`radiusSmall:4` … `radiusPill:999`) |
 | `Typography.qml` | Public Sans font loaders, weights, type sizes |
 | `Sizes.qml` | Shared size scale: control heights (`controlXSmall:24` … `controlXLarge:44`), icon sizes, `borderWidth`, `focusWidth`, `touchTarget` |
-| `ControlTokens.qml` | Each control's own dimensions (`Theme.controls.button.height`, `Theme.controls.toggle.trackWidth`, …), defaulting to the shared scale where a value is shared; density scales the tappable ones |
+| `ControlTokens.qml` | Each control's own dimensions (`Theme.controls.button.height`, `Theme.controls.toggle.trackWidth`, …), defaulting to the shared scale where a value is shared; density scales the tappable ones. For a kind of control a theme may style, its corners, outline and colours too (`Theme.controls.button.secondary.background`) |
 | `LayoutTokens.qml` | The `Logos.Layouts` types' dimensions (`Theme.layouts.pageBar.height`, `Theme.layouts.listDetail.desktopListWidth`, …) |
-| `ThemeStore`, `ThemeManager` (C++) | Installed `theme.json` files that recolour `Theme.palette` and may add gradients (`Theme.gradients`), from a directory the host chooses, and the density; only the host installs and switches. `ThemeManager::followViewWidth()` tells each view's engine its width. `ThemeRegistry` is QML's read-only view. See [docs/themes.md](docs/themes.md) |
+| `ThemeStore`, `ThemeManager` (C++) | Installed `theme.json` files that recolour `Theme.palette` and may add gradients (`Theme.gradients`) and component styles (`Theme.controls`), from a directory the host chooses, and the density; only the host installs and switches. `ThemeManager::followViewWidth()` tells each view's engine its width. `ThemeRegistry` is QML's read-only view. See [docs/themes.md](docs/themes.md) |
 
 ### `Logos.Controls` — themed components
 

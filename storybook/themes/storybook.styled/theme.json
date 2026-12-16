@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "storybook.styled",
+  "name": "Styles example",
+  "author": "Logos design system",
+  "mode": "dark",
+  "palette": {
+    "background": "#14102A",
+    "primary": "#6B4BFF",
+    "primaryHover": "#7D61FF",
+    "primaryPressed": "#5538E0"
+  },
+  "components": {
+    "button": {
+      "radius": 999,
+      "borderActive": "#FF5E8A",
+      "secondary": { "background": "#2A2148", "border": "#3A2F66" }
+    },
+    "iconButton": { "radius": 10, "background": "#2A2148", "border": "#3A2F66", "borderActive": "#FF5E8A" },
+    "toolButton": { "radius": 999, "backgroundHover": "#2A2148", "borderFocus": "#FF5E8A" },
+    "field": { "radius": 10, "background": "#1E1838", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
+    "search": { "radius": 999, "background": "#1E1838", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
+    "combo": { "radius": 10, "background": "#2A2148", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
+    "checkbox": { "radius": 6, "background": "#1E1838", "border": "#5A4C99", "borderFocus": "#FF5E8A" },
+    "radio": { "background": "#1E1838", "border": "#5A4C99", "borderFocus": "#FF5E8A" },
+    "switch": { "track": "#2A2148", "border": "#5A4C99", "borderFocus": "#FF5E8A" },
+    "slider": { "radius": 999, "track": "#2A2148", "handleBorder": "#FFFFFF", "borderFocus": "#FF5E8A" },
+    "progressBar": { "track": "#2A2148" },
+    "segmented": { "background": "#1E1838", "backgroundChecked": "#3A2F66", "border": "#3A2F66" },
+    "tab": { "textChecked": "#FF5E8A" },
+    "listItem": { "radius": 10, "backgroundHover": "#221B40", "backgroundSelected": "#2E2556" },
+    "menu": { "radius": 10, "background": "#1E1838", "border": "#3A2F66", "backgroundHover": "#2A2148" },
+    "table": { "headerBackground": "#1E1838", "grid": "#2A2148" },
+    "card": { "radius": 14, "background": "#1E1838", "border": "#3A2F66", "shadow": "#00000080", "shadowBlur": 24, "shadowOffset": 6 },
+    "dialog": { "radius": 18, "background": "#1E1838", "border": "#3A2F66" },
+    "toolTip": { "radius": 999, "background": "#3A2F66" },
+    "navigation": { "sections": { "backgroundSelected": "#2A2148", "card": "#1E1838" }, "wizard": { "stepDone": "#FF5E8A" } }
+  }
+}

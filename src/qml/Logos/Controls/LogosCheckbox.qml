@@ -5,10 +5,10 @@ import Logos.Theme
 import Logos.Controls
 
 // Public API (in addition to CheckBox's text / checked / checkState / clicked()):
-//     activeColor      Inner fill when checked      (default: Theme.palette.primary)
-//     boxColor         Inner fill when unchecked    (default: Theme.palette.surface)
-//     borderColor      Outer ring color             (default: Theme.palette.border)
-//     checkmarkColor   Checkmark stroke color       (default: Theme.palette.primaryForeground)
+//     activeColor      Inner fill when checked      (default: Theme.controls.checkbox.backgroundChecked)
+//     boxColor         Inner fill when unchecked    (default: Theme.controls.checkbox.background)
+//     borderColor      Outer ring color             (default: Theme.controls.checkbox.border)
+//     checkmarkColor   Checkmark stroke color       (default: Theme.controls.checkbox.mark)
 //
 // Read-only inspection aliases: indicatorItem, focusRingItem, labelItem.
 //
@@ -21,10 +21,10 @@ import Logos.Controls
 CheckBox {
     id: root
 
-    property color activeColor: Theme.palette.primary
-    property color boxColor: Theme.palette.surface
-    property color borderColor: Theme.palette.border
-    property color checkmarkColor: Theme.palette.primaryForeground
+    property color activeColor: Theme.controls.checkbox.backgroundChecked
+    property color boxColor: Theme.controls.checkbox.background
+    property color borderColor: Theme.controls.checkbox.border
+    property color checkmarkColor: Theme.controls.checkbox.mark
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias indicatorItem: box
@@ -62,10 +62,10 @@ CheckBox {
         Rectangle {
             id: focusRing
             anchors.fill: parent
-            radius: Theme.spacing.radiusSmall
+            radius: Theme.controls.checkbox.radius
             color: "transparent"
             border.width: root.visualFocus ? Theme.size.focusWidth : 0
-            border.color: Theme.palette.focus
+            border.color: Theme.controls.checkbox.borderFocus
         }
 
         Rectangle {
@@ -75,8 +75,8 @@ CheckBox {
             height: parent.height - Theme.spacing.tiny
             color: root.checked ? root.activeColor : root.boxColor
             border.color: root.borderColor
-            border.width: Theme.size.borderWidth
-            radius: Theme.spacing.radiusSmall
+            border.width: Theme.controls.checkbox.borderWidth
+            radius: Theme.controls.checkbox.radius
 
             Canvas {
                 id: checkmarkCanvas
@@ -112,7 +112,7 @@ CheckBox {
 
         text: root.text
         font: root.font
-        color: root.enabled ? Theme.palette.text : Theme.palette.textMuted
+        color: root.enabled ? Theme.controls.checkbox.text : Theme.palette.textMuted
         verticalAlignment: Text.AlignVCenter
         leftPadding: root.indicator ? root.indicator.width + root.spacing : 0
     }

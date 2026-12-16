@@ -26,6 +26,10 @@ import Logos.Icons
 //                      cleared some other way, or that must not be.
 //     flat             no border or fill of its own, for a search that is a
 //                      whole bar (LogosSearchToggle on a phone). Default false.
+//     textColor, placeholderTextColor, iconColor
+//                      the query, the placeholder, the magnifier and ✕
+//                      (default: Theme.controls.search, or search.flat when
+//                      flat)
 //
 // Read-only inspection aliases:
 //     textInput        the inner TextInput (cursor, selection, etc.)
@@ -63,6 +67,10 @@ Control {
     property string shortcutHint: ""
     property bool clearable: true
     property bool flat: false
+    property color textColor: flat ? Theme.controls.search.flat.text : Theme.controls.search.text
+    property color placeholderTextColor: flat ? Theme.controls.search.flat.placeholder
+                                              : Theme.controls.search.placeholder
+    property color iconColor: flat ? Theme.controls.search.flat.icon : Theme.controls.search.icon
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias textInput: field.textInput
@@ -96,12 +104,15 @@ Control {
 
     background: Rectangle {
         visible: !root.flat
-        color: Theme.palette.background
-        radius: Theme.spacing.radiusLarge
-        border.width: Theme.size.borderWidth
+        color: Theme.controls.search.background
+        radius: Theme.controls.search.radius
+        // A theme without outlines still shows focus.
+        border.width: field.textInput.activeFocus
+                      ? Math.max(Theme.controls.search.borderWidth, Theme.size.borderWidth)
+                      : Theme.controls.search.borderWidth
         border.color: field.textInput.activeFocus
-                      ? Theme.palette.primary
-                      : Theme.palette.borderSubtle
+                      ? Theme.controls.search.borderFocus
+                      : Theme.controls.search.border
     }
 
     contentItem: RowLayout {
@@ -127,7 +138,7 @@ Control {
                 anchors.fill: iconImg
                 source: iconImg
                 colorization: 1.0
-                colorizationColor: Theme.palette.textSecondary
+                colorizationColor: root.iconColor
             }
         }
 
@@ -138,6 +149,8 @@ Control {
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignVCenter
             background: Item {}
+            textColor: root.textColor
+            placeholderTextColor: root.placeholderTextColor
             placeholderText: "Search..."
             activeFocusOnTab: false
             textInput.activeFocusOnTab: false
@@ -152,7 +165,7 @@ Control {
             size: Theme.controls.search.clearButtonSize
             iconSize: Theme.controls.search.clearIconSize
             iconSource: LogosIcons.close
-            iconColor: Theme.palette.textSecondary
+            iconColor: root.iconColor
             focusPolicy: Qt.NoFocus
             activeFocusOnTab: false
             Accessible.name: qsTr("Clear search")

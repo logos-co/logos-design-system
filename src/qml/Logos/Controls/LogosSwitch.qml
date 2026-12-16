@@ -7,10 +7,10 @@ import Logos.Controls
 Switch {
     id: root
 
-    property color trackColorOn: Theme.palette.primary
-    property color trackColorOff: Theme.palette.surface
-    property color handleColor: Theme.palette.text
-    property color handleColorOn: Theme.palette.primaryForeground
+    property color trackColorOn: Theme.controls.toggle.trackChecked
+    property color trackColorOff: Theme.controls.toggle.track
+    property color handleColor: Theme.controls.toggle.handle
+    property color handleColorOn: Theme.controls.toggle.handleChecked
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias indicatorItem: track
@@ -43,32 +43,32 @@ Switch {
         Rectangle {
             id: focusRing
             anchors.fill: parent
-            radius: height / 2
+            radius: Math.min(height / 2, Theme.controls.toggle.radius)
             color: "transparent"
             border.width: root.visualFocus ? Theme.size.focusWidth : 0
-            border.color: Theme.palette.focus
+            border.color: Theme.controls.toggle.borderFocus
         }
 
         // The theme's "primary" gradient while on, unless the app chose
         // trackColorOn.
         LogosSurface {
             id: track
-            slot: root.enabled && root.checked && Qt.colorEqual(root.trackColorOn, Theme.palette.primary)
+            slot: root.enabled && root.checked && Qt.colorEqual(root.trackColorOn, Theme.controls.toggle.trackChecked)
                   ? "primary" : ""
             anchors.centerIn: parent
             width: Theme.controls.toggle.trackWidth
             height: Theme.controls.toggle.trackHeight
-            radius: height / 2
+            radius: Math.min(height / 2, Theme.controls.toggle.radius)
             color: root.checked ? root.trackColorOn : root.trackColorOff
-            border.color: Theme.palette.border
-            border.width: Theme.size.borderWidth
+            border.color: Theme.controls.toggle.border
+            border.width: Theme.controls.toggle.borderWidth
             Behavior on color { ColorAnimation { duration: 120 } }
 
             Rectangle {
                 id: handle
                 width: parent.height - Theme.spacing.tiny
                 height: width
-                radius: height / 2
+                radius: Math.min(height / 2, Theme.controls.toggle.radius)
                 color: root.checked ? root.handleColorOn : root.handleColor
                 x: root.checked
                    ? parent.width - width - Theme.spacing.tiny / 2
@@ -87,7 +87,7 @@ Switch {
         leftPadding: root.indicator.width + root.spacing
         verticalAlignment: Text.AlignVCenter
         text: root.text
-        color: root.enabled ? Theme.palette.text : Theme.palette.textMuted
+        color: root.enabled ? Theme.controls.toggle.text : Theme.palette.textMuted
     }
 
     LongPressToolTips {

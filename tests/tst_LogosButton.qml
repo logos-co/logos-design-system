@@ -441,6 +441,54 @@ TestCase {
         ThemeManager.setDensity("")
     }
 
+    // ----- a theme's component styles -----
+
+    // test.styled (tests/fixtures/themes) styles buttons: pill corners, a 2px
+    // outline, its own backgrounds and focus outline.
+    function test_a_theme_styles_the_button() {
+        verify(ThemeManager.select("test.styled"))
+        const s = Theme.controls.button.secondary
+        compare(btn.backgroundItem.radius, 999)
+        compare(btn.backgroundItem.border.width, 2)
+        compare(btn._backgroundColor(true, LogosButton.Variant.Secondary, false, false, false), s.background)
+        compare(btn.backgroundItem.color, Qt.color("#2A2148"))
+        compare(btn.backgroundItem.border.color, Qt.color("#123456"))
+        compare(btn.labelItem.color, s.text)
+        mouseMove(btn, btn.width / 2, btn.height / 2)
+        tryCompare(btn.backgroundItem, "color", s.backgroundHover)
+        compare(btn.backgroundItem.border.color, Qt.color("#FF5E8A"))
+        mousePress(btn, btn.width / 2, btn.height / 2)
+        tryCompare(btn.backgroundItem, "color", s.backgroundPressed)
+        mouseRelease(btn, btn.width / 2, btn.height / 2)
+
+        const p = createTemporaryObject(primaryButton, root)
+        compare(p.backgroundItem.color, Qt.color("#4B32C8"))
+        compare(p.labelItem.color, Qt.color("#FFFFFF"))
+        compare(p.backgroundItem.border.color, Qt.color("#4B32C8"))
+        // Disabled stays the palette's.
+        p.enabled = false
+        compare(p.backgroundItem.color, Theme.palette.backgroundMuted)
+        compare(p.labelItem.color, Theme.palette.textMuted)
+    }
+
+    // A theme without outlines still leaves the ring that shows focus.
+    function test_the_active_ring_stays_without_an_outline() {
+        verify(ThemeManager.select("test.outlineless"))
+        compare(btn.backgroundItem.border.width, 0)
+        btn.forceActiveFocus()
+        compare(btn.backgroundItem.border.width, Theme.size.borderWidth)
+        compare(btn.backgroundItem.border.color, Theme.controls.button.borderActive)
+        btn.focus = false
+    }
+
+    // A button given its own corners keeps them under a theme's.
+    function test_its_own_radius_wins_over_the_theme() {
+        verify(ThemeManager.select("test.styled"))
+        const p = createTemporaryObject(primaryButton, root, { radius: 4 })
+        compare(p.backgroundItem.radius, 4)
+        compare(btn.backgroundItem.radius, 999)
+    }
+
     // ----- a theme's gradients -----
 
     Component {
@@ -480,6 +528,20 @@ TestCase {
                                  rest.b * 0.92 + tint.b * 0.08, 1)
         verify(Math.abs(hovered.r - expected.r) <= 3 / 255 && Math.abs(hovered.g - expected.g) <= 3 / 255
                && Math.abs(hovered.b - expected.b) <= 3 / 255, hovered + " is not " + expected)
+    }
+
+    // A label the theme sets is the label over the gradient too, and hover
+    // tints with it.
+    function test_a_themes_label_over_the_gradient() {
+        verify(ThemeManager.select("test.gradient-label"))
+        const p = createTemporaryObject(primaryButton, root, { x: 10, y: 10 })
+        waitForRendering(p)
+        verify(p.backgroundItem.hasGradient)
+        const label = Qt.color("#3A0A1A")
+        compare(p.labelItem.color, label)
+        mouseMove(p, p.width / 2, p.height / 2)
+        tryVerify(() => Math.abs(p.backgroundItem.stateLayer.a - 0.08) < 0.01)
+        compare(p.backgroundItem.stateLayer, Qt.rgba(label.r, label.g, label.b, 0.08))
     }
 
     // Over the gradient, hover and press tint it; the focus ring stays.

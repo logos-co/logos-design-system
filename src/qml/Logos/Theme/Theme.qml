@@ -20,6 +20,8 @@ QtObject {
         spacing: theme.spacing
         density: theme.density
         touch: theme.touch
+        palette: theme.palette
+        components: theme._hasRegistry ? ThemeRegistry.components : ({})
     }
     readonly property LayoutTokens layouts: LayoutTokens { size: theme.size }
 

@@ -67,6 +67,36 @@ TestCase {
         compare(Theme.density, "comfortable")
     }
 
+    SignalSpy { id: choiceSpy; target: ThemeManager; signalName: "densityChoiceChanged" }
+
+    // A host's setting can tell a saved density from the platform's default,
+    // also where both are the same size.
+    function test_theChoiceSaysWhenItFollowsTheDefault() {
+        compare(ThemeManager.defaultDensity, "comfortable")
+        compare(ThemeManager.densityChoice, "")
+        choiceSpy.clear()
+        verify(ThemeManager.setDensity("comfortable"))
+        compare(Theme.density, "comfortable")
+        compare(ThemeManager.densityChoice, "comfortable")
+        compare(choiceSpy.count, 1)
+        verify(ThemeManager.setDensity("comfortable"))
+        compare(choiceSpy.count, 1, "the same choice again changes nothing")
+        verify(ThemeManager.setDensity(""))
+        compare(ThemeManager.densityChoice, "")
+        compare(choiceSpy.count, 2)
+        ThemeTestHelper.reloadWithSavedDensity("touch")
+        compare(ThemeManager.densityChoice, "touch")
+        compare(choiceSpy.count, 3)
+        ThemeTestHelper.reloadWithSavedDensity("huge")
+        compare(ThemeManager.densityChoice, "", "a hand-edited value isn't a choice")
+        compare(choiceSpy.count, 4)
+        // Read back too where the size is the default's.
+        ThemeTestHelper.reloadWithSavedDensity("comfortable")
+        compare(Theme.density, "comfortable")
+        compare(ThemeManager.densityChoice, "comfortable")
+        compare(choiceSpy.count, 5)
+    }
+
     function test_reachesOtherEngines() {
         ThemeManager.setDensity("touch")
         compare(ThemeTestHelper.fromOtherEngine("density"), "touch")

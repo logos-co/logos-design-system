@@ -141,7 +141,8 @@ int main(int argc, char* argv[])
     Logos::ThemeManager themeManager(
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/themes");
     engine.rootContext()->setContextProperty("themeManager", &themeManager);
-    // An example with gradients; the built-in themes have none.
+    // Examples with gradients and with component styles; the built-in themes
+    // have neither.
     Logos::ThemeStore::instance()->addDirectory(QStringLiteral(":/themes"));
 
     const QUrl url("qrc:/main.qml");

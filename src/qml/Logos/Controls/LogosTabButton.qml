@@ -9,13 +9,13 @@ import Logos.Controls
 //
 // Public API (in addition to TabButton's own text/checked):
 //     iconSource        URL of the leading icon (use this instead of icon.source)
-//     activeColor       text + icon color when checked   (default: Theme.palette.primary)
-//     inactiveColor     text + icon color when unchecked (default: Theme.palette.textTertiary)
+//     activeColor       text + icon color when checked   (default: Theme.controls.tab.textChecked)
+//     inactiveColor     text + icon color when unchecked (default: Theme.controls.tab.text)
 TabButton {
     id: root
 
-    property color activeColor: Theme.palette.primary
-    property color inactiveColor: Theme.palette.textTertiary
+    property color activeColor: Theme.controls.tab.textChecked
+    property color inactiveColor: Theme.controls.tab.text
     property url iconSource: ""
 
     // Exposed for inspection (e.g., from tests). Read-only.
@@ -54,7 +54,7 @@ TabButton {
             height: Theme.controls.tab.underlineHeight
             radius: height / 2
             color: root.visualFocus && !root.checked
-                   ? Theme.palette.overlayOrange
+                   ? Theme.controls.tab.borderFocus
                    : "transparent"
         }
     }

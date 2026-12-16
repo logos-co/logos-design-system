@@ -60,8 +60,8 @@ Dialog {
     property list<Item> rightActions
     property real preferredWidth: implicitWidth
     property bool fullPage: false
-    property color borderColor: Theme.palette.border
-    property color backgroundColor: Theme.palette.backgroundSecondary
+    property color borderColor: Theme.controls.dialog.border
+    property color backgroundColor: Theme.controls.dialog.background
 
     readonly property bool sheet: d.phone && !fullPage
     readonly property bool dragToClose: sheet && (closePolicy & Popup.CloseOnPressOutside) !== 0
@@ -214,7 +214,7 @@ Dialog {
 
     Overlay.modal: Rectangle {
         objectName: "modalScrim"
-        color: Theme.palette.scrim
+        color: Theme.controls.dialog.scrim
 
         Behavior on opacity { NumberAnimation { duration: 120 } }
     }
@@ -223,8 +223,8 @@ Dialog {
         id: bg
         color: root.backgroundColor
         border.color: root.borderColor
-        border.width: d.page ? 0 : Theme.size.borderWidth
-        radius: root.sheet ? Theme.spacing.radiusXlarge : d.page ? 0 : Theme.spacing.radiusLarge
+        border.width: d.page ? 0 : Theme.controls.dialog.borderWidth
+        radius: root.sheet ? Theme.controls.dialog.sheetRadius : d.page ? 0 : Theme.controls.dialog.radius
         // Only for a sheet: setting any corner's radius redraws the whole border.
         Binding on bottomLeftRadius { when: root.sheet; value: 0 }
         Binding on bottomRightRadius { when: root.sheet; value: 0 }
@@ -237,7 +237,7 @@ Dialog {
             width: Theme.controls.dialog.handleWidth
             height: Theme.controls.dialog.handleHeight
             radius: height / 2
-            color: Theme.palette.borderStrong
+            color: Theme.controls.dialog.handle
         }
 
         // The handle and the title drag it, not the body: a swipe there scrolls.
@@ -272,7 +272,7 @@ Dialog {
             y: root.header ? root.header.height : 0
             width: parent.width
             height: Theme.size.borderWidth
-            color: Theme.palette.borderSubtle
+            color: Theme.controls.dialog.separator
         }
 
         LogosIconButton {
@@ -293,7 +293,7 @@ Dialog {
         id: titleLabel
         text: root.title
         wrapMode: Text.Wrap
-        color: Theme.palette.text
+        color: Theme.controls.dialog.text
         font.pixelSize: Theme.typography.primaryText
         font.weight: Theme.typography.weightBold
         leftPadding: Theme.spacing.large
@@ -320,7 +320,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: root.message.length > 0
                 text: root.message
-                color: Theme.palette.textSecondary
+                color: Theme.controls.dialog.textSecondary
                 font.pixelSize: Theme.typography.secondaryText
                 wrapMode: Text.WordWrap
             }

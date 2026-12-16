@@ -60,6 +60,21 @@ public:
     // C++ and QML line up.
     QBrush brush(const QString& slot, const QRectF& area, const QColor& fallback) const;
 
+    // A theme's component styles (docs/themes.md), only what it changes:
+    // { kind: { key, variant: { key } } }, a colour as a QColor, a length as
+    // a number; every group it sets a colour in filled in. The rest is each
+    // control's default.
+    QVariantMap components(const QString& id) const;
+    QVariantMap components() const { return m_components; }
+    // The same for a theme as parseDocument() gives it.
+    static QVariantMap componentsOf(const QVariantMap& theme);
+    // What a theme may style, with each default: [{ kind, variant, key,
+    // type, min, max, default }]. A colour's default is a palette colour,
+    // "@key" or "#RRGGBBAA"; a length's a metric or a number.
+    static QVariantList componentDefaults();
+    // Mistakes in that table, for the tests: none.
+    static QStringList componentTableProblems();
+
     // Theme's sizes for C++ (QSS, widgets): "spacing.small", "size.controlLarge",
     // "typography.primaryText". Only those the same in every view: a phone's
     // titles and touch's badge text are QML's. 0 for an unknown token.
@@ -71,6 +86,8 @@ public:
     static QStringList densities();
     static QString defaultDensity();
     QString density() const;
+    // The saved choice, "" while it follows the platform's default.
+    QString densityChoice() const;
     // "" goes back to the platform's default. False for an unknown density.
     bool setDensity(const QString& density);
 
@@ -84,7 +101,9 @@ signals:
     void currentChanged();
     void paletteChanged();
     void gradientsChanged();
+    void componentsChanged();
     void densityChanged();
+    void densityChoiceChanged();
 
 private:
     ThemeStore();
@@ -98,6 +117,7 @@ private:
     QString m_density;   // "" = the platform's default
     QVariantMap m_palette;
     QVariantMap m_gradients;
+    QVariantMap m_components;
 };
 
 } // namespace Logos
