@@ -71,7 +71,7 @@ Control {
     property string pageInfoText: ""
     property var pageSizeOptions: []        // empty array hides the selector
     property string pageSizeLabel: "/ page"
-    property color iconColor: Theme.palette.text
+    property color iconColor: Theme.controls.iconButton.paginator.icon
 
     readonly property int pageCount: Math.max(
         1, Math.ceil(totalCount / Math.max(1, pageSize)))
@@ -405,9 +405,9 @@ Control {
             enabled: root.currentPage > 1
             background: Rectangle {
                 color: "transparent"
-                radius: Theme.spacing.radiusLarge
+                radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(firstBtn)
-                border.color: Theme.palette.overlayOrange
+                border.color: Theme.controls.iconButton.borderActive
             }
             onClicked: d.request(1)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }
@@ -429,9 +429,9 @@ Control {
             enabled: root.currentPage > 1
             background: Rectangle {
                 color: "transparent"
-                radius: Theme.spacing.radiusLarge
+                radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(prevBtn)
-                border.color: Theme.palette.overlayOrange
+                border.color: Theme.controls.iconButton.borderActive
             }
             onClicked: d.request(root.currentPage - 1)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }
@@ -530,9 +530,9 @@ Control {
             enabled: root.currentPage < root.pageCount
             background: Rectangle {
                 color: "transparent"
-                radius: Theme.spacing.radiusLarge
+                radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(nextBtn)
-                border.color: Theme.palette.overlayOrange
+                border.color: Theme.controls.iconButton.borderActive
             }
             onClicked: d.request(root.currentPage + 1)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }
@@ -554,9 +554,9 @@ Control {
             enabled: root.currentPage < root.pageCount
             background: Rectangle {
                 color: "transparent"
-                radius: Theme.spacing.radiusLarge
+                radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(lastBtn)
-                border.color: Theme.palette.overlayOrange
+                border.color: Theme.controls.iconButton.borderActive
             }
             onClicked: d.request(root.pageCount)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }

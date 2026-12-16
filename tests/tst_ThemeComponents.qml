@@ -74,7 +74,8 @@ TestCase {
             else if (d.default[0] === "@")
                 same(actual, read(d.kind, d.variant, d.default.slice(1)), at(d))
             else if (d.default[0] === "#")
-                same(actual, d.default, at(d))
+                same(actual, d.default.length === 9 ? "#" + d.default.slice(7) + d.default.slice(1, 7) : d.default,
+                     at(d))
             else
                 same(actual, palette[d.default], at(d))
         }
@@ -275,6 +276,59 @@ TestCase {
         const own = ThemeTestHelper.parse(doc({ button: { primary: { text: "#FFFF00" } } }, null, gradients))
         verify(hasWarning(own, "'components.button.primary.text' is hard to read on 'gradients.primary'"),
                own.warnings.join("; "))
+    }
+
+    // Each kind's labels follow a background it's given, as a button's do:
+    // a field's text, a search's text and icon, a combo's text and press.
+    function test_labels_follow_every_kinds_background() {
+        const c = ThemeTestHelper.componentsOf(doc({
+            field: { background: "#F0F0F0" }, search: { background: "#F0F0F0" },
+            combo: { background: "#F0F0F0" }, iconButton: { background: "#F0F0F0" }
+        }))
+        same(c.field.text, "#000000", "field text")
+        same(c.search.text, "#000000", "search text")
+        same(c.search.icon, "#000000", "search icon")
+        same(c.combo.text, "#000000", "combo text")
+        near(c.combo.backgroundPressed, "#C0C0C0", "combo press")
+        same(c.iconButton.icon, "#000000", "icon button icon")
+        near(c.iconButton.backgroundHover, "#DDDDDD", "icon button hover")
+        // Flat ones have no background to take, so keep their defaults.
+        verify(c.iconButton.flat === undefined)
+        // A variant takes a key set on its kind.
+        const k = ThemeTestHelper.componentsOf(doc({ iconButton: { iconActive: "#FF00FF", radius: 3 } }))
+        same(k.iconButton.flat.iconActive, "#FF00FF", "flat")
+        same(k.iconButton.info.iconActive, "#FF00FF", "info")
+        compare(k.iconButton.radius, 3)
+        compare(k.iconButton.paginator.radius, 3)
+    }
+
+    // Icons and marks need 3:1, text 4.5:1: #606060 on black is 3.3:1.
+    function test_icons_need_less_contrast_than_text() {
+        const r = ThemeTestHelper.parse(doc({ iconButton: { background: "#000000", icon: "#606060" },
+                                              field: { background: "#000000", text: "#606060" } }))
+        verify(!hasWarning(r, "'components.iconButton.icon' is hard"), r.warnings.join("; "))
+        verify(hasWarning(r, "'components.field.text' is hard to read on its background (3.3:1)"), r.warnings.join("; "))
+        // A label on the page is checked on it.
+        const page = ThemeTestHelper.parse(doc({ iconButton: { flat: { icon: "#202020" } } }, { background: "#000000" }))
+        verify(hasWarning(page, "'components.iconButton.flat.icon' is hard to read on the page (1.3:1)"),
+               page.warnings.join("; "))
+        // A hover the theme sets is checked against the label it keeps.
+        const hover = ThemeTestHelper.parse(doc({ toolButton: { backgroundHover: "#FFFFFF" } }))
+        verify(hasWarning(hover, "'components.toolButton.text' is hard to read on its background when hovered"),
+               hover.warnings.join("; "))
+    }
+
+    // A variant takes only its own keys; a kind, any of its groups'.
+    function test_keys_belong_to_their_group() {
+        const r = ThemeTestHelper.parse(doc({ field: { textArea: { background: "#000000" }, button: "#FFFFFF",
+                                                       radius: 5000 } }))
+        verify(hasWarning(r, "unknown key 'components.field.textArea.background' ignored"), r.warnings.join("; "))
+        verify(!hasWarning(r, "'components.field.button' is not"), r.warnings.join("; "))
+        verify(hasWarning(r, "'components.field.radius' 5000 is outside 0 to 999; clamped"), r.warnings.join("; "))
+        const c = ThemeTestHelper.componentsOf(doc({ field: { button: "#FFFFFF" } }))
+        same(c.field.spinBox.button, "#FFFFFF", "a spin box's buttons, from the kind")
+        const strict = ThemeTestHelper.parse(doc({ search: { radius: "round" } }), true)
+        compare(strict.errors[0], "'components.search.radius' is not a number")
     }
 
     property var componentsOnPaletteChange: null

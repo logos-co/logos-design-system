@@ -107,7 +107,7 @@ LogosAbstractButton {
         radius: width / 2
         color: "transparent"
         border.width: Theme.size.borderWidth
-        border.color: d.lit ? Theme.palette.text : Theme.palette.borderGlyph
+        border.color: d.lit ? Theme.controls.iconButton.info.borderActive : Theme.controls.iconButton.info.border
         Behavior on border.color { ColorAnimation { duration: 120 } }
     }
 
@@ -117,7 +117,7 @@ LogosAbstractButton {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         font.pixelSize: Theme.controls.infoButton.fontSize
-        color: d.lit ? Theme.palette.text : Theme.palette.textMuted
+        color: d.lit ? Theme.controls.iconButton.info.iconActive : Theme.controls.iconButton.info.icon
         Behavior on color { ColorAnimation { duration: 120 } }
     }
 

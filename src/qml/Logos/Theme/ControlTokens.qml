@@ -100,6 +100,15 @@ QtObject {
         readonly property int paddingX: 10
         readonly property int indicatorSize: tokens.size.iconMedium
         readonly property int popupGap: 2
+        readonly property real radius: d.style("combo", "", "radius", tokens.spacing.radiusSmall)
+        readonly property real borderWidth: d.style("combo", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("combo", "", "background", tokens.palette.backgroundButton)
+        readonly property color backgroundPressed: d.style("combo", "", "backgroundPressed", tokens.palette.pressed)
+        readonly property color border: d.style("combo", "", "border", tokens.palette.border)
+        readonly property color borderFocus: d.style("combo", "", "borderFocus", tokens.palette.overlayOrange)
+        // The value, and the chevron.
+        readonly property color text: d.style("combo", "", "text", tokens.palette.text)
+        readonly property color placeholder: d.style("combo", "", "placeholder", tokens.palette.textTertiary)
     }
 
     readonly property QtObject copyButton: QtObject {
@@ -117,19 +126,64 @@ QtObject {
         readonly property int dotSize: 8
     }
 
+    // LogosTextField; LogosTextArea and LogosSpinBox are its variants.
     readonly property QtObject field: QtObject {
         readonly property int width: 200
         readonly property int height: d.tappable(tokens.size.controlLarge)
         readonly property int paddingX: d.padding(tokens.spacing.medium)
+        readonly property real radius: d.style("field", "", "radius", tokens.spacing.radiusSmall)
+        readonly property real borderWidth: d.style("field", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("field", "", "background", tokens.palette.backgroundSecondary)
+        readonly property color border: d.style("field", "", "border", tokens.palette.backgroundElevated)
+        readonly property color borderFocus: d.style("field", "", "borderFocus", tokens.palette.overlayOrange)
+        readonly property color text: d.style("field", "", "text", tokens.palette.text)
+        readonly property color placeholder: d.style("field", "", "placeholder", tokens.palette.textTertiary)
+        readonly property QtObject textArea: QtObject {
+            readonly property color border: d.style("field", "textArea", "border", tokens.palette.border)
+            readonly property color borderFocus: d.style("field", "textArea", "borderFocus", tokens.palette.primary)
+        }
+        readonly property QtObject spinBox: QtObject {
+            readonly property color border: d.style("field", "spinBox", "border", tokens.palette.border)
+            // The − and + buttons.
+            readonly property color button: d.style("field", "spinBox", "button", tokens.palette.surface)
+            readonly property color buttonPressed: d.style("field", "spinBox", "buttonPressed", tokens.palette.pressed)
+        }
     }
 
     readonly property QtObject icon: QtObject {
         readonly property int size: tokens.size.iconMedium
     }
 
+    // LogosIconButton; flat ones, LogosPaginator's arrows and LogosInfoButton
+    // are its variants.
     readonly property QtObject iconButton: QtObject {
         readonly property int size: d.tappable(tokens.size.controlLarge)
         readonly property int iconSize: tokens.size.iconMedium
+        readonly property real radius: d.style("iconButton", "", "radius", tokens.spacing.radiusPill)
+        readonly property real borderWidth: d.style("iconButton", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("iconButton", "", "background", tokens.palette.backgroundButton)
+        readonly property color backgroundHover: d.style("iconButton", "", "backgroundHover", tokens.palette.backgroundMuted)
+        readonly property color backgroundPressed: d.style("iconButton", "", "backgroundPressed", tokens.palette.background)
+        readonly property color border: d.style("iconButton", "", "border", tokens.palette.borderStrong)
+        // The outline while hovered, pressed or focused; the arrows' focus ring.
+        readonly property color borderActive: d.style("iconButton", "", "borderActive", tokens.palette.overlayOrange)
+        readonly property color icon: d.style("iconButton", "", "icon", tokens.palette.textTertiary)
+        readonly property QtObject flat: QtObject {
+            readonly property color icon: d.style("iconButton", "flat", "icon", tokens.palette.textTertiary)
+            // LogosCopyButton's, while hovered, pressed or focused.
+            readonly property color iconActive: d.style("iconButton", "flat", "iconActive", tokens.palette.text)
+        }
+        readonly property QtObject paginator: QtObject {
+            readonly property real radius: d.style("iconButton", "paginator", "radius", tokens.spacing.radiusLarge)
+            readonly property color icon: d.style("iconButton", "paginator", "icon", tokens.palette.text)
+        }
+        // The ring and the "i"; active while hovered or open.
+        readonly property QtObject info: QtObject {
+            readonly property color border: d.style("iconButton", "info", "border", tokens.palette.borderGlyph)
+            readonly property color borderActive: d.style("iconButton", "info", "borderActive", tokens.palette.text)
+            readonly property color icon: d.style("iconButton", "info", "icon", tokens.palette.textMuted)
+            readonly property color iconActive: d.style("iconButton", "info", "iconActive", tokens.palette.text)
+        }
     }
 
     readonly property QtObject infoButton: QtObject {
@@ -204,6 +258,15 @@ QtObject {
         readonly property int clearButtonSize: tokens.size.iconMedium
         readonly property int clearIconSize: 14
         readonly property int hintHeight: 20
+        readonly property real radius: d.style("search", "", "radius", tokens.spacing.radiusLarge)
+        readonly property real borderWidth: d.style("search", "", "borderWidth", tokens.size.borderWidth)
+        readonly property color background: d.style("search", "", "background", tokens.palette.background)
+        readonly property color border: d.style("search", "", "border", tokens.palette.borderSubtle)
+        readonly property color borderFocus: d.style("search", "", "borderFocus", tokens.palette.primary)
+        // The magnifier and the clear button.
+        readonly property color icon: d.style("search", "", "icon", tokens.palette.textSecondary)
+        readonly property color text: d.style("search", "", "text", tokens.palette.text)
+        readonly property color placeholder: d.style("search", "", "placeholder", tokens.palette.textTertiary)
     }
 
     readonly property QtObject searchToggle: QtObject {
@@ -292,6 +355,12 @@ QtObject {
 
     readonly property QtObject toolButton: QtObject {
         readonly property int size: d.tappable(tokens.size.controlMedium)
+        readonly property real radius: d.style("toolButton", "", "radius", tokens.spacing.radiusSmall)
+        readonly property color background: d.style("toolButton", "", "background", "transparent")
+        readonly property color backgroundHover: d.style("toolButton", "", "backgroundHover", tokens.palette.surface)
+        readonly property color backgroundPressed: d.style("toolButton", "", "backgroundPressed", tokens.palette.pressed)
+        readonly property color borderFocus: d.style("toolButton", "", "borderFocus", tokens.palette.overlayOrange)
+        readonly property color text: d.style("toolButton", "", "text", tokens.palette.text)
     }
 
     readonly property QtObject toolSeparator: QtObject {

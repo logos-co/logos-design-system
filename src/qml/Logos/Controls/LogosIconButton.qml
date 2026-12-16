@@ -39,7 +39,7 @@ Control {
     id: root
 
     property url   iconSource: ""
-    property color iconColor: Theme.palette.textTertiary
+    property color iconColor: root.flat ? Theme.controls.iconButton.flat.icon : Theme.controls.iconButton.icon
     property int   size: Theme.controls.iconButton.size
     property int   iconSize: Theme.controls.iconButton.iconSize
     property bool  flat: false
@@ -63,10 +63,10 @@ Control {
             if (!enabled)
                 return Theme.palette.backgroundButton
             if (pressed)
-                return Theme.palette.background
+                return Theme.controls.iconButton.backgroundPressed
             if (hovered || focused)
-                return Theme.palette.backgroundMuted
-            return Theme.palette.backgroundButton
+                return Theme.controls.iconButton.backgroundHover
+            return Theme.controls.iconButton.background
         }
 
         function isActivateKey(key) {
@@ -120,9 +120,9 @@ Control {
         id: bg
         visible: !root.flat
         color: d.backgroundColor(root.enabled, root.pressed, root.hovered, root.activeFocus)
-        radius: Theme.spacing.radiusPill
-        border.color: root.isActive ? Theme.palette.overlayOrange : Theme.palette.borderStrong
-        border.width: Theme.size.borderWidth
+        radius: Theme.controls.iconButton.radius
+        border.color: root.isActive ? Theme.controls.iconButton.borderActive : Theme.controls.iconButton.border
+        border.width: Theme.controls.iconButton.borderWidth
         antialiasing: true
     }
 

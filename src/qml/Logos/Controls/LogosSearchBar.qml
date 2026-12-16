@@ -96,12 +96,12 @@ Control {
 
     background: Rectangle {
         visible: !root.flat
-        color: Theme.palette.background
-        radius: Theme.spacing.radiusLarge
-        border.width: Theme.size.borderWidth
+        color: Theme.controls.search.background
+        radius: Theme.controls.search.radius
+        border.width: Theme.controls.search.borderWidth
         border.color: field.textInput.activeFocus
-                      ? Theme.palette.primary
-                      : Theme.palette.borderSubtle
+                      ? Theme.controls.search.borderFocus
+                      : Theme.controls.search.border
     }
 
     contentItem: RowLayout {
@@ -127,7 +127,7 @@ Control {
                 anchors.fill: iconImg
                 source: iconImg
                 colorization: 1.0
-                colorizationColor: Theme.palette.textSecondary
+                colorizationColor: Theme.controls.search.icon
             }
         }
 
@@ -138,6 +138,8 @@ Control {
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignVCenter
             background: Item {}
+            textColor: Theme.controls.search.text
+            placeholderTextColor: Theme.controls.search.placeholder
             placeholderText: "Search..."
             activeFocusOnTab: false
             textInput.activeFocusOnTab: false
@@ -152,7 +154,7 @@ Control {
             size: Theme.controls.search.clearButtonSize
             iconSize: Theme.controls.search.clearIconSize
             iconSource: LogosIcons.close
-            iconColor: Theme.palette.textSecondary
+            iconColor: Theme.controls.search.icon
             focusPolicy: Qt.NoFocus
             activeFocusOnTab: false
             Accessible.name: qsTr("Clear search")

@@ -13,15 +13,15 @@ import Logos.Theme
 TextArea {
     id: root
 
-    property color borderColor: Theme.palette.border
-    property color backgroundColor: Theme.palette.backgroundSecondary
-    property color focusBorderColor: Theme.palette.primary
+    property color borderColor: Theme.controls.field.textArea.border
+    property color backgroundColor: Theme.controls.field.background
+    property color focusBorderColor: Theme.controls.field.textArea.borderFocus
 
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias backgroundItem: bg
 
-    color: Theme.palette.text
-    placeholderTextColor: Theme.palette.textTertiary
+    color: Theme.controls.field.text
+    placeholderTextColor: Theme.controls.field.placeholder
     font.family: Theme.typography.publicSans
     font.pixelSize: Theme.typography.primaryText
     selectByMouse: true
@@ -39,7 +39,7 @@ TextArea {
         id: bg
         color: root.backgroundColor
         border.color: root.activeFocus || root.visualFocus ? root.focusBorderColor : root.borderColor
-        border.width: Theme.size.borderWidth
-        radius: Theme.spacing.radiusSmall
+        border.width: Theme.controls.field.borderWidth
+        radius: Theme.controls.field.radius
     }
 }

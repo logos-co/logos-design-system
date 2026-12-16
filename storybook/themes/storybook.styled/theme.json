@@ -15,6 +15,11 @@
       "radius": 999,
       "borderActive": "#FF5E8A",
       "secondary": { "background": "#2A2148", "border": "#3A2F66" }
-    }
+    },
+    "iconButton": { "radius": 10, "background": "#2A2148", "border": "#3A2F66", "borderActive": "#FF5E8A" },
+    "toolButton": { "radius": 999, "backgroundHover": "#2A2148", "borderFocus": "#FF5E8A" },
+    "field": { "radius": 10, "background": "#1E1838", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
+    "search": { "radius": 999, "background": "#1E1838", "border": "#3A2F66", "borderFocus": "#FF5E8A" },
+    "combo": { "radius": 10, "background": "#2A2148", "border": "#3A2F66", "borderFocus": "#FF5E8A" }
   }
 }

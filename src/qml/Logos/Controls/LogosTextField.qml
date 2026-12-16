@@ -8,6 +8,8 @@ import Logos.Controls
 //
 // Public API:
 //     text, placeholderText, placeholderTextColor, echoMode, validator, readOnly
+//     textColor         (default Theme.controls.field.text; invalid input is
+//                       Theme.palette.error)
 //     suffix            a unit shown inside the field at its end, e.g. "TestToken"
 //                       ("" for none). The text and the placeholder stop
 //                       short of it, so they never run under it; a tap on it
@@ -31,7 +33,8 @@ Control {
     // --- Public API ---
     property alias text: input.text
     property string placeholderText: ""
-    property color placeholderTextColor: Theme.palette.textTertiary
+    property color textColor: Theme.controls.field.text
+    property color placeholderTextColor: Theme.controls.field.placeholder
     property int echoMode: TextInput.Normal
     property alias validator: input.validator
     property alias readOnly: input.readOnly
@@ -61,15 +64,15 @@ Control {
 
     background: Rectangle {
         id: bg
-        radius: Theme.spacing.radiusSmall
-        color: Theme.palette.backgroundSecondary
-        border.width: Theme.size.borderWidth
+        radius: Theme.controls.field.radius
+        color: Theme.controls.field.background
+        border.width: Theme.controls.field.borderWidth
         border.color: {
             if (input.validator && input.text.length > 0 && !input.acceptableInput)
                 return Theme.palette.error
             if (input.activeFocus)
-                return Theme.palette.overlayOrange
-            return Theme.palette.backgroundElevated
+                return Theme.controls.field.borderFocus
+            return Theme.controls.field.border
         }
     }
 
@@ -110,7 +113,7 @@ Control {
             verticalAlignment: Text.AlignVCenter
             font.family: Theme.typography.publicSans
             font.pixelSize: Theme.typography.secondaryText
-            color: input.validator && input.text.length > 0 && !input.acceptableInput ? Theme.palette.error : Theme.palette.text
+            color: input.validator && input.text.length > 0 && !input.acceptableInput ? Theme.palette.error : root.textColor
             echoMode: root.echoMode
             enabled: root.enabled
             activeFocusOnTab: true

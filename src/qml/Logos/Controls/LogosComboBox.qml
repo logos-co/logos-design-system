@@ -46,7 +46,7 @@ ComboBox {
     id: root
 
     property string placeholderText: ""
-    property color textColor: Theme.palette.text
+    property color textColor: Theme.controls.combo.text
     property color indicatorColor: textColor
     // How far the dropdown may outgrow the control to fit its entries.
     property real maxPopupWidthFactor: 3
@@ -156,7 +156,7 @@ ComboBox {
                ? Theme.palette.textMuted
                : (root.displayText.length > 0
                   ? root.textColor
-                  : Theme.palette.textTertiary)
+                  : Theme.controls.combo.placeholder)
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
@@ -192,12 +192,12 @@ ComboBox {
         id: bg
 
         color: root.enabled
-               ? (root.pressed ? Theme.palette.pressed : Theme.palette.backgroundButton)
+               ? (root.pressed ? Theme.controls.combo.backgroundPressed : Theme.controls.combo.background)
                : Theme.palette.backgroundSecondary
-        radius: Theme.spacing.radiusSmall
-        border.color: root.visualFocus ? Theme.palette.overlayOrange
-                     : (root.enabled ? Theme.palette.border : Theme.palette.borderSubtle)
-        border.width: Theme.size.borderWidth
+        radius: Theme.controls.combo.radius
+        border.color: root.visualFocus ? Theme.controls.combo.borderFocus
+                     : (root.enabled ? Theme.controls.combo.border : Theme.palette.borderSubtle)
+        border.width: Theme.controls.combo.borderWidth
     }
 
     popup: Popup {

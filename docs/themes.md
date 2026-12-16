@@ -184,6 +184,88 @@ Where the theme's `primary` gradient paints Primary buttons, their
 else `primaryForeground`, and is checked on the gradient at 3:1, as the
 gradient's own label is. A disabled button keeps the palette's colours.
 
+### `iconButton`
+
+`LogosIconButton`; its variants are flat ones (`flat`, also
+`LogosCopyButton`, `LogosSearchToggle` and the ✕ and ⋯ buttons in other
+controls), `LogosPaginator`'s arrows (`paginator`) and `LogosInfoButton`
+(`info`).
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `iconButton`, `paginator` | `Theme.spacing.radiusPill` / `radiusLarge` (the arrows' focus ring) |
+| `borderWidth` | `iconButton` | `Theme.size.borderWidth` |
+| `background` | `iconButton` | `backgroundButton` |
+| `backgroundHover` | `iconButton` | `backgroundMuted`; also while focused |
+| `backgroundPressed` | `iconButton` | `background` |
+| `border` | `iconButton`, `info` | `borderStrong` / `borderGlyph` (the ring) |
+| `borderActive` | `iconButton`, `info` | `overlayOrange`: the outline while hovered, pressed or focused, and the arrows' focus ring / `text`: the ring while hovered or open |
+| `icon` | `iconButton`, `flat`, `paginator`, `info` | `textTertiary` / `textTertiary` / `text` / `textMuted` (the "i") |
+| `iconActive` | `flat`, `info` | `text`: a `LogosCopyButton`'s while hovered, pressed or focused / the "i" while hovered or open |
+
+An app's `iconColor` wins. Icons are checked at 3:1.
+
+### `toolButton`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall` |
+| `background` | transparent |
+| `backgroundHover` | `surface`; also while focused |
+| `backgroundPressed` | `pressed` |
+| `borderFocus` | `overlayOrange` |
+| `text` | `text` |
+
+### `field`
+
+`LogosTextField`; `LogosTextArea` (`textArea`) and `LogosSpinBox`
+(`spinBox`) are its variants. `LogosSearchBar` is `search`.
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `field` | `Theme.spacing.radiusSmall`; a spin box's buttons too |
+| `borderWidth` | `field` | `Theme.size.borderWidth` |
+| `background` | `field` | `backgroundSecondary` |
+| `border` | `field`, `textArea`, `spinBox` | `backgroundElevated` / `border` / `border` |
+| `borderFocus` | `field`, `textArea` | `overlayOrange` / `primary` |
+| `text` | `field` | `text`; a spin box's value and its − and + |
+| `placeholder` | `field` | `textTertiary` |
+| `button` | `spinBox` | `surface`: the − and + buttons |
+| `buttonPressed` | `spinBox` | `pressed` |
+
+Invalid input keeps the palette's `error`.
+
+### `search`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusLarge` |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `background` |
+| `border` | `borderSubtle` |
+| `borderFocus` | `primary` |
+| `icon` | `textSecondary`: the magnifier and the clear button |
+| `text` | `text` |
+| `placeholder` | `textTertiary` |
+
+A flat search bar (`LogosSearchToggle` on a phone) draws no background or
+border.
+
+### `combo`
+
+| Key | Default |
+|---|---|
+| `radius` | `Theme.spacing.radiusSmall` |
+| `borderWidth` | `Theme.size.borderWidth` |
+| `background` | `backgroundButton` |
+| `backgroundPressed` | `pressed` |
+| `border` | `border` |
+| `borderFocus` | `overlayOrange` |
+| `text` | `text`: the value and the chevron |
+| `placeholder` | `textTertiary` |
+
+A disabled combo box keeps the palette's colours.
+
 ## Hosting themes
 
 Themes are the host's business; QML can read them but not change them. The
