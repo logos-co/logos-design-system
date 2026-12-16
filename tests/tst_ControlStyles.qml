@@ -3,6 +3,7 @@ import QtTest
 
 import Logos.Theme
 import Logos.Controls
+import Logos.Layouts
 import LogosTests
 
 // Each styled control draws with its kind's keys (docs/themes.md, Component
@@ -618,5 +619,89 @@ TestCase {
         compare(tip.backgroundItem.radius, t.radius)
         same(tip.tailItem.color, t.background, "tail")
         same(tip.labelItem.color, t.text, "text")
+    }
+
+    Component { id: pageBarComp; LogosPageBar { width: 390; title: "Packages"; canGoBack: true; searchEnabled: true } }
+    Component { id: pageHeaderComp; LogosPageHeader { width: 600; title: "Packages"; canGoBack: true } }
+    Component {
+        id: sectionsComp
+        LogosSections {
+            height: 480
+            title: "Settings"
+            sections: [{ title: "Dashboard" }, { title: "Apps" }]
+            Rectangle {}
+            Rectangle {}
+        }
+    }
+    Component {
+        id: wizardComp
+        LogosWizard {
+            width: 800; height: 500
+            title: "Set up"
+            steps: ["Setup", "Network", "Keys"]
+            Rectangle {}
+            Rectangle {}
+            Rectangle {}
+        }
+    }
+
+    function test_page_bar() {
+        const t = Theme.controls.navigation.pageBar
+        const b = make(pageBarComp)
+        same(b.background.color, t.background, "background")
+        compare(b.background.slot, "background", "a page's gradient would still paint it")
+        same(b.dividerItem.color, t.divider, "divider")
+        same(b.backIconItem.color, t.icon, "back arrow")
+        mouseClick(b.searchItem.openButtonItem)
+        same(b.dividerItem.color, t.dividerActive, "searching")
+        mouseClick(b.searchItem.closeButtonItem)
+    }
+
+    function test_page_header() {
+        const t = Theme.controls.navigation
+        const h = make(pageHeaderComp)
+        const back = h.backButtonItem.background
+        compare(back.radius, t.radius)
+        mousePress(h.backButtonItem)
+        same(back.color, t.backgroundPressed, "pressed")
+        mouseRelease(h.backButtonItem)
+    }
+
+    function test_sections() {
+        const t = Theme.controls.navigation
+        const desktop = make(sectionsComp, { width: 900 })
+        tryVerify(() => desktop.listItem.itemAtIndex(1) !== null)
+        const current = desktop.listItem.itemAtIndex(0), other = desktop.listItem.itemAtIndex(1)
+        compare(current.radius, t.radius)
+        same(current.highlightColor, t.sections.backgroundSelected, "selected")
+        same(current.textColor, t.sections.textSelected, "selected text")
+        same(other.textColor, t.sections.text, "text")
+        same(desktop.sectionItem.color, t.sections.card, "section card")
+        compare(desktop.sectionItem.radius, t.sections.cardRadius)
+        const phone = make(sectionsComp, { width: 390 })
+        const listCard = phone.phoneListItem.contentChildren[0]
+        same(listCard.color, t.sections.card, "phone list card")
+        compare(listCard.radius, t.sections.cardRadius)
+        phone.currentIndex = 1
+        tryVerify(() => phone.backRowItem.visible)
+        const back = phone.backRowItem.background
+        compare(back.radius, t.radius)
+        mousePress(phone.backRowItem)
+        same(back.color, t.backgroundPressed, "back pressed")
+        mouseRelease(phone.backRowItem)
+    }
+
+    function test_wizard_steps() {
+        const t = Theme.controls.navigation.wizard
+        const w = make(wizardComp)
+        w.currentIndex = 1
+        const steps = []
+        for (let i = 0; i < 3; ++i)
+            steps.push(findAll(w.railItem, c => c.objectName === "railStep" + i)[0])
+        same(steps[0].children[0].color, t.stepDone, "done")
+        same(steps[1].children[0].color, t.stepDone, "current")
+        same(steps[2].children[0].color, t.step, "ahead")
+        same(steps[1].children[1].color, t.textCurrent, "current label")
+        same(steps[2].children[1].color, t.text, "label")
     }
 }

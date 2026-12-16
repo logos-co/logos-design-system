@@ -459,6 +459,33 @@ palette's colours.
 | `background` | `backgroundSecondary`: the bubble and its tail |
 | `text` | `text` at 60% |
 
+### `navigation`
+
+`Logos.Layouts`' navigation: `LogosPageBar` (`pageBar`), `LogosPageHeader`,
+`LogosSections` (`sections`) and `LogosWizard`'s steps (`wizard`). Its keys
+are in `Theme.controls.navigation`.
+
+| Key | On | Default |
+|---|---|---|
+| `radius` | `navigation` | `Theme.spacing.radiusLarge`: a back button, and a section's row on a desktop |
+| `backgroundPressed` | `navigation` | `pressed`: a back button |
+| `background` | `pageBar` | `background` |
+| `divider` | `pageBar` | `borderSubtle`: the line under the bar |
+| `dividerActive` | `pageBar` | `primary`: the line while the bar is a search |
+| `icon` | `pageBar` | `textTertiary`: the back arrow |
+| `backgroundSelected` | `sections` | `backgroundButton`: the current section on a desktop |
+| `text` | `sections`, `wizard` | `textTertiary`: a section's / a step's name |
+| `textSelected` | `sections` | `text`: the current or a hovered section's |
+| `card` | `sections` | `surfaceRaised`: the cards holding a phone's list and a section |
+| `cardRadius` | `sections` | `Theme.spacing.radiusXlarge` |
+| `step` | `wizard` | `border`: a step's bar ahead of the current one |
+| `stepDone` | `wizard` | `primary`: a step's bar up to the current one |
+| `textCurrent` | `wizard` | `text`: the current step's name |
+
+Where the theme's `background` gradient paints the page, it paints the page
+bar too: its `background` doesn't show (installing warns), and its arrow is
+checked on the gradient.
+
 ## Hosting themes
 
 Themes are the host's business; QML can read them but not change them. The

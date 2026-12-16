@@ -265,7 +265,8 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: Theme.layouts.wizard.railHeight
                             radius: height / 2
-                            color: railStep.index <= root.currentIndex ? Theme.palette.primary : Theme.palette.border
+                            color: railStep.index <= root.currentIndex ? Theme.controls.navigation.wizard.stepDone
+                                                                       : Theme.controls.navigation.wizard.step
                         }
                         LogosText {
                             visible: !root.phone
@@ -274,7 +275,8 @@ Item {
                             elide: Text.ElideRight
                             font.pixelSize: Theme.layouts.wizard.railLabelText
                             font.weight: railStep.current ? Theme.typography.weightBold : Theme.typography.weightRegular
-                            color: railStep.current ? Theme.palette.text : Theme.palette.textTertiary
+                            color: railStep.current ? Theme.controls.navigation.wizard.textCurrent
+                                                    : Theme.controls.navigation.wizard.text
                         }
                     }
                 }

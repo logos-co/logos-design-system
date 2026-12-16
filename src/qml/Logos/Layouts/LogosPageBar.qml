@@ -80,7 +80,7 @@ Control {
     background: LogosSurface {
         slot: "background"
         followsPage: true
-        color: Theme.palette.background
+        color: Theme.controls.navigation.pageBar.background
 
         Rectangle {
             id: divider
@@ -88,7 +88,8 @@ Control {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: Theme.size.borderWidth
-            color: d.searching ? Theme.palette.primary : Theme.palette.borderSubtle
+            color: d.searching ? Theme.controls.navigation.pageBar.dividerActive
+                               : Theme.controls.navigation.pageBar.divider
         }
     }
 
@@ -113,7 +114,7 @@ Control {
                     width: Theme.size.iconXSmall
                     height: Theme.size.iconXSmall
                     source: LogosIcons.back
-                    color: Theme.palette.textTertiary
+                    color: Theme.controls.navigation.pageBar.icon
                 }
             }
         }

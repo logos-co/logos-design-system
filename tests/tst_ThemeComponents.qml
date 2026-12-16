@@ -408,6 +408,20 @@ TestCase {
         near(shadow.card.statCard.shadow, Qt.rgba(0, 0, 0, 0x66 / 255), "and its colour")
     }
 
+    // The page bar follows the page: under a background gradient, a colour
+    // of its own doesn't show, and its back arrow is checked on the gradient.
+    function test_the_background_gradient_paints_the_page_bar() {
+        const gradients = { background: { type: "linear", stops: [[0, "#FFFFFF"], [1, "#F0F0F0"]] } }
+        const r = ThemeTestHelper.parse(doc({ navigation: { pageBar: { background: "#202020", icon: "#FFFFFF" } } },
+                                            null, gradients))
+        verify(hasWarning(r, "'components.navigation.pageBar.background' doesn't show: 'gradients.background' paints it"),
+               r.warnings.join("; "))
+        verify(hasWarning(r, "'components.navigation.pageBar.icon' is hard to read on 'gradients.background'"),
+               r.warnings.join("; "))
+        const flat = ThemeTestHelper.componentsOf(doc({ navigation: { pageBar: { background: "#F0F0F0" } } }))
+        same(flat.navigation.pageBar.icon, "#000000", "an arrow for the bar")
+    }
+
     property var componentsOnPaletteChange: null
     Connections {
         target: ThemeRegistry

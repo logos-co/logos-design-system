@@ -33,6 +33,7 @@
     "table": { "headerBackground": "#1E1838", "grid": "#2A2148" },
     "card": { "radius": 14, "background": "#1E1838", "border": "#3A2F66", "shadow": "#00000080", "shadowBlur": 24, "shadowOffset": 6 },
     "dialog": { "radius": 18, "background": "#1E1838", "border": "#3A2F66" },
-    "toolTip": { "radius": 999, "background": "#3A2F66" }
+    "toolTip": { "radius": 999, "background": "#3A2F66" },
+    "navigation": { "sections": { "backgroundSelected": "#2A2148", "card": "#1E1838" }, "wizard": { "stepDone": "#FF5E8A" } }
   }
 }

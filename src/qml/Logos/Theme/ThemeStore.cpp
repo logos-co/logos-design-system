@@ -774,6 +774,21 @@ const std::vector<StyleGroup>& styleGroups()
         { "toolTip", "",
           { corners("spacing.radiusSmall"), colour("background", "backgroundSecondary"), colour("text", "text:0.6") },
           { { "text", "background", kText } } },
+
+        { "navigation", "", { corners("spacing.radiusLarge"), colour("backgroundPressed", "pressed") } },
+        { "navigation", "pageBar",
+          { colour("background", "background"), colour("divider", "borderSubtle"),
+            colour("dividerActive", "primary"), colour("icon", "textTertiary") },
+          { { "icon", "background", kMark } }, "background", { "background" } },
+        { "navigation", "sections",
+          { colour("backgroundSelected", "backgroundButton"), colour("text", "textTertiary"),
+            colour("textSelected", "text"), colour("card", "surfaceRaised"),
+            length("cardRadius", "spacing.radiusXlarge", 999) },
+          { { "textSelected", "backgroundSelected", kText }, { "text", "", kText } } },
+        { "navigation", "wizard",
+          { colour("step", "border"), colour("stepDone", "primary"), colour("text", "textTertiary"),
+            colour("textCurrent", "text") },
+          { { "text", "", kText }, { "textCurrent", "", kText } } },
     };
     return groups;
 }

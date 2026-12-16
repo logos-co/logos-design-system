@@ -141,8 +141,8 @@ Item {
             onClicked: root.backRequested()
 
             background: Rectangle {
-                radius: Theme.spacing.radiusLarge
-                color: titleButton.pressed ? Theme.palette.pressed : "transparent"
+                radius: Theme.controls.navigation.radius
+                color: titleButton.pressed ? Theme.controls.navigation.backgroundPressed : "transparent"
             }
             contentItem: RowLayout {
                 id: titleRow

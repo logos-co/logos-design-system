@@ -320,6 +320,40 @@ QtObject {
         readonly property int paddingX: d.padding(tokens.spacing.medium)
     }
 
+    // Logos.Layouts' navigation: LogosPageBar, LogosPageHeader, LogosSections
+    // and LogosWizard's steps.
+    readonly property QtObject navigation: QtObject {
+        // A back button's, and a section's row on a desktop.
+        readonly property real radius: d.style("navigation", "", "radius", tokens.spacing.radiusLarge)
+        // A back button's.
+        readonly property color backgroundPressed: d.style("navigation", "", "backgroundPressed", tokens.palette.pressed)
+        readonly property QtObject pageBar: QtObject {
+            readonly property color background: d.style("navigation", "pageBar", "background", tokens.palette.background)
+            // The line under it, and while it's searching.
+            readonly property color divider: d.style("navigation", "pageBar", "divider", tokens.palette.borderSubtle)
+            readonly property color dividerActive: d.style("navigation", "pageBar", "dividerActive", tokens.palette.primary)
+            // The back arrow.
+            readonly property color icon: d.style("navigation", "pageBar", "icon", tokens.palette.textTertiary)
+        }
+        readonly property QtObject sections: QtObject {
+            // A desktop's list of sections.
+            readonly property color backgroundSelected: d.style("navigation", "sections", "backgroundSelected", tokens.palette.backgroundButton)
+            readonly property color text: d.style("navigation", "sections", "text", tokens.palette.textTertiary)
+            // The current section's, and a hovered one's.
+            readonly property color textSelected: d.style("navigation", "sections", "textSelected", tokens.palette.text)
+            // The cards holding a phone's list and a section.
+            readonly property color card: d.style("navigation", "sections", "card", tokens.palette.surfaceRaised)
+            readonly property real cardRadius: d.style("navigation", "sections", "cardRadius", tokens.spacing.radiusXlarge)
+        }
+        readonly property QtObject wizard: QtObject {
+            // A step's bar ahead of the current one; up to it, stepDone.
+            readonly property color step: d.style("navigation", "wizard", "step", tokens.palette.border)
+            readonly property color stepDone: d.style("navigation", "wizard", "stepDone", tokens.palette.primary)
+            readonly property color text: d.style("navigation", "wizard", "text", tokens.palette.textTertiary)
+            readonly property color textCurrent: d.style("navigation", "wizard", "textCurrent", tokens.palette.text)
+        }
+    }
+
     readonly property QtObject notice: QtObject {
         readonly property int iconPlateSize: 28
         readonly property int iconSize: tokens.size.iconSmall

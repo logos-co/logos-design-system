@@ -141,86 +141,109 @@
    "handle": "#EBBED5",
    "text": "#F2CBF2"
   },
-  "progressBar": {
+  "navigation": {
    "radius": 124,
-   "track": "#00E52C",
-   "fill": "#07F249"
+   "backgroundPressed": "#00E52C",
+   "pageBar": {
+    "background": "#07F249",
+    "divider": "#0EFF66",
+    "dividerActive": "#150C83",
+    "icon": "#1C19A0"
+   },
+   "sections": {
+    "backgroundSelected": "#2326BD",
+    "text": "#2A33DA",
+    "textSelected": "#3140F7",
+    "card": "#384D14",
+    "cardRadius": 134
+   },
+   "wizard": {
+    "step": "#46674E",
+    "stepDone": "#4D746B",
+    "text": "#548188",
+    "textCurrent": "#5B8EA5"
+   }
+  },
+  "progressBar": {
+   "radius": 139,
+   "track": "#69A8DF",
+   "fill": "#70B5FC"
   },
   "radio": {
    "borderWidth": 0,
-   "background": "#150C83",
-   "border": "#1C19A0",
-   "borderFocus": "#2326BD",
-   "mark": "#2A33DA",
-   "text": "#3140F7"
+   "background": "#7ECF36",
+   "border": "#85DC53",
+   "borderFocus": "#8CE970",
+   "mark": "#93F68D",
+   "text": "#9A03AA"
   },
   "search": {
-   "radius": 133,
+   "radius": 148,
    "borderWidth": 2,
-   "background": "#46674E",
-   "border": "#4D746B",
-   "borderFocus": "#548188",
-   "icon": "#5B8EA5",
-   "text": "#629BC2",
-   "placeholder": "#69A8DF"
+   "background": "#AF2A01",
+   "border": "#B6371E",
+   "borderFocus": "#BD443B",
+   "icon": "#C45158",
+   "text": "#CB5E75",
+   "placeholder": "#D26B92"
   },
   "segmented": {
-   "radius": 141,
+   "radius": 156,
    "borderWidth": 3,
-   "background": "#7ECF36",
-   "backgroundChecked": "#85DC53",
-   "border": "#8CE970",
-   "borderFocus": "#93F68D",
-   "text": "#9A03AA",
-   "textChecked": "#A110C7"
+   "background": "#E792E9",
+   "backgroundChecked": "#EE9F06",
+   "border": "#F5AC23",
+   "borderFocus": "#FCB940",
+   "text": "#03C65D",
+   "textChecked": "#0AD37A"
   },
   "slider": {
-   "radius": 149,
-   "track": "#AF2A01",
-   "fill": "#B6371E",
-   "handle": "#BD443B",
-   "handlePressed": "#C45158",
-   "handleBorder": "#CB5E75",
-   "borderFocus": "#D26B92"
+   "radius": 164,
+   "track": "#18EDB4",
+   "fill": "#1FFAD1",
+   "handle": "#2607EE",
+   "handlePressed": "#2D140B",
+   "handleBorder": "#342128",
+   "borderFocus": "#3B2E45"
   },
   "tab": {
-   "text": "#D978AF",
-   "textChecked": "#E085CC",
-   "indicator": "#E792E9",
-   "track": "#EE9F06",
-   "borderFocus": "#F5AC23"
+   "text": "#423B62",
+   "textChecked": "#49487F",
+   "indicator": "#50559C",
+   "track": "#5762B9",
+   "borderFocus": "#5E6FD6"
   },
   "table": {
-   "headerBackground": "#FCB940",
-   "headerText": "#03C65D",
-   "text": "#0AD37A",
-   "grid": "#11E097",
-   "backgroundPressed": "#18EDB4",
-   "backgroundSelected": "#1FFAD1"
+   "headerBackground": "#657CF3",
+   "headerText": "#6C8910",
+   "text": "#73962D",
+   "grid": "#7AA34A",
+   "backgroundPressed": "#81B067",
+   "backgroundSelected": "#88BD84"
   },
   "switch": {
-   "radius": 167,
+   "radius": 182,
    "borderWidth": 4,
-   "track": "#342128",
-   "trackChecked": "#3B2E45",
-   "border": "#423B62",
-   "borderFocus": "#49487F",
-   "handle": "#50559C",
-   "handleChecked": "#5762B9",
-   "text": "#5E6FD6"
+   "track": "#9DE4DB",
+   "trackChecked": "#A4F1F8",
+   "border": "#ABFE15",
+   "borderFocus": "#B20B32",
+   "handle": "#B9184F",
+   "handleChecked": "#C0256C",
+   "text": "#C73289"
   },
   "toolButton": {
-   "radius": 176,
-   "background": "#6C8910",
-   "backgroundHover": "#73962D",
-   "backgroundPressed": "#7AA34A",
-   "borderFocus": "#81B067",
-   "text": "#88BD84"
+   "radius": 191,
+   "background": "#D54CC3",
+   "backgroundHover": "#DC59E0",
+   "backgroundPressed": "#E366FD",
+   "borderFocus": "#EA731A",
+   "text": "#F18037"
   },
   "toolTip": {
-   "radius": 182,
-   "background": "#96D7BE",
-   "text": "#9DE4DB"
+   "radius": 197,
+   "background": "#FF9A71",
+   "text": "#06A78E"
   }
  }
 }
