@@ -26,7 +26,10 @@ SpinBox {
         color: root.backgroundColor
         border.color: root.visualFocus || input.activeFocus
                       ? Theme.controls.field.borderFocus : root.borderColor
-        border.width: Theme.controls.field.borderWidth
+        // A theme without outlines still shows focus.
+        border.width: root.visualFocus || input.activeFocus
+                      ? Math.max(Theme.controls.field.borderWidth, Theme.size.borderWidth)
+                      : Theme.controls.field.borderWidth
         radius: Theme.controls.field.radius
     }
 

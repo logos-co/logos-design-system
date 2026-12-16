@@ -207,7 +207,10 @@ Control {
         id: container
         radius: Theme.controls.segmented.radius
         color: root.containerColor
-        border.width: Theme.controls.segmented.borderWidth
+        // With none chosen the outline is the focus ring, however thin the theme makes it.
+        border.width: root.visualFocus && root.currentIndex < 0
+                      ? Math.max(Theme.controls.segmented.borderWidth, Theme.size.borderWidth)
+                      : Theme.controls.segmented.borderWidth
         border.color: root.visualFocus && root.currentIndex < 0 ? Theme.controls.segmented.borderFocus
                                                                 : root.borderColor
     }

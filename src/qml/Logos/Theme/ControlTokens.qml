@@ -342,10 +342,13 @@ QtObject {
             // The line under it, and while it's searching.
             readonly property color divider: d.style("navigation", "pageBar", "divider", tokens.palette.borderSubtle)
             readonly property color dividerActive: d.style("navigation", "pageBar", "dividerActive", tokens.palette.primary)
-            // The back arrow.
+            // The back arrow, and the bar's 🔍, ✕ and ⋯.
             readonly property color icon: d.style("navigation", "pageBar", "icon", tokens.palette.textTertiary)
             // The title.
             readonly property color text: d.style("navigation", "pageBar", "text", tokens.palette.text)
+            // A phone's open search: its magnifier and its placeholder.
+            readonly property color searchIcon: d.style("navigation", "pageBar", "searchIcon", tokens.palette.textSecondary)
+            readonly property color placeholder: d.style("navigation", "pageBar", "placeholder", tokens.palette.textTertiary)
         }
         readonly property QtObject sections: QtObject {
             // A desktop's list of sections.

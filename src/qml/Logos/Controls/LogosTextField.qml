@@ -49,6 +49,12 @@ Control {
     readonly property alias backgroundItem: bg
     readonly property alias suffixItem: suffixLabel
 
+    QtObject {
+        id: d
+        readonly property bool invalid: input.validator !== null && input.text.length > 0
+                                        && !input.acceptableInput
+    }
+
     implicitWidth: Theme.controls.field.width
     implicitHeight: Theme.controls.field.height
     leftPadding: Theme.controls.field.paddingX
@@ -66,9 +72,12 @@ Control {
         id: bg
         radius: Theme.controls.field.radius
         color: Theme.controls.field.background
-        border.width: Theme.controls.field.borderWidth
+        // A theme without outlines still shows focus and invalid input.
+        border.width: d.invalid || input.activeFocus
+                      ? Math.max(Theme.controls.field.borderWidth, Theme.size.borderWidth)
+                      : Theme.controls.field.borderWidth
         border.color: {
-            if (input.validator && input.text.length > 0 && !input.acceptableInput)
+            if (d.invalid)
                 return Theme.palette.error
             if (input.activeFocus)
                 return Theme.controls.field.borderFocus

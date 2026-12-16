@@ -143,6 +143,11 @@ Control {
             visible: root.searchEnabled
             Layout.leftMargin: d.searching ? d.textInset : 0
             folds: root.phone
+            iconColor: Theme.controls.navigation.pageBar.icon
+            // Open on a phone, the search is the bar: it takes the bar's colours.
+            textColor: Theme.controls.navigation.pageBar.text
+            placeholderTextColor: Theme.controls.navigation.pageBar.placeholder
+            searchIconColor: Theme.controls.navigation.pageBar.searchIcon
             placeholderText: root.searchPlaceholder
             onSubmitted: function(text) { root.searchSubmitted(text) }
         }
@@ -157,6 +162,7 @@ Control {
             id: moreButton
             visible: root.menu !== null && !d.searching
             flat: true
+            iconColor: Theme.controls.navigation.pageBar.icon
             size: Theme.size.touchTarget
             iconSource: LogosIcons.more
             Accessible.name: qsTr("More")

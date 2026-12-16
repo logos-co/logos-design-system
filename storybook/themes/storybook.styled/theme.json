@@ -28,7 +28,7 @@
     "progressBar": { "track": "#2A2148" },
     "segmented": { "background": "#1E1838", "backgroundChecked": "#3A2F66", "border": "#3A2F66" },
     "tab": { "textChecked": "#FF5E8A" },
-    "listItem": { "radius": 10, "backgroundHover": "#221B40", "backgroundSelected": "#3A2F66" },
+    "listItem": { "radius": 10, "backgroundHover": "#221B40", "backgroundSelected": "#2E2556" },
     "menu": { "radius": 10, "background": "#1E1838", "border": "#3A2F66", "backgroundHover": "#2A2148" },
     "table": { "headerBackground": "#1E1838", "grid": "#2A2148" },
     "card": { "radius": 14, "background": "#1E1838", "border": "#3A2F66", "shadow": "#00000080", "shadowBlur": 24, "shadowOffset": 6 },

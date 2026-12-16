@@ -158,109 +158,111 @@
     "divider": "#4D746B",
     "dividerActive": "#548188",
     "icon": "#5B8EA5",
-    "text": "#629BC2"
+    "text": "#629BC2",
+    "searchIcon": "#69A8DF",
+    "placeholder": "#70B5FC"
    },
    "sections": {
-    "backgroundSelected": "#69A8DF",
-    "text": "#70B5FC",
-    "textSelected": "#77C219",
-    "textHover": "#7ECF36",
-    "card": "#85DC53",
-    "cardRadius": 145
+    "backgroundSelected": "#77C219",
+    "text": "#7ECF36",
+    "textSelected": "#85DC53",
+    "textHover": "#8CE970",
+    "card": "#93F68D",
+    "cardRadius": 147
    },
    "wizard": {
-    "step": "#93F68D",
-    "stepDone": "#9A03AA",
-    "text": "#A110C7",
-    "textCurrent": "#A81DE4"
+    "step": "#A110C7",
+    "stepDone": "#A81DE4",
+    "text": "#AF2A01",
+    "textCurrent": "#B6371E"
    }
   },
   "progressBar": {
-   "radius": 150,
-   "track": "#B6371E",
-   "fill": "#BD443B"
+   "radius": 152,
+   "track": "#C45158",
+   "fill": "#CB5E75"
   },
   "radio": {
    "borderWidth": 2,
-   "background": "#CB5E75",
-   "border": "#D26B92",
-   "borderFocus": "#D978AF",
-   "mark": "#E085CC",
-   "text": "#E792E9"
+   "background": "#D978AF",
+   "border": "#E085CC",
+   "borderFocus": "#E792E9",
+   "mark": "#EE9F06",
+   "text": "#F5AC23"
   },
   "search": {
-   "radius": 159,
+   "radius": 161,
    "borderWidth": 3,
-   "background": "#FCB940",
-   "border": "#03C65D",
-   "borderFocus": "#0AD37A",
-   "icon": "#11E097",
-   "text": "#18EDB4",
-   "placeholder": "#1FFAD1",
+   "background": "#0AD37A",
+   "border": "#11E097",
+   "borderFocus": "#18EDB4",
+   "icon": "#1FFAD1",
+   "text": "#2607EE",
+   "placeholder": "#2D140B",
    "flat": {
-    "icon": "#2607EE",
-    "text": "#2D140B",
-    "placeholder": "#342128"
+    "icon": "#342128",
+    "text": "#3B2E45",
+    "placeholder": "#423B62"
    }
   },
   "segmented": {
-   "radius": 170,
+   "radius": 172,
    "borderWidth": 4,
-   "background": "#49487F",
-   "backgroundChecked": "#50559C",
-   "border": "#5762B9",
-   "borderFocus": "#5E6FD6",
-   "text": "#657CF3",
-   "textChecked": "#6C8910",
-   "textHover": "#73962D"
+   "background": "#5762B9",
+   "backgroundChecked": "#5E6FD6",
+   "border": "#657CF3",
+   "borderFocus": "#6C8910",
+   "text": "#73962D",
+   "textChecked": "#7AA34A",
+   "textHover": "#81B067"
   },
   "slider": {
-   "radius": 179,
-   "track": "#81B067",
-   "fill": "#88BD84",
-   "handle": "#8FCAA1",
-   "handlePressed": "#96D7BE",
-   "handleBorder": "#9DE4DB",
-   "borderFocus": "#A4F1F8"
+   "radius": 181,
+   "track": "#8FCAA1",
+   "fill": "#96D7BE",
+   "handle": "#9DE4DB",
+   "handlePressed": "#A4F1F8",
+   "handleBorder": "#ABFE15",
+   "borderFocus": "#B20B32"
   },
   "tab": {
-   "text": "#ABFE15",
-   "textChecked": "#B20B32",
-   "indicator": "#B9184F",
-   "track": "#C0256C",
-   "borderFocus": "#C73289"
+   "text": "#B9184F",
+   "textChecked": "#C0256C",
+   "indicator": "#C73289",
+   "track": "#CE3FA6",
+   "borderFocus": "#D54CC3"
   },
   "table": {
-   "headerBackground": "#CE3FA6",
-   "headerText": "#D54CC3",
-   "text": "#DC59E0",
-   "grid": "#E366FD",
-   "backgroundPressed": "#EA731A",
-   "backgroundSelected": "#F18037"
+   "headerBackground": "#DC59E0",
+   "headerText": "#E366FD",
+   "text": "#EA731A",
+   "grid": "#F18037",
+   "backgroundPressed": "#F88D54",
+   "backgroundSelected": "#FF9A71"
   },
   "switch": {
-   "radius": 197,
+   "radius": 199,
    "borderWidth": 0,
-   "track": "#06A78E",
-   "trackChecked": "#0DB4AB",
-   "border": "#14C1C8",
-   "borderFocus": "#1BCEE5",
-   "handle": "#22DB02",
-   "handleChecked": "#29E81F",
-   "text": "#30F53C"
+   "track": "#14C1C8",
+   "trackChecked": "#1BCEE5",
+   "border": "#22DB02",
+   "borderFocus": "#29E81F",
+   "handle": "#30F53C",
+   "handleChecked": "#370259",
+   "text": "#3E0F76"
   },
   "toolButton": {
-   "radius": 206,
-   "background": "#3E0F76",
-   "backgroundHover": "#451C93",
-   "backgroundPressed": "#4C29B0",
-   "borderFocus": "#5336CD",
-   "text": "#5A43EA"
+   "radius": 208,
+   "background": "#4C29B0",
+   "backgroundHover": "#5336CD",
+   "backgroundPressed": "#5A43EA",
+   "borderFocus": "#615007",
+   "text": "#685D24"
   },
   "toolTip": {
-   "radius": 212,
-   "background": "#685D24",
-   "text": "#6F6A41"
+   "radius": 214,
+   "background": "#76775E",
+   "text": "#7D847B"
   }
  }
 }

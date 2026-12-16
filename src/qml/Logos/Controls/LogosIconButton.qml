@@ -122,7 +122,9 @@ Control {
         color: d.backgroundColor(root.enabled, root.pressed, root.hovered, root.activeFocus)
         radius: Theme.controls.iconButton.radius
         border.color: root.isActive ? Theme.controls.iconButton.borderActive : Theme.controls.iconButton.border
-        border.width: Theme.controls.iconButton.borderWidth
+        // A theme without outlines still shows the active ring, as a button does.
+        border.width: root.isActive ? Math.max(Theme.controls.iconButton.borderWidth, Theme.size.borderWidth)
+                                    : Theme.controls.iconButton.borderWidth
         antialiasing: true
     }
 

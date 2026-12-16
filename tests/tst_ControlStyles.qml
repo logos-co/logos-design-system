@@ -81,6 +81,54 @@ TestCase {
         same(flat.iconColor, t.flat.icon, "flat icon")
     }
 
+    Component { id: invalidFieldComp; LogosTextField { validator: IntValidator { bottom: 0 } } }
+
+    // Without outlines (test.outlineless), focus and invalid input still show,
+    // at the usual outline's width.
+    function test_focus_shows_without_an_outline() {
+        verify(ThemeManager.select("test.outlineless"))
+        const w = Theme.size.borderWidth
+        verify(w > 0)
+        const field = make(textFieldComp)
+        compare(field.backgroundItem.border.width, 0)
+        field.forceActiveFocus()
+        compare(field.backgroundItem.border.width, w)
+        same(field.backgroundItem.border.color, Theme.controls.field.borderFocus, "field focus")
+        const invalid = make(invalidFieldComp)
+        invalid.textInput.text = "-"
+        compare(invalid.backgroundItem.border.width, w)
+        same(invalid.backgroundItem.border.color, Theme.palette.error, "invalid")
+        const area = make(textAreaComp)
+        compare(area.backgroundItem.border.width, 0)
+        area.forceActiveFocus()
+        compare(area.backgroundItem.border.width, w)
+        const spin = make(spinBoxComp)
+        compare(spin.backgroundItem.border.width, 0)
+        spin.contentLabel.forceActiveFocus()
+        compare(spin.backgroundItem.border.width, w)
+        const search = make(searchComp)
+        compare(search.background.border.width, 0)
+        search.textInput.forceActiveFocus()
+        compare(search.background.border.width, w)
+        const combo = make(comboComp)
+        compare(combo.backgroundItem.border.width, 0)
+        combo.forceActiveFocus(Qt.TabFocusReason)
+        verify(combo.visualFocus)
+        compare(combo.backgroundItem.border.width, w)
+        const icon = make(iconButtonComp)
+        compare(icon.backgroundItem.border.width, 0)
+        icon.forceActiveFocus()
+        compare(icon.backgroundItem.border.width, w)
+        same(icon.backgroundItem.border.color, Theme.controls.iconButton.borderActive, "icon button ring")
+        // With none chosen, the segmented control's outline is its ring.
+        const seg = make(segmentedComp, { currentIndex: -1 })
+        compare(seg.containerItem.border.width, 0)
+        seg.forceActiveFocus(Qt.TabFocusReason)
+        verify(seg.visualFocus)
+        compare(seg.containerItem.border.width, w)
+        same(seg.containerItem.border.color, Theme.controls.segmented.borderFocus, "segmented ring")
+    }
+
     function test_copy_button() {
         const t = Theme.controls.iconButton.flat
         const b = make(copyButtonComp)
@@ -664,7 +712,13 @@ TestCase {
         same(tip.labelItem.color, t.text, "text")
     }
 
-    Component { id: pageBarComp; LogosPageBar { width: 390; title: "Packages"; canGoBack: true; searchEnabled: true } }
+    Component {
+        id: pageBarComp
+        LogosPageBar {
+            width: 390; title: "Packages"; canGoBack: true; searchEnabled: true
+            menu: LogosMenu { LogosMenuItem { text: "Reload" } }
+        }
+    }
     Component { id: pageHeaderComp; LogosPageHeader { width: 600; title: "Packages"; canGoBack: true } }
     Component {
         id: sectionsComp
@@ -696,9 +750,26 @@ TestCase {
         same(b.dividerItem.color, t.divider, "divider")
         same(b.backIconItem.color, t.icon, "back arrow")
         same(b.titleItem.color, t.text, "title")
+        same(b.searchItem.openButtonItem.iconColor, t.icon, "🔍")
+        same(b.moreButtonItem.iconColor, t.icon, "⋯")
         mouseClick(b.searchItem.openButtonItem)
         same(b.dividerItem.color, t.dividerActive, "searching")
+        // Open, the search is the bar, in the bar's colours.
+        const flat = Theme.controls.search.flat
+        verify(!Qt.colorEqual(t.text, flat.text) && !Qt.colorEqual(t.placeholder, flat.placeholder)
+               && !Qt.colorEqual(t.searchIcon, flat.icon), "the fixture tells them apart")
+        const s = b.searchItem.searchBarItem
+        same(b.searchItem.closeButtonItem.iconColor, t.icon, "✕")
+        same(s.textInput.color, t.text, "query")
+        same(s.fieldItem.placeholderTextColor, t.placeholder, "placeholder")
+        same(s.iconItem.children[1].colorizationColor, t.searchIcon, "magnifier")
         mouseClick(b.searchItem.closeButtonItem)
+        // Wider, it is a search box with its own.
+        b.width = 900
+        tryVerify(() => !b.searchItem.folds)
+        same(s.textInput.color, Theme.controls.search.text, "a box's query")
+        same(s.fieldItem.placeholderTextColor, Theme.controls.search.placeholder, "a box's placeholder")
+        same(s.iconItem.children[1].colorizationColor, Theme.controls.search.icon, "a box's magnifier")
     }
 
     function test_page_header() {

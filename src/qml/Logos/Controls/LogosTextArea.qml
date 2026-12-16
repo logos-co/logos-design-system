@@ -39,7 +39,10 @@ TextArea {
         id: bg
         color: root.backgroundColor
         border.color: root.activeFocus || root.visualFocus ? root.focusBorderColor : root.borderColor
-        border.width: Theme.controls.field.borderWidth
+        // A theme without outlines still shows focus.
+        border.width: root.activeFocus || root.visualFocus
+                      ? Math.max(Theme.controls.field.borderWidth, Theme.size.borderWidth)
+                      : Theme.controls.field.borderWidth
         radius: Theme.controls.field.radius
     }
 }

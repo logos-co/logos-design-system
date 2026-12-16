@@ -1,2 +1,3 @@
 {"formatVersion":1,"id":"test.outlineless","name":"Test Outlineless","author":"tests","mode":"dark",
- "components":{"button":{"borderWidth":0}}}
+ "components":{"button":{"borderWidth":0},"iconButton":{"borderWidth":0},"field":{"borderWidth":0},
+               "search":{"borderWidth":0},"combo":{"borderWidth":0},"segmented":{"borderWidth":0}}}

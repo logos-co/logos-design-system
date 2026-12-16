@@ -152,10 +152,19 @@ with the design system. The built-in themes set none.
   palette.
 - A length is a number of pixels, clamped to its range: `radius` 0–999 (999
   makes a pill), `borderWidth` 0–4. A control given its own `radius` keeps it.
+- `borderWidth: 0` takes the outline away at rest only: a focused field,
+  text area, spin box, search, combo box or icon button, a segmented
+  control with none chosen, and an invalid field, still draw one at least
+  `Theme.size.borderWidth` wide.
 - Installing warns where a label the theme sets, or a label on a background
   it sets, is under 4.5:1 for text or 3:1 for an icon or a mark, at rest,
   hovered or pressed. A translucent background is checked as it shows over
-  the palette's `background`, or over what the table says is under it.
+  what it's drawn on: the palette's `background`, or the control's own
+  background for a chosen segment, a spin box's − and +, and a menu's hover.
+- A label the theme derives is checked on every background it shows on,
+  including one the theme left alone, such as a list's selected row.
+- Placeholders are checked too. They keep the palette's colour: a
+  background the theme sets doesn't pick one.
 - A background that holds an app's own content (a card's, a group box's, a
   dialog's, a section's card) can't change that content's colour, which is
   the palette's `text`: installing warns where that is under 4.5:1 on it.
@@ -191,7 +200,7 @@ gradient's own label is. A disabled button keeps the palette's colours.
 
 `LogosIconButton`; its variants are flat ones (`flat`, also
 `LogosCopyButton`, `LogosSearchToggle` and the ✕ and ⋯ buttons in other
-controls), `LogosPaginator` (`paginator`: its page cells, its page-size
+controls, but a page bar's, which are `navigation.pageBar`'s), `LogosPaginator` (`paginator`: its page cells, its page-size
 picker and its arrows) and `LogosInfoButton`
 (`info`).
 
@@ -207,7 +216,7 @@ picker and its arrows) and `LogosInfoButton`
 | `borderActive` | `iconButton`, `paginator`, `info` | `overlayOrange`: the outline while hovered, pressed or focused / `overlayOrange`: the focus ring / `text`: the ring while hovered or open |
 | `text` | `paginator` | `textMuted`: the page numbers, the picker's text |
 | `textCurrent` | `paginator` | `backgroundBlack`: the current page's number |
-| `icon` | `iconButton`, `flat`, `paginator`, `info` | `textTertiary` / `textTertiary` / `text` / `textMuted` (the "i") |
+| `icon` | `iconButton`, `flat`, `paginator`, `info` | `textTertiary` / `textTertiary` / `text` (the arrows on the page, and the picker's chevron) / `textMuted` (the "i") |
 | `iconActive` | `flat`, `info` | `text`: a `LogosCopyButton`'s while hovered, pressed or focused / the "i" while hovered or open |
 
 An app's `iconColor` wins. Icons are checked at 3:1.
@@ -246,8 +255,12 @@ Invalid input keeps the palette's `error`.
 ### `search`
 
 `LogosSearchBar`; a flat one (`flat`: `LogosSearchToggle` on a phone, a
-page bar's or a section's search) draws no background or border, so its
-text and icons are checked on the page.
+section's search) draws no background or border, so its text and icons are
+checked on the page. A page bar's open search on a phone is the bar: it
+takes `navigation.pageBar`'s colours instead. `LogosSearchBar`'s
+`textColor`, `placeholderTextColor` and `iconColor`, and
+`LogosSearchToggle`'s `iconColor`, `textColor`, `placeholderTextColor` and
+`searchIconColor`, win over these.
 
 | Key | On | Default |
 |---|---|---|
@@ -483,8 +496,10 @@ are in `Theme.controls.navigation`.
 | `background` | `pageBar` | `background` |
 | `divider` | `pageBar` | `borderSubtle`: the line under the bar |
 | `dividerActive` | `pageBar` | `primary`: the line while the bar is a search |
-| `icon` | `pageBar` | `textTertiary`: the back arrow |
-| `text` | `pageBar` | `text`: the title |
+| `icon` | `pageBar` | `textTertiary`: the back arrow, and the bar's 🔍, ✕ and ⋯ |
+| `text` | `pageBar` | `text`: the title, and a phone's search query |
+| `searchIcon` | `pageBar` | `textSecondary`: a phone's open search's magnifier |
+| `placeholder` | `pageBar` | `textTertiary`: a phone's open search's placeholder |
 | `backgroundSelected` | `sections` | `backgroundButton`: the current section on a desktop |
 | `text` | `sections`, `wizard` | `textTertiary`: a section's / a step's name |
 | `textSelected` | `sections` | `text`: the current section's |

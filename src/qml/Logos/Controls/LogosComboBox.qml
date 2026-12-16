@@ -197,7 +197,9 @@ ComboBox {
         radius: Theme.controls.combo.radius
         border.color: root.visualFocus ? Theme.controls.combo.borderFocus
                      : (root.enabled ? Theme.controls.combo.border : Theme.palette.borderSubtle)
-        border.width: Theme.controls.combo.borderWidth
+        // A theme without outlines still shows focus.
+        border.width: root.visualFocus ? Math.max(Theme.controls.combo.borderWidth, Theme.size.borderWidth)
+                                       : Theme.controls.combo.borderWidth
     }
 
     popup: Popup {

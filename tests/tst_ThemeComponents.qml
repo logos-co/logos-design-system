@@ -393,7 +393,12 @@ TestCase {
         const r = ThemeTestHelper.parse(doc({ listItem: { background: "#F0F0F0" } }))
         verify(hasWarning(r, "'components.listItem.textSecondary' is hard to read on its background"),
                r.warnings.join("; "))
-        verify(!hasWarning(r, "'components.listItem.text' is hard"), r.warnings.join("; "))
+        verify(hasWarning(r, "'components.listItem.textSecondary' is hard to read on its background when hovered"),
+               r.warnings.join("; "))
+        verify(!hasWarning(r, "'components.listItem.text' is hard to read on its background ("), r.warnings.join("; "))
+        // The derived black title is checked on the selected fill it left alone.
+        verify(hasWarning(r, "'components.listItem.text' is hard to read on its backgroundSelected"),
+               r.warnings.join("; "))
         // A selected row's fill is checked against the title too.
         const sel = ThemeTestHelper.parse(doc({ listItem: { backgroundSelected: "#FFFFFF" } }))
         verify(hasWarning(sel, "'components.listItem.text' is hard to read on its backgroundSelected"),
@@ -472,6 +477,69 @@ TestCase {
         const t = ThemeTestHelper.componentsOf(doc({ table: { headerBackground: "#00000000" } },
                                                    { background: "#000000", backgroundButton: "#FFFFFF" }))
         same(t.table.headerText, "#000000", "on the header, not the page")
+    }
+
+    // A translucent colour is read over what it's drawn on: a menu's hover
+    // over the menu, a chosen segment over the control, − and + over the field.
+    function test_translucent_colours_are_read_over_their_control() {
+        const c = ThemeTestHelper.componentsOf(doc({
+            segmented: { background: "#FFFFFF", backgroundChecked: "#00000033" },
+            field: { background: "#FFFFFF", spinBox: { button: "#00000014" } }
+        }))
+        same(c.segmented.textChecked, "#000000", "chosen, on grey over white")
+        same(c.field.spinBox.buttonText, "#000000", "− and +, on grey over white")
+        const fine = ThemeTestHelper.parse(doc({ menu: { background: "#FFFFFF", text: "#000000",
+                                                         backgroundHover: "#0000001A" } }))
+        verify(!hasWarning(fine, "'components.menu.text'"), fine.warnings.join("; "))
+        const bad = ThemeTestHelper.parse(doc({ menu: { background: "#FFFFFF", text: "#000000",
+                                                        backgroundHover: "#000000B3" } }))
+        verify(hasWarning(bad, "'components.menu.text' is hard to read on its background when hovered"),
+               bad.warnings.join("; "))
+        // A menu's own hover is the label's tint alone: the menu shows under it once.
+        const glass = ThemeTestHelper.componentsOf(doc({ menu: { background: "#FFFFFF80" } }))
+        same(glass.menu.text, "#000000", "on white at half over the page")
+        near(glass.menu.backgroundHover, "#14000000", "black at 8%")
+    }
+
+    function test_placeholders_are_checked() {
+        const r = ThemeTestHelper.parse(doc({ field: { background: "#FFFFFF" }, search: { background: "#FFFFFF" },
+                                              combo: { background: "#FFFFFF" } }))
+        const w = r.warnings.join("; ")
+        verify(hasWarning(r, "'components.field.placeholder' is hard to read on its background"), w)
+        verify(hasWarning(r, "'components.search.placeholder' is hard to read on its background"), w)
+        verify(hasWarning(r, "'components.combo.placeholder' is hard to read on its background"), w)
+        // Placeholders keep the palette's: a background doesn't pick one.
+        const c = ThemeTestHelper.componentsOf(doc({ field: { background: "#FFFFFF" } }))
+        same(c.field.placeholder, ThemeRegistry.paletteOf("dark").textTertiary, "kept")
+        const flat = ThemeTestHelper.parse(doc({ search: { flat: { placeholder: "#202020" } } },
+                                               { background: "#000000" }))
+        verify(hasWarning(flat, "'components.search.flat.placeholder' is hard to read on the page"),
+               flat.warnings.join("; "))
+        // Dark's own read: its backgrounds, set by name, are checked.
+        const dark = ThemeTestHelper.parse(doc({ field: { background: "backgroundSecondary" },
+                                                 search: { background: "background" },
+                                                 combo: { background: "backgroundButton" } }))
+        verify(!hasWarning(dark, "placeholder"), dark.warnings.join("; "))
+    }
+
+    // A phone's open search is the page bar: its 🔍, ✕, ⋯, magnifier and
+    // placeholder are read on the bar. A paginator's icon is its arrows, on
+    // the page, and its picker's chevron, on the picker: it's read on both.
+    function test_page_bar_search_and_picker_are_read_on_their_own() {
+        const c = ThemeTestHelper.componentsOf(doc({ navigation: { pageBar: { background: "#FFFFFF" } } }))
+        same(c.navigation.pageBar.icon, "#000000", "🔍, ✕ and ⋯")
+        same(c.navigation.pageBar.searchIcon, "#000000", "magnifier")
+        const r = ThemeTestHelper.parse(doc({ navigation: { pageBar: { background: "#FFFFFF" } } }))
+        verify(hasWarning(r, "'components.navigation.pageBar.placeholder' is hard to read on its background"),
+               r.warnings.join("; "))
+        const p = ThemeTestHelper.parse(doc({ iconButton: { paginator: { background: "#FFFFFF" } } }))
+        verify(hasWarning(p, "'components.iconButton.paginator.icon' is hard to read on its background"),
+               p.warnings.join("; "))
+        verify(!hasWarning(p, "'components.iconButton.paginator.icon' is hard to read on the page"),
+               p.warnings.join("; "))
+        // Its page numbers are on their cells; the … between them on the page.
+        verify(hasWarning(p, "'components.iconButton.paginator.text' is hard to read on the page"),
+               p.warnings.join("; "))
     }
 
     // An app's content on a background is in the palette's text.
