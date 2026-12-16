@@ -143,18 +143,19 @@ with the design system. The built-in themes set none.
 
 - A colour is `#RRGGBB`, `#RRGGBBAA` or a palette colour's name
   (`"surfaceRaised"`), which then follows the theme's palette.
-- A colour on the kind is for all its variants; one on a variant (`primary`,
+- A key on the kind is for all its variants; one on a variant (`primary`,
   `secondary`) wins for that variant.
 - A background the theme sets brings its own hover (its label's colour at 8%
   over it), press (black at 20%) and label (black or white, whichever reads),
   unless the theme sets those too.
 - What a theme leaves out is what the control draws without it, from the
   palette.
-- `radius` is clamped to 0–999 (999 makes a pill) and `borderWidth` to 0–4. A
-  control given its own `radius` keeps it.
+- A length is a number of pixels, clamped to its range: `radius` 0–999 (999
+  makes a pill), `borderWidth` 0–4. A control given its own `radius` keeps it.
 - Installing warns where a label the theme sets, or a label on a background
-  it sets, is under 4.5:1, at rest, hovered or pressed. A translucent
-  background is checked as it shows over the palette's `background`.
+  it sets, is under 4.5:1 for text or 3:1 for an icon or a mark, at rest,
+  hovered or pressed. A translucent background is checked as it shows over
+  the palette's `background`.
 - Unknown controls and keys are ignored with a warning. A bad value fails an
   install, and is dropped with a warning when an installed file loads, as in
   the palette.

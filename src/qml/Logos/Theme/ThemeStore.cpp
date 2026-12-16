@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 Q_LOGGING_CATEGORY(lcTheme, "logos.theme")
@@ -576,84 +577,115 @@ void warnLowContrast(const QVariantMap& gradients, const QVariantMap& palette,
 }
 
 // ===== Component styles =====
-// What a theme's `components` may set, by kind of control (docs/themes.md).
-// A colour's default is the palette colour the control draws with today, or
-// "@key", another colour of the same group. ControlTokens.qml has the same
-// defaults, which tst_ThemeComponents checks.
-struct StyleColour { const char* key; const char* fallback; };
+// What a theme's `components` may set, by kind of control and variant
+// (docs/themes.md): colours, and lengths within limits. A colour's default
+// is the palette colour the control draws with today, "@key" (another colour
+// of the group) or "#RRGGBBAA"; a length's is a metric or a number.
+// ControlTokens.qml has the same defaults, which tst_ThemeComponents checks.
+struct StyleKey
+{
+    const char* key;
+    const char* fallback;
+    double min = 0;
+    double max = -1;    // a colour when < 0
+    bool isLength() const { return max >= 0; }
+};
+
+StyleKey colour(const char* key, const char* fallback) { return { key, fallback }; }
+StyleKey length(const char* key, const char* fallback, double max, double min = 0)
+{
+    return { key, fallback, min, max };
+}
+StyleKey corners(const char* fallback) { return length("radius", fallback, 999); }
+StyleKey outline() { return length("borderWidth", "size.borderWidth", 4); }
+
+// A label (text, an icon, a mark) drawn on one of the group's colours, or on
+// the page for "". A surface the theme sets brings its label (black or
+// white, whichever reads), unless the theme sets that too; only on the
+// label's first surface here. Its hover (the label at 8% over it) and press
+// (black at 20%) follow it too, where named. What the theme sets is checked.
+struct StyleLabel
+{
+    const char* label;
+    const char* surface;
+    double contrast;            // WCAG: 4.5 for text, 3 for icons and marks
+    const char* hover = "";
+    const char* pressed = "";
+};
+constexpr double kText = 4.5;
+constexpr double kMark = 3;
+
 struct StyleGroup
 {
     const char* kind;
-    const char* variant;        // "" for the kind's own colours
-    const char* gradientSlot;   // the slot that paints it instead, if any
-    std::vector<StyleColour> colours;
+    const char* variant;                    // "" for the kind's own
+    std::vector<StyleKey> keys;
+    std::vector<StyleLabel> labels = {};
+    const char* gradientSlot = "";          // a slot that paints the group instead
+    std::vector<const char*> painted = {};  // the keys it hides then
 };
-const StyleGroup kStyleGroups[] = {
-    { "button", "", "", { { "borderActive", "overlayOrange" } } },
-    { "button", "primary", "primary", {
-        { "background", "primary" }, { "backgroundHover", "primaryHover" },
-        { "backgroundPressed", "primaryPressed" }, { "border", "@background" },
-        { "text", "primaryForeground" } } },
-    { "button", "secondary", "", {
-        { "background", "backgroundSecondary" }, { "backgroundHover", "backgroundMuted" },
-        { "backgroundPressed", "background" }, { "border", "border" }, { "text", "text" } } },
-};
-// The kinds whose corners and outline a theme may set, with the corner each
-// has today (a metric); the outline's is size.borderWidth.
-struct StyleShape { const char* kind; const char* radius; };
-const StyleShape kStyleShapes[] = {
-    { "button", "spacing.radiusXlarge" },
-};
-constexpr double kMaxRadius = 999;
-constexpr double kMaxBorderWidth = 4;
-// WCAG's minimum for text the size of a control's label.
-constexpr double kLabelContrast = 4.5;
+
+const std::vector<StyleGroup>& styleGroups()
+{
+    static const std::vector<StyleGroup> groups = {
+        { "button", "", { corners("spacing.radiusXlarge"), outline(),
+                          colour("borderActive", "overlayOrange") } },
+        { "button", "primary",
+          { colour("background", "primary"), colour("backgroundHover", "primaryHover"),
+            colour("backgroundPressed", "primaryPressed"), colour("border", "@background"),
+            colour("text", "primaryForeground") },
+          { { "text", "background", kText, "backgroundHover", "backgroundPressed" } },
+          "primary", { "background", "backgroundHover", "backgroundPressed", "border" } },
+        { "button", "secondary",
+          { colour("background", "backgroundSecondary"), colour("backgroundHover", "backgroundMuted"),
+            colour("backgroundPressed", "background"), colour("border", "border"),
+            colour("text", "text") },
+          { { "text", "background", kText, "backgroundHover", "backgroundPressed" } } },
+    };
+    return groups;
+}
 
 QStringList styleKinds()
 {
     QStringList kinds;
-    for (const StyleGroup& g : kStyleGroups)
+    for (const StyleGroup& g : styleGroups())
         if (!kinds.contains(QLatin1String(g.kind)))
             kinds << QLatin1String(g.kind);
-    for (const StyleShape& s : kStyleShapes)
-        if (!kinds.contains(QLatin1String(s.kind)))
-            kinds << QLatin1String(s.kind);
     return kinds;
 }
 
-const StyleGroup* styleGroup(const QString& kind, const QString& variant)
+// A variant's group; not the kind's own, which "" would name.
+const StyleGroup* variantGroup(const QString& kind, const QString& variant)
 {
-    for (const StyleGroup& g : kStyleGroups)
-        if (kind == QLatin1String(g.kind) && variant == QLatin1String(g.variant))
+    for (const StyleGroup& g : styleGroups())
+        if (*g.variant && kind == QLatin1String(g.kind) && variant == QLatin1String(g.variant))
             return &g;
     return nullptr;
 }
 
-QStringList styleKeys(const StyleGroup& g)
+const StyleKey* keyIn(const StyleGroup& g, const QString& key)
 {
-    QStringList keys;
-    for (const StyleColour& c : g.colours)
-        keys << QLatin1String(c.key);
-    return keys;
+    for (const StyleKey& k : g.keys)
+        if (key == QLatin1String(k.key))
+            return &k;
+    return nullptr;
 }
 
-// What the kind itself may hold: its own colours, and its variants' colours
-// for all of them at once.
-QStringList kindColours(const QString& kind)
+// A key the kind itself may hold: its own, or a variant's for all of them at
+// once. A key has one type and range in a kind.
+const StyleKey* kindKey(const QString& kind, const QString& key)
 {
-    QStringList keys;
-    for (const StyleGroup& g : kStyleGroups)
+    for (const StyleGroup& g : styleGroups())
         if (kind == QLatin1String(g.kind))
-            for (const StyleColour& c : g.colours)
-                if (!keys.contains(QLatin1String(c.key)))
-                    keys << QLatin1String(c.key);
-    return keys;
+            if (const StyleKey* k = keyIn(g, key))
+                return k;
+    return nullptr;
 }
 
-bool hasShape(const QString& kind)
+bool hides(const StyleGroup& g, const QString& key)
 {
-    for (const StyleShape& s : kStyleShapes)
-        if (kind == QLatin1String(s.kind))
+    for (const char* p : g.painted)
+        if (key == QLatin1String(p))
             return true;
     return false;
 }
@@ -675,21 +707,29 @@ bool readStyleColour(const QJsonValue& v, QVariant* out)
     return false;
 }
 
-// The theme's `components` as written: { kind: { radius, borderWidth,
-// colour, variant: { colour } } }, a colour as a QColor or a palette colour's
-// name. Like the palette: a bad value is an error when strict, else dropped
-// with a warning; an unknown control or key is always a warning.
+// The theme's `components` as written: { kind: { key, variant: { key } } },
+// a colour as a QColor or a palette colour's name, a length as a number.
+// Like the palette: a bad value is an error when strict, else dropped with a
+// warning; an unknown control or key is always a warning.
 QVariantMap readComponents(const QJsonObject& doc, bool strict, QStringList& errors,
                            QStringList& warnings)
 {
     const auto bad = [&](const QString& msg) {
         (strict ? errors : warnings) << (strict ? msg : msg + QStringLiteral("; ignored"));
     };
-    const auto readColour = [&](const QJsonValue& v, const QString& at, QVariantMap& into,
-                                const QString& key) {
+    const auto read = [&](const StyleKey& k, const QJsonValue& v, const QString& at,
+                          QVariantMap& into) {
+        if (k.isLength()) {
+            double n = 0;
+            if (readNumber(v, &n))
+                into.insert(QLatin1String(k.key), clamped(n, k.min, k.max, at, warnings));
+            else
+                bad(QStringLiteral("'%1' is not a number").arg(at));
+            return;
+        }
         QVariant c;
         if (readStyleColour(v, &c))
-            into.insert(key, c);
+            into.insert(QLatin1String(k.key), c);
         else
             bad(QStringLiteral("'%1' is not #RRGGBB, #RRGGBBAA or a palette colour").arg(at));
     };
@@ -712,35 +752,24 @@ QVariantMap readComponents(const QJsonObject& doc, bool strict, QStringList& err
         const QJsonObject kobj = k.value().toObject();
         for (auto e = kobj.begin(); e != kobj.end(); ++e) {
             const QString key = e.key(), path = at + QLatin1Char('.') + key;
-            const StyleGroup* variant = key.isEmpty() ? nullptr : styleGroup(kind, key);
-            if (variant) {
+            if (const StyleGroup* variant = variantGroup(kind, key)) {
                 if (!e.value().isObject()) {
                     bad(QStringLiteral("'%1' is not an object").arg(path));
                     continue;
                 }
-                QVariantMap colours;
+                QVariantMap values;
                 const QJsonObject vobj = e.value().toObject();
                 for (auto v = vobj.begin(); v != vobj.end(); ++v) {
                     const QString vpath = path + QLatin1Char('.') + v.key();
-                    if (styleKeys(*variant).contains(v.key()))
-                        readColour(v.value(), vpath, colours, v.key());
+                    if (const StyleKey* k = keyIn(*variant, v.key()))
+                        read(*k, v.value(), vpath, values);
                     else
                         warnings << QStringLiteral("unknown key '%1' ignored").arg(vpath);
                 }
-                if (!colours.isEmpty())
-                    own.insert(key, colours);
-            } else if (hasShape(kind) && (key == QLatin1String("radius")
-                                          || key == QLatin1String("borderWidth"))) {
-                double n = 0;
-                if (!readNumber(e.value(), &n)) {
-                    bad(QStringLiteral("'%1' is not a number").arg(path));
-                    continue;
-                }
-                own.insert(key, clamped(n, 0, key == QLatin1String("radius") ? kMaxRadius
-                                                                              : kMaxBorderWidth,
-                                        path, warnings));
-            } else if (kindColours(kind).contains(key)) {
-                readColour(e.value(), path, own, key);
+                if (!values.isEmpty())
+                    own.insert(key, values);
+            } else if (const StyleKey* k = kindKey(kind, key)) {
+                read(*k, e.value(), path, own);
             } else {
                 warnings << QStringLiteral("unknown key '%1' ignored").arg(path);
             }
@@ -751,7 +780,7 @@ QVariantMap readComponents(const QJsonObject& doc, bool strict, QStringList& err
     return out;
 }
 
-// A group's colour as the theme writes it: on its variant, else on its kind.
+// A group's key as the theme writes it: on its variant, else on its kind.
 QVariant authoredIn(const StyleGroup& g, const QVariantMap& kind, const QString& key)
 {
     const QVariantMap variant = kind.value(QLatin1String(g.variant)).toMap();
@@ -760,57 +789,78 @@ QVariant authoredIn(const StyleGroup& g, const QVariantMap& kind, const QString&
     return kind.value(key);
 }
 
+// Whether the theme sets one of the group's colours.
 bool touched(const StyleGroup& g, const QVariantMap& kind)
 {
-    for (const StyleColour& c : g.colours)
-        if (authoredIn(g, kind, QLatin1String(c.key)).isValid())
+    for (const StyleKey& k : g.keys)
+        if (!k.isLength() && authoredIn(g, kind, QLatin1String(k.key)).isValid())
             return true;
     return false;
 }
 
-// A group's colours, filled in: what the theme sets, else the default. A
-// background the theme sets brings a label that reads on it, and its hover
-// and press (the label's tint and the press shade, as over a gradient),
-// unless the theme sets them too or its gradient slot paints the group.
+bool paintedIn(const StyleGroup& g, const QVariantMap& gradients)
+{
+    return *g.gradientSlot && gradients.contains(QLatin1String(g.gradientSlot));
+}
+
+// A group as the theme sets it: its lengths, and if it sets a colour, all
+// its colours, filled in from the labels (StyleLabel), else the defaults.
 QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QVariantMap& palette,
                           bool painted)
 {
-    const auto colour = [&](const QVariant& v) {
-        return v.typeId() == QMetaType::QString ? resolved(palette, v.toString()) : v.value<QColor>();
-    };
-    const QStringList keys = styleKeys(g);
     QVariantMap out;
-    for (const QString& key : keys) {
-        const QVariant v = authoredIn(g, kind, key);
-        if (v.isValid())
-            out.insert(key, colour(v));
+    for (const StyleKey& k : g.keys) {
+        const QVariant v = authoredIn(g, kind, QLatin1String(k.key));
+        if (!v.isValid())
+            continue;
+        if (k.isLength())
+            out.insert(QLatin1String(k.key), v);
+        else
+            out.insert(QLatin1String(k.key), v.typeId() == QMetaType::QString
+                                                  ? resolved(palette, v.toString()) : v.value<QColor>());
     }
-    if (out.contains("background") && !painted) {
-        const QColor bg = out.value("background").value<QColor>();
-        const QColor shown = over(bg, resolved(palette, QStringLiteral("background")));
-        const QColor press = QColor::fromRgbF(0, 0, 0, kPressShade);
-        if (keys.contains("text") && !out.contains("text"))
-            out.insert("text", readableOn({ shown, over(press, shown) }));
-        if (keys.contains("backgroundHover") && !out.contains("backgroundHover")) {
-            const QColor fg = out.value("text").value<QColor>();
-            out.insert("backgroundHover",
+    if (!touched(g, kind))
+        return out;
+    // A colour as it ends up: set, else its default.
+    const std::function<QColor(const QString&)> valueOf = [&](const QString& key) -> QColor {
+        if (out.contains(key))
+            return out.value(key).value<QColor>();
+        const QString fallback = QLatin1String(keyIn(g, key)->fallback);
+        if (fallback.startsWith(QLatin1Char('@')))
+            return valueOf(fallback.mid(1));
+        QColor c;
+        return parseColor(fallback, &c) ? c : resolved(palette, fallback);
+    };
+    const QColor page = resolved(palette, QStringLiteral("background"));
+    const QColor press = QColor::fromRgbF(0, 0, 0, kPressShade);
+    QStringList labelled;
+    for (const StyleLabel& l : g.labels) {
+        const bool first = !labelled.contains(QLatin1String(l.label));
+        labelled << QLatin1String(l.label);
+        if (!*l.surface || !out.contains(QLatin1String(l.surface))
+            || (painted && hides(g, QLatin1String(l.surface))))
+            continue;
+        const QColor bg = out.value(QLatin1String(l.surface)).value<QColor>();
+        const QColor shown = over(bg, page);
+        if (first && !out.contains(QLatin1String(l.label)))
+            out.insert(QLatin1String(l.label), *l.pressed ? readableOn({ shown, over(press, shown) })
+                                                          : readableOn({ shown }));
+        if (*l.hover && !out.contains(QLatin1String(l.hover))) {
+            const QColor fg = valueOf(QLatin1String(l.label));
+            out.insert(QLatin1String(l.hover),
                        over(QColor::fromRgbF(fg.redF(), fg.greenF(), fg.blueF(), kHoverTint), bg));
         }
-        if (keys.contains("backgroundPressed") && !out.contains("backgroundPressed"))
-            out.insert("backgroundPressed", over(press, bg));
+        if (*l.pressed && !out.contains(QLatin1String(l.pressed)))
+            out.insert(QLatin1String(l.pressed), over(press, bg));
     }
-    for (const StyleColour& c : g.colours)
-        if (!out.contains(c.key) && c.fallback[0] != '@')
-            out.insert(c.key, resolved(palette, QLatin1String(c.fallback)));
-    for (const StyleColour& c : g.colours)
-        if (!out.contains(c.key))
-            out.insert(c.key, out.value(QLatin1String(c.fallback + 1)));
+    for (const StyleKey& k : g.keys)
+        if (!k.isLength())
+            out.insert(QLatin1String(k.key), valueOf(QLatin1String(k.key)));
     return out;
 }
 
-// Only what the theme changes: a kind's corners and outline if it sets them,
-// and every group it sets a colour in, filled in. The rest is the controls'
-// own defaults (ControlTokens.qml).
+// Only what the theme changes: each group it sets something in. The rest is
+// the controls' own defaults (ControlTokens.qml).
 QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palette,
                                const QVariantMap& gradients)
 {
@@ -818,18 +868,16 @@ QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palett
     for (auto k = own.cbegin(); k != own.cend(); ++k) {
         const QVariantMap mine = k.value().toMap();
         QVariantMap kind;
-        for (const char* key : { "radius", "borderWidth" })
-            if (mine.contains(QLatin1String(key)))
-                kind.insert(QLatin1String(key), mine.value(QLatin1String(key)));
-        for (const StyleGroup& g : kStyleGroups) {
-            if (k.key() != QLatin1String(g.kind) || !touched(g, mine))
+        for (const StyleGroup& g : styleGroups()) {
+            if (k.key() != QLatin1String(g.kind))
                 continue;
-            const QVariantMap colours = resolvedGroup(
-                g, mine, palette, *g.gradientSlot && gradients.contains(QLatin1String(g.gradientSlot)));
+            const QVariantMap values = resolvedGroup(g, mine, palette, paintedIn(g, gradients));
+            if (values.isEmpty())
+                continue;
             if (*g.variant)
-                kind.insert(QLatin1String(g.variant), colours);
+                kind.insert(QLatin1String(g.variant), values);
             else
-                kind.insert(colours);
+                kind.insert(values);
         }
         if (!kind.isEmpty())
             out.insert(k.key(), kind);
@@ -837,15 +885,16 @@ QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palett
     return out;
 }
 
-// Warnings for what a theme's styles can't do: a label under 4.5:1 on its
-// background as shown over the page, hovered or pressed; over a gradient,
-// under 3:1 as the gradient's own label is checked; a colour a gradient
-// hides. Only where the theme set the label or that background.
+// Warnings for what a theme's styles can't do: a label under its contrast
+// (StyleLabel) on its surface as shown over the page, hovered or pressed;
+// over a gradient, under 3:1 as the gradient's own label is checked; a
+// colour a gradient hides. Only where the theme set the label or a surface.
 void warnComponents(const QVariantMap& own, const QVariantMap& palette,
                     const QVariantMap& gradients, QStringList& warnings)
 {
     const QVariantMap styles = resolvedComponents(own, palette, gradients);
-    for (const StyleGroup& g : kStyleGroups) {
+    const QColor page = resolved(palette, QStringLiteral("background"));
+    for (const StyleGroup& g : styleGroups()) {
         const QVariantMap mine = own.value(QLatin1String(g.kind)).toMap();
         if (!touched(g, mine))
             continue;
@@ -853,45 +902,48 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
         const QVariantMap colours = *g.variant ? kind.value(QLatin1String(g.variant)).toMap() : kind;
         const QString at = QStringLiteral("components.%1%2").arg(
             QLatin1String(g.kind), *g.variant ? QStringLiteral(".") + QLatin1String(g.variant) : QString());
-        const bool painted = *g.gradientSlot && gradients.contains(QLatin1String(g.gradientSlot));
+        const bool painted = paintedIn(g, gradients);
+        const QString slot = QLatin1String(g.gradientSlot);
+        const auto set = [&](const char* key) { return *key && authoredIn(g, mine, QLatin1String(key)).isValid(); };
         if (painted) {
-            const QString slot = QLatin1String(g.gradientSlot);
             const QVariantMap variant = mine.value(QLatin1String(g.variant)).toMap();
-            for (const char* key : { "background", "backgroundHover", "backgroundPressed", "border" })
+            for (const char* key : g.painted)
                 if (variant.contains(QLatin1String(key)))
                     warnings << QStringLiteral("'%1.%2' doesn't show: 'gradients.%3' paints it")
                                     .arg(at, QLatin1String(key), slot);
-            if (!authoredIn(g, mine, "text").isValid())
-                continue;
-            const Readability r = readabilityOf(colours.value("text").value<QColor>(),
-                                                surfacesOf(slot, gradients.value(slot).toMap(), palette),
-                                                true);
-            const double worst = std::min({ r.rest.ratio, r.hovered.ratio, r.pressed.ratio });
-            if (worst < 3)
-                warnings << QStringLiteral("'%1.text' is hard to read on 'gradients.%2' (%3:1)")
-                                .arg(at, slot).arg(worst, 0, 'f', 1);
-            continue;
         }
-        if (!colours.contains("text"))
-            continue;
-        const QColor text = colours.value("text").value<QColor>();
-        const QColor page = resolved(palette, QStringLiteral("background"));
-        // A label or background the theme sets is checked in every state.
-        const bool all = authoredIn(g, mine, "text").isValid()
-                         || authoredIn(g, mine, "background").isValid();
-        const std::pair<const char*, const char*> states[] = {
-            { "background", "" }, { "backgroundHover", " when hovered" },
-            { "backgroundPressed", " when pressed" },
-        };
-        for (const auto& [key, when] : states) {
-            if (!colours.contains(QLatin1String(key))
-                || !(all || authoredIn(g, mine, QLatin1String(key)).isValid()))
+        for (const StyleLabel& l : g.labels) {
+            const QString label = QLatin1String(l.label);
+            const QColor fg = colours.value(label).value<QColor>();
+            if (painted && hides(g, QLatin1String(l.surface))) {
+                if (!set(l.label))
+                    continue;
+                const Readability r = readabilityOf(fg, surfacesOf(slot, gradients.value(slot).toMap(),
+                                                                   palette), true);
+                const double worst = std::min({ r.rest.ratio, r.hovered.ratio, r.pressed.ratio });
+                if (worst < 3)
+                    warnings << QStringLiteral("'%1.%2' is hard to read on 'gradients.%3' (%4:1)")
+                                    .arg(at, label, slot).arg(worst, 0, 'f', 1);
                 continue;
-            const QColor bg = over(colours.value(QLatin1String(key)).value<QColor>(), page);
-            const double ratio = contrast(over(text, bg), bg);
-            if (ratio < kLabelContrast)
-                warnings << QStringLiteral("'%1.text' is hard to read on its background%2 (%3:1)")
-                                .arg(at, QLatin1String(when)).arg(ratio, 0, 'f', 1);
+            }
+            // A label or surface the theme sets is checked in every state.
+            const bool all = set(l.label) || set(l.surface);
+            const QString on = *l.surface ? QStringLiteral("its ") + QLatin1String(l.surface)
+                                          : QStringLiteral("the page");
+            const std::pair<const char*, const char*> states[] = {
+                { l.surface, "" }, { l.hover, " when hovered" }, { l.pressed, " when pressed" },
+            };
+            for (const auto& [key, when] : states) {
+                // At rest on the page; a hover or press only where there's one.
+                if ((*when && !*key) || !(all || set(key)))
+                    continue;
+                const QColor bg = *key ? over(colours.value(QLatin1String(key)).value<QColor>(), page)
+                                       : page;
+                const double ratio = contrast(over(fg, bg), bg);
+                if (ratio < l.contrast)
+                    warnings << QStringLiteral("'%1.%2' is hard to read on %3%4 (%5:1)")
+                                    .arg(at, label, on, QLatin1String(when)).arg(ratio, 0, 'f', 1);
+            }
         }
     }
 }
@@ -983,17 +1035,55 @@ QVariantMap Logos::ThemeStore::componentsOf(const QVariantMap& theme)
 QVariantList Logos::ThemeStore::componentDefaults()
 {
     QVariantList out;
-    for (const StyleShape& s : kStyleShapes) {
-        out << QVariantMap{ { "kind", s.kind }, { "variant", "" }, { "key", "radius" },
-                            { "default", s.radius } };
-        out << QVariantMap{ { "kind", s.kind }, { "variant", "" }, { "key", "borderWidth" },
-                            { "default", "size.borderWidth" } };
-    }
-    for (const StyleGroup& g : kStyleGroups)
-        for (const StyleColour& c : g.colours)
-            out << QVariantMap{ { "kind", g.kind }, { "variant", g.variant }, { "key", c.key },
-                                { "default", c.fallback } };
+    for (const StyleGroup& g : styleGroups())
+        for (const StyleKey& k : g.keys) {
+            QVariantMap row{ { "kind", g.kind }, { "variant", g.variant }, { "key", k.key },
+                             { "type", k.isLength() ? "length" : "colour" }, { "default", k.fallback } };
+            if (k.isLength()) {
+                row.insert("min", k.min);
+                row.insert("max", k.max);
+            }
+            out << row;
+        }
     return out;
+}
+
+QStringList Logos::ThemeStore::componentTableProblems()
+{
+    QStringList problems;
+    const QStringList palette = paletteTokenList();
+    for (const StyleGroup& g : styleGroups()) {
+        const QString at = QStringLiteral("%1.%2").arg(QLatin1String(g.kind), QLatin1String(g.variant));
+        const auto isColour = [&](const char* key) {
+            const StyleKey* k = keyIn(g, QLatin1String(key));
+            return k && !k->isLength();
+        };
+        if (*g.variant && kindKey(QLatin1String(g.kind), QLatin1String(g.variant)))
+            problems << at + QStringLiteral(": a variant named like a key");
+        for (const StyleKey& k : g.keys) {
+            const StyleKey* first = kindKey(QLatin1String(g.kind), QLatin1String(k.key));
+            if (first->isLength() != k.isLength() || first->min != k.min || first->max != k.max)
+                problems << at + QStringLiteral(".%1: typed unlike elsewhere in its kind").arg(k.key);
+            const QString fallback = QLatin1String(k.fallback);
+            QColor c;
+            bool number = false;
+            const double n = fallback.toDouble(&number);
+            const bool fine = k.isLength()
+                ? metricTokens().contains(fallback) || (number && n >= k.min && n <= k.max)
+                : fallback.startsWith(QLatin1Char('@')) ? isColour(k.fallback + 1)
+                : parseColor(fallback, &c) || palette.contains(fallback);
+            if (!fine)
+                problems << at + QStringLiteral(".%1: bad default '%2'").arg(k.key, fallback);
+        }
+        for (const StyleLabel& l : g.labels)
+            for (const char* key : { l.label, l.surface, l.hover, l.pressed })
+                if ((*key || key == l.label) && !isColour(key))
+                    problems << at + QStringLiteral(": label key '%1' isn't a colour of it").arg(key);
+        for (const char* key : g.painted)
+            if (!isColour(key))
+                problems << at + QStringLiteral(": painted key '%1' isn't a colour of it").arg(key);
+    }
+    return problems;
 }
 
 QBrush Logos::ThemeStore::brush(const QString& slot, const QRectF& area, const QColor& fallback) const

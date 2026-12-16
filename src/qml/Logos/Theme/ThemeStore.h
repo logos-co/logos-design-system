@@ -61,15 +61,19 @@ public:
     QBrush brush(const QString& slot, const QRectF& area, const QColor& fallback) const;
 
     // A theme's component styles (docs/themes.md), only what it changes:
-    // { kind: { radius, borderWidth, colour, variant: { colour } } }, every
-    // group it sets a colour in filled in. The rest is each control's default.
+    // { kind: { key, variant: { key } } }, a colour as a QColor, a length as
+    // a number; every group it sets a colour in filled in. The rest is each
+    // control's default.
     QVariantMap components(const QString& id) const;
     QVariantMap components() const { return m_components; }
     // The same for a theme as parseDocument() gives it.
     static QVariantMap componentsOf(const QVariantMap& theme);
     // What a theme may style, with each default: [{ kind, variant, key,
-    // default }], a default a palette colour, "@key" or a metric.
+    // type, min, max, default }]. A colour's default is a palette colour,
+    // "@key" or "#RRGGBBAA"; a length's a metric or a number.
     static QVariantList componentDefaults();
+    // Mistakes in that table, for the tests: none.
+    static QStringList componentTableProblems();
 
     // Theme's sizes for C++ (QSS, widgets): "spacing.small", "size.controlLarge",
     // "typography.primaryText". Only those the same in every view: a phone's

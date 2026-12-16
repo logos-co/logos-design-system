@@ -7,6 +7,7 @@
 #include <QLinearGradient>
 #include <QLoggingCategory>
 #include <QRadialGradient>
+#include <QRegularExpression>
 #include <QPainter>
 #include <QQuickStyle>
 #include <QSettings>
@@ -64,6 +65,23 @@ public:
         return Logos::ThemeStore::componentsOf(parse(json).value("theme").toMap());
     }
     Q_INVOKABLE QVariantList componentDefaults() const { return Logos::ThemeStore::componentDefaults(); }
+    Q_INVOKABLE QStringList componentTableProblems() const { return Logos::ThemeStore::componentTableProblems(); }
+    // "kind.variant.key" for each d.style() call in ControlTokens.qml, as
+    // built into the library; empty if it can't be read.
+    Q_INVOKABLE QStringList styleCalls() const
+    {
+        QFile f(QStringLiteral(":/qt/qml/Logos/Theme/ControlTokens.qml"));
+        if (!f.open(QIODevice::ReadOnly))
+            return {};
+        static const QRegularExpression call(
+            QStringLiteral(R"re(d\.style\("(\w+)",\s*"(\w*)",\s*"(\w+)")re"));
+        QStringList out;
+        for (auto it = call.globalMatch(QString::fromUtf8(f.readAll())); it.hasNext();) {
+            const auto m = it.next();
+            out << m.captured(1) + QLatin1Char('.') + m.captured(2) + QLatin1Char('.') + m.captured(3);
+        }
+        return out;
+    }
     Q_INVOKABLE QStringList paletteTokens() const { return Logos::ThemeStore::paletteTokens(); }
     Q_INVOKABLE QStringList metricTokens() const { return Logos::ThemeStore::metricTokens(); }
     Q_INVOKABLE int metric(const QString& token) const { return Logos::ThemeStore::metric(token); }

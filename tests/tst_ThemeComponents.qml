@@ -68,13 +68,56 @@ TestCase {
             const actual = read(d.kind, d.variant, d.key)
             verify(actual !== undefined, at(d) + " is missing from ControlTokens")
             verify(token(d.kind, d.variant, d.key) !== undefined, at(d) + " is missing from Theme.controls")
-            if (d.default.indexOf(".") > 0)
-                compare(actual, ThemeTestHelper.metric(d.default), at(d))
+            if (d.type === "length")
+                compare(actual, isNaN(Number(d.default)) ? ThemeTestHelper.metric(d.default) : Number(d.default),
+                        at(d))
             else if (d.default[0] === "@")
                 same(actual, read(d.kind, d.variant, d.default.slice(1)), at(d))
+            else if (d.default[0] === "#")
+                same(actual, d.default, at(d))
             else
                 same(actual, palette[d.default], at(d))
         }
+    }
+
+    // Every key a theme may set is typed once per kind, with a default and
+    // labels that name its own colours.
+    function test_the_table_is_consistent() {
+        compare(ThemeTestHelper.componentTableProblems(), [])
+    }
+
+    // Each key reaches its own token, and each token a theme can style is in
+    // the table: a misspelt d.style() would fall back to its default unseen.
+    function test_every_key_reaches_its_token() {
+        const defaults = ThemeTestHelper.componentDefaults()
+        const components = {}
+        const expected = []
+        for (let i = 0; i < defaults.length; ++i) {
+            const d = defaults[i]
+            const kind = components[d.kind] = components[d.kind] || {}
+            const group = d.variant ? (kind[d.variant] = kind[d.variant] || {}) : kind
+            // Unlike any default or other key; the store would clamp a length, not these.
+            group[d.key] = d.type === "length" ? 1000 + i
+                                               : Qt.rgba((i % 251) / 255, ((i * 7) % 253) / 255, 0.25, 1)
+            expected.push({ d: d, value: group[d.key] })
+        }
+        const tokens = createTemporaryObject(tokensComp, tc, { palette: Theme.palette, components: components })
+        verify(tokens)
+        for (const e of expected) {
+            const d = e.d, at = d.kind + "." + (d.variant ? d.variant + "." : "") + d.key
+            const actual = d.variant ? tokens[d.kind][d.variant][d.key] : tokens[d.kind][d.key]
+            if (d.type === "length")
+                compare(actual, e.value, at)
+            else
+                same(actual, e.value, at)
+        }
+        const rows = defaults.map(d => d.kind + "." + d.variant + "." + d.key)
+        const calls = ThemeTestHelper.styleCalls()
+        verify(calls.length > 0, "ControlTokens.qml couldn't be read")
+        for (const c of calls)
+            verify(rows.indexOf(c) >= 0, c + " is styled in ControlTokens.qml but not in ThemeStore's table")
+        for (const r of rows)
+            compare(calls.filter(c => c === r).length, 1, r + " is read once in ControlTokens.qml")
     }
 
     // test.styled: corners and outline, a background for every button, its
