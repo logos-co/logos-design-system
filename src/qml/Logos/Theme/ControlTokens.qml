@@ -245,7 +245,7 @@ QtObject {
         readonly property color backgroundHover: d.style("iconButton", "", "backgroundHover", tokens.palette.backgroundMuted)
         readonly property color backgroundPressed: d.style("iconButton", "", "backgroundPressed", tokens.palette.background)
         readonly property color border: d.style("iconButton", "", "border", tokens.palette.borderStrong)
-        // The outline while hovered, pressed or focused; the arrows' focus ring.
+        // The outline while hovered, pressed or focused.
         readonly property color borderActive: d.style("iconButton", "", "borderActive", tokens.palette.overlayOrange)
         readonly property color icon: d.style("iconButton", "", "icon", tokens.palette.textTertiary)
         readonly property QtObject flat: QtObject {
@@ -253,8 +253,17 @@ QtObject {
             // LogosCopyButton's, while hovered, pressed or focused.
             readonly property color iconActive: d.style("iconButton", "flat", "iconActive", tokens.palette.text)
         }
+        // The page cells, the page-size picker and the arrows' focus ring.
         readonly property QtObject paginator: QtObject {
             readonly property real radius: d.style("iconButton", "paginator", "radius", tokens.spacing.radiusLarge)
+            readonly property real borderWidth: d.style("iconButton", "paginator", "borderWidth", tokens.size.borderWidth)
+            readonly property color background: d.style("iconButton", "paginator", "background", tokens.palette.surfaceRecessed)
+            readonly property color backgroundPressed: d.style("iconButton", "paginator", "backgroundPressed", tokens.palette.pressed)
+            readonly property color backgroundCurrent: d.style("iconButton", "paginator", "backgroundCurrent", tokens.palette.surfaceContrast)
+            readonly property color border: d.style("iconButton", "paginator", "border", tokens.palette.borderStrong)
+            readonly property color borderActive: d.style("iconButton", "paginator", "borderActive", tokens.palette.overlayOrange)
+            readonly property color text: d.style("iconButton", "paginator", "text", tokens.palette.textMuted)
+            readonly property color textCurrent: d.style("iconButton", "paginator", "textCurrent", tokens.palette.backgroundBlack)
             readonly property color icon: d.style("iconButton", "paginator", "icon", tokens.palette.text)
         }
         // The ring and the "i"; active while hovered or open.

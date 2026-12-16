@@ -63,7 +63,7 @@ TestCase {
     Component { id: iconButtonComp; LogosIconButton { iconSource: "qrc:/test-icon.png" } }
     Component { id: copyButtonComp; LogosCopyButton { value: "x" } }
     Component { id: infoButtonComp; LogosInfoButton { text: "Help" } }
-    Component { id: paginatorComp; LogosPaginator { width: 500; totalCount: 200 } }
+    Component { id: paginatorComp; LogosPaginator { width: 560; totalCount: 200; pageSizeOptions: [10, 20] } }
 
     function test_icon_button() {
         const t = Theme.controls.iconButton
@@ -100,14 +100,40 @@ TestCase {
         mouseMove(tc, tc.width - 1, tc.height - 1)
     }
 
-    function test_paginator_arrows() {
-        const t = Theme.controls.iconButton
+    function test_paginator() {
+        const t = Theme.controls.iconButton.paginator
         const p = make(paginatorComp)
         for (const arrow of [p.firstButton, p.prevButton, p.nextButton, p.lastButton]) {
-            same(arrow.iconColor, t.paginator.icon, "arrow icon")
-            compare(arrow.background.radius, t.paginator.radius)
+            same(arrow.iconColor, t.icon, "arrow icon")
+            compare(arrow.background.radius, t.radius)
             same(arrow.background.border.color, t.borderActive, "arrow focus ring")
         }
+        const current = p.pageCells.itemAt(0)
+        const cell = p.pageCells.itemAt(1)
+        verify(current.isCurrent && !cell.isCurrent)
+        same(current.background.color, t.backgroundCurrent, "current cell")
+        same(current.contentItem.color, t.textCurrent, "current number")
+        same(cell.background.color, t.background, "cell")
+        same(cell.background.border.color, t.border, "cell border")
+        compare(cell.background.border.width, t.borderWidth)
+        compare(cell.background.radius, t.radius)
+        same(cell.contentItem.color, t.text, "number")
+        mousePress(cell)
+        same(cell.background.color, t.backgroundPressed, "pressed cell")
+        mouseRelease(cell)
+
+        const picker = p.pageSizeSelector
+        verify(picker.visible)
+        same(picker.background.color, t.background, "picker")
+        same(picker.background.border.color, t.border, "picker border")
+        compare(picker.background.border.width, t.borderWidth)
+        compare(picker.background.radius, t.radius)
+        same(picker.textColor, t.text, "picker text")
+
+        const focused = make(paginatorComp).pageCells.itemAt(1)
+        focused.forceActiveFocus(Qt.TabFocusReason)
+        verify(focused.visualFocus)
+        same(focused.background.border.color, t.borderActive, "cell focus ring")
     }
 
     Component { id: toolButtonComp; LogosToolButton { text: "Tool"; hoverEnabled: true } }

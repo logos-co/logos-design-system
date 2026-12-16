@@ -188,18 +188,22 @@ gradient's own label is. A disabled button keeps the palette's colours.
 
 `LogosIconButton`; its variants are flat ones (`flat`, also
 `LogosCopyButton`, `LogosSearchToggle` and the ✕ and ⋯ buttons in other
-controls), `LogosPaginator`'s arrows (`paginator`) and `LogosInfoButton`
+controls), `LogosPaginator` (`paginator`: its page cells, its page-size
+picker and its arrows) and `LogosInfoButton`
 (`info`).
 
 | Key | On | Default |
 |---|---|---|
-| `radius` | `iconButton`, `paginator` | `Theme.spacing.radiusPill` / `radiusLarge` (the arrows' focus ring) |
-| `borderWidth` | `iconButton` | `Theme.size.borderWidth` |
-| `background` | `iconButton` | `backgroundButton` |
+| `radius` | `iconButton`, `paginator` | `Theme.spacing.radiusPill` / `radiusLarge` |
+| `borderWidth` | `iconButton`, `paginator` | `Theme.size.borderWidth` |
+| `background` | `iconButton`, `paginator` | `backgroundButton` / `surfaceRecessed` (a page cell, the picker) |
 | `backgroundHover` | `iconButton` | `backgroundMuted`; also while focused |
-| `backgroundPressed` | `iconButton` | `background` |
-| `border` | `iconButton`, `info` | `borderStrong` / `borderGlyph` (the ring) |
-| `borderActive` | `iconButton`, `info` | `overlayOrange`: the outline while hovered, pressed or focused, and the arrows' focus ring / `text`: the ring while hovered or open |
+| `backgroundPressed` | `iconButton`, `paginator` | `background` / `pressed` |
+| `backgroundCurrent` | `paginator` | `surfaceContrast`: the current page's cell |
+| `border` | `iconButton`, `paginator`, `info` | `borderStrong` / `borderStrong` / `borderGlyph` (the ring) |
+| `borderActive` | `iconButton`, `paginator`, `info` | `overlayOrange`: the outline while hovered, pressed or focused / `overlayOrange`: the focus ring / `text`: the ring while hovered or open |
+| `text` | `paginator` | `textMuted`: the page numbers, the picker's text |
+| `textCurrent` | `paginator` | `backgroundBlack`: the current page's number |
 | `icon` | `iconButton`, `flat`, `paginator`, `info` | `textTertiary` / `textTertiary` / `text` / `textMuted` (the "i") |
 | `iconActive` | `flat`, `info` | `text`: a `LogosCopyButton`'s while hovered, pressed or focused / the "i" while hovered or open |
 

@@ -301,6 +301,11 @@ TestCase {
         near(c.combo.backgroundPressed, "#C0C0C0", "combo press")
         same(c.iconButton.icon, "#000000", "icon button icon")
         near(c.iconButton.backgroundHover, "#DDDDDD", "icon button hover")
+        // The paginator's cells take it too; their numbers follow.
+        same(c.iconButton.paginator.text, "#000000", "page numbers")
+        near(c.iconButton.paginator.backgroundPressed, "#C0C0C0", "page cell press")
+        const cur = ThemeTestHelper.componentsOf(doc({ iconButton: { paginator: { backgroundCurrent: "#101010" } } }))
+        same(cur.iconButton.paginator.textCurrent, "#FFFFFF", "current page number")
         // Flat ones have no background to take, so keep their defaults.
         verify(c.iconButton.flat === undefined)
         // A variant takes a key set on its kind.
@@ -321,6 +326,10 @@ TestCase {
         const page = ThemeTestHelper.parse(doc({ iconButton: { flat: { icon: "#202020" } } }, { background: "#000000" }))
         verify(hasWarning(page, "'components.iconButton.flat.icon' is hard to read on the page (1.3:1)"),
                page.warnings.join("; "))
+        const cell = ThemeTestHelper.parse(doc({ iconButton: { paginator: { backgroundCurrent: "#000000",
+                                                                            textCurrent: "#303030" } } }))
+        verify(hasWarning(cell, "'components.iconButton.paginator.textCurrent' is hard to read on its background"),
+               cell.warnings.join("; "))
         // A hover the theme sets is checked against the label it keeps.
         const hover = ThemeTestHelper.parse(doc({ toolButton: { backgroundHover: "#FFFFFF" } }))
         verify(hasWarning(hover, "'components.toolButton.text' is hard to read on its background when hovered"),

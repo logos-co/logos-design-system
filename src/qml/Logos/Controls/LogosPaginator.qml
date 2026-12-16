@@ -407,7 +407,7 @@ Control {
                 color: "transparent"
                 radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(firstBtn)
-                border.color: Theme.controls.iconButton.borderActive
+                border.color: Theme.controls.iconButton.paginator.borderActive
             }
             onClicked: d.request(1)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }
@@ -431,7 +431,7 @@ Control {
                 color: "transparent"
                 radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(prevBtn)
-                border.color: Theme.controls.iconButton.borderActive
+                border.color: Theme.controls.iconButton.paginator.borderActive
             }
             onClicked: d.request(root.currentPage - 1)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }
@@ -473,16 +473,17 @@ Control {
 
                     background: Rectangle {
                         visible: !pageCell.isEllipsis
-                        radius: Theme.spacing.radiusLarge
+                        radius: Theme.controls.iconButton.paginator.radius
                         color: pageCell.isCurrent
-                               ? Theme.palette.surfaceContrast
+                               ? Theme.controls.iconButton.paginator.backgroundCurrent
                                : (pageCell.pressed
-                                  ? Theme.palette.pressed
-                                  : Theme.palette.surfaceRecessed)
-                        border.width: pageCell.visualFocus ? Theme.size.focusWidth : (pageCell.isCurrent ? 0 : Theme.size.borderWidth)
+                                  ? Theme.controls.iconButton.paginator.backgroundPressed
+                                  : Theme.controls.iconButton.paginator.background)
+                        border.width: pageCell.visualFocus ? Theme.size.focusWidth
+                                                           : (pageCell.isCurrent ? 0 : Theme.controls.iconButton.paginator.borderWidth)
                         border.color: pageCell.visualFocus
-                                      ? Theme.palette.overlayOrange
-                                      : Theme.palette.borderStrong
+                                      ? Theme.controls.iconButton.paginator.borderActive
+                                      : Theme.controls.iconButton.paginator.border
                     }
 
                     contentItem: LogosText {
@@ -490,8 +491,8 @@ Control {
                         font.pixelSize: Theme.typography.primaryText
                         font.weight: Theme.typography.weightMedium
                         color: pageCell.isCurrent
-                               ? Theme.palette.backgroundBlack
-                               : Theme.palette.textMuted
+                               ? Theme.controls.iconButton.paginator.textCurrent
+                               : Theme.controls.iconButton.paginator.text
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -532,7 +533,7 @@ Control {
                 color: "transparent"
                 radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(nextBtn)
-                border.color: Theme.controls.iconButton.borderActive
+                border.color: Theme.controls.iconButton.paginator.borderActive
             }
             onClicked: d.request(root.currentPage + 1)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }
@@ -556,7 +557,7 @@ Control {
                 color: "transparent"
                 radius: Theme.controls.iconButton.paginator.radius
                 border.width: d.navFocusBorderWidth(lastBtn)
-                border.color: Theme.controls.iconButton.borderActive
+                border.color: Theme.controls.iconButton.paginator.borderActive
             }
             onClicked: d.request(root.pageCount)
             Keys.onLeftPressed: function(event) { d.handleNavKey(event) }
@@ -578,14 +579,14 @@ Control {
             visible: d.sizesFit
             implicitHeight: Theme.controls.paginator.height
 
-            textColor: Theme.palette.textMuted
+            textColor: Theme.controls.iconButton.paginator.text
             indicatorColor: root.iconColor
 
             background: Rectangle {
-                color: Theme.palette.surfaceRecessed
-                radius: Theme.spacing.radiusLarge
-                border.color: Theme.palette.borderStrong
-                border.width: Theme.size.borderWidth
+                color: Theme.controls.iconButton.paginator.background
+                radius: Theme.controls.iconButton.paginator.radius
+                border.color: Theme.controls.iconButton.paginator.border
+                border.width: Theme.controls.iconButton.paginator.borderWidth
             }
 
             model: d.sizeOptionLabels()
