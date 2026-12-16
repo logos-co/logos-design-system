@@ -20,6 +20,12 @@ TestCase {
         ThemeTestHelper.clearInstalled()
     }
 
+    // Each test installs into an empty folder: a second install of an id
+    // needs the user's go.
+    function init() {
+        ThemeTestHelper.clearInstalled()
+    }
+
     function findTheme(id) {
         var list = ThemeRegistry.themes
         for (var i = 0; i < list.length; ++i)
@@ -126,6 +132,93 @@ TestCase {
             verify(!r.ok, "case " + i + " should be rejected: " + cases[i])
             verify(r.errors.length > 0)
         }
+    }
+
+    // Names can't pose as another: invisible, direction-changing and
+    // line-breaking characters, a built-in's name, and when installing,
+    // Logos's author name and id prefix.
+    function test_names_cant_pose_as_another() {
+        var refused = [
+            minimalDoc({ name: "Ocean\u202Eevil" }),
+            minimalDoc({ name: "Da\u200Brk" }),
+            minimalDoc({ author: "Logos\u2028Team" }),
+            minimalDoc({ author: "a\u2029b" }),
+            minimalDoc({ name: "Dark" }),
+            minimalDoc({ name: " dARK " }),
+            minimalDoc({ name: "Dark\u00A0" }),
+            minimalDoc({ name: "D ark" }),
+            // Blank-looking letters, and a variation selector, which shows nothing alone.
+            minimalDoc({ name: "Dark\u3164" }),
+            minimalDoc({ name: "D\u034Fark" }),
+            minimalDoc({ name: "Dark\u2800" }),
+            minimalDoc({ name: "Dark\u115F" }),
+            minimalDoc({ name: "Dark\u180B" }),
+            minimalDoc({ name: "Dark\uFE0F" }),
+            minimalDoc({ name: "Da\u200Drk" }),
+            // Code points kept for invisible characters to come, drawn as nothing.
+            minimalDoc({ name: "Dark\uFFF0" }),
+            minimalDoc({ name: "Dark\u2065" }),
+            minimalDoc({ name: "Dark\uDB40\uDC80" }),
+            minimalDoc({ name: "Dark\uDB40\uDDF0" }),
+            // Nothing that shows; fullwidth letters.
+            minimalDoc({ name: "\u200D\u200C" }),
+            minimalDoc({ name: "\uFE0F" }),
+            minimalDoc({ name: "\uFF24\uFF41\uFF52\uFF4B" }),
+        ]
+        for (var i = 0; i < refused.length; ++i) {
+            var r = ThemeTestHelper.parse(refused[i])
+            verify(!r.ok, "case " + i + " should be refused: " + refused[i])
+        }
+        // A lone surrogate, as JSON can carry it.
+        var lone = ThemeTestHelper.parse('{"formatVersion":1,"id":"test.doc","name":"X\\ud800","author":"tests","mode":"dark"}')
+        verify(!lone.ok, "a lone surrogate")
+        verify(ThemeTestHelper.parse(minimalDoc({ name: "Darker" })).ok)
+        verify(ThemeTestHelper.parse(minimalDoc({ name: "Café Ünïcode" })).ok)
+        // Emoji and scripts that need a joiner.
+        verify(ThemeTestHelper.parse(minimalDoc({ name: "Dev \uD83D\uDC68\u200D\uD83D\uDCBB" })).ok)
+        verify(ThemeTestHelper.parse(minimalDoc({ name: "\u0645\u06CC\u200C\u062E\u0648\u0627\u0645" })).ok)
+        verify(ThemeTestHelper.parse(minimalDoc({ name: "Ocean \u2764\uFE0F" })).ok)
+
+        // Only installing keeps them for Logos's own themes.
+        var logos = [minimalDoc({ author: "Logos" }), minimalDoc({ author: " logos" }),
+                     minimalDoc({ author: "Lo gos" }), minimalDoc({ author: "Logos\uFE0F" }),
+                     minimalDoc({ author: "\uFF2C\uFF4F\uFF47\uFF4F\uFF53" }),
+                     minimalDoc({ id: "logos.ocean" })]
+        for (var j = 0; j < logos.length; ++j) {
+            var strict = ThemeTestHelper.parse(logos[j], true)
+            verify(!strict.ok, "installing case " + j + ": " + logos[j])
+            verify(strict.errors.join(" ").indexOf("reserved") >= 0, strict.errors.join("; "))
+            verify(ThemeTestHelper.parse(logos[j]).ok, "loading case " + j)
+        }
+        verify(ThemeTestHelper.parse(minimalDoc({ id: "logosfan.ocean", author: "Logos fan" }), true).ok)
+    }
+
+    // A host shows warnings under its own heading: at most 20, and an
+    // unknown key only as letters, digits and _$.- , cut at 32.
+    function test_warnings_are_capped_and_keys_cleaned() {
+        var many = { formatVersion: 1, id: "test.doc", name: "Doc", author: "tests", mode: "dark" }
+        for (var i = 0; i < 6000; ++i)
+            many["k" + i] = 1
+        var r = ThemeTestHelper.parse(JSON.stringify(many))
+        verify(r.ok, r.errors.join("; "))
+        compare(r.warnings.length, 20)
+        compare(r.warnings[19], "and 5981 more")
+
+        var words = ThemeTestHelper.parse(minimalDoc({
+            "Your wallet is at risk.\nVisit evil.example now": 1,
+            palette: { "Call\u202E 555-0100": "#FFFFFF" },
+        }))
+        compare(words.warnings.length, 2, words.warnings.join("; "))
+        verify(hasWarning(words, "unknown key 'Your?wallet?is?at?risk.?Visit?ev...' ignored"), words.warnings.join("; "))
+        verify(hasWarning(words, "unknown colour 'palette.Call??555-0100' ignored"), words.warnings.join("; "))
+
+        var bad = {}
+        var tokens = ThemeRegistry.paletteTokens
+        for (var t = 0; t < tokens.length; ++t)
+            bad[tokens[t]] = "nope"
+        var strict = ThemeTestHelper.parse(minimalDoc({ palette: bad }), true)
+        compare(strict.errors.length, 20)
+        compare(strict.errors[19], "and " + (tokens.length - 19) + " more")
     }
 
     function test_rejects_oversized_document() {
@@ -247,9 +340,9 @@ TestCase {
         verify(ThemeManager.install(installPath("good.theme.json")).ok)
         verify(ThemeManager.select("test.installed"))
         paletteSpy.clear()
-        verify(ThemeManager.install(installPath("good-v2.theme.json")).ok)
+        verify(ThemeManager.install(installPath("good-v2.theme.json"), "test.installed").ok)
         compare(paletteSpy.count, 1)
-        compare(ThemeTestHelper.storeColor("background").toString(), "#406080")
+        compare(ThemeTestHelper.storeColor("background").toString(), "#102438")
         ThemeManager.select("dark")
         verify(ThemeManager.remove("test.installed").ok)
     }
@@ -319,6 +412,129 @@ TestCase {
         ThemeTestHelper.closeOtherEngine()
     }
 
+    // ----- readability -----
+
+    function hasError(r, text) {
+        return r.errors.join("\n").indexOf(text) >= 0
+    }
+
+    // Text the colour of the page hides every label, the host's settings
+    // included: installing fails. An installed file still loads, with a
+    // warning, as a bad colour does.
+    function test_unreadable_text_fails_install() {
+        var doc = minimalDoc({ palette: { text: "#171717" } })
+        var strict = ThemeTestHelper.parse(doc, true)
+        verify(!strict.ok)
+        verify(hasError(strict, "'palette.text' can't be seen on 'palette.background' (1.0:1)"),
+               strict.errors.join("; "))
+        var loaded = ThemeTestHelper.parse(doc)
+        verify(loaded.ok, loaded.errors.join("; "))
+        verify(hasWarning(loaded, "'palette.text' can't be seen on 'palette.background' (1.0:1)"),
+               loaded.warnings.join("; "))
+    }
+
+    function test_install_refuses_unreadable_text() {
+        var path = ThemeTestHelper.outside("blank.theme.json")
+        verify(ThemeTestHelper.writeFile(path, minimalDoc({ id: "test.blank", palette: { text: "#171717" } })))
+        var r = ThemeManager.install(ThemeTestHelper.url(path))
+        verify(!r.ok)
+        verify(hasError(r, "'palette.text' can't be seen on 'palette.background'"), r.errors.join("; "))
+        verify(!findTheme("test.blank"))
+        compare(ThemeTestHelper.installedEntries(), [])
+    }
+
+    // A page with alpha shows whatever is behind the window: it is read over
+    // every backdrop, black, white and the greys between.
+    function test_translucent_page_is_read_over_any_backdrop() {
+        var overWhite = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#00000010" } }), true)
+        verify(hasError(overWhite, "'palette.text' can't be seen on 'palette.background' ("), overWhite.errors.join("; "))
+        var overBlack = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#FFFFFF10", text: "#000000" } }), true)
+        verify(hasError(overBlack, "'palette.text' can't be seen on 'palette.background' ("), overBlack.errors.join("; "))
+        var overGrey = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#80808020", text: "#808080" } }), true)
+        verify(hasError(overGrey, "'palette.text' can't be seen on 'palette.background' (1.0:1)"), overGrey.errors.join("; "))
+        // Text with alpha too: over black it is #606060 (3.3:1), over white
+        // #A0A0A0 (2.6:1), over #808080 the same grey.
+        var faint = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#00000000", text: "#808080C0" } }), true)
+        verify(hasError(faint, "'palette.text' can't be seen on 'palette.background' (1.0:1)"), faint.errors.join("; "))
+        var solid = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#000000" } }), true)
+        verify(solid.ok, solid.errors.join("; "))
+        var mostly = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#000000C0" } }), true)
+        verify(mostly.ok, mostly.errors.join("; "))
+    }
+
+    // A card with alpha is read as it shows, over the page.
+    function test_translucent_card_is_read_over_the_page() {
+        var dim = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#000000", surface: "#FFFFFF20" } }), true)
+        verify(dim.ok, dim.errors.join("; "))
+        var lit = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#000000", surface: "#FFFFFFE0" } }), true)
+        verify(hasError(lit, "'palette.text' can't be seen on 'palette.surface' ("), lit.errors.join("; "))
+    }
+
+    // The colours a dark theme leaves out are Dark's, read on the theme's.
+    function test_dark_gaps_are_read_on_the_theme() {
+        var r = ThemeTestHelper.parse(minimalDoc({ palette: { background: "#A0A0A0", text: "#000000" } }), true)
+        verify(hasError(r, "'palette.textSecondary' can't be seen on 'palette.background' ("), r.errors.join("; "))
+        verify(hasError(r, "'palette.text' can't be seen on 'palette.surface' ("), r.errors.join("; "))
+        verify(!hasError(r, "'palette.text' can't be seen on 'palette.background'"), r.errors.join("; "))
+    }
+
+    // Segment labels (textSubtle) and the primary colour's marks and fills.
+    function test_subtle_text_and_primary_must_show() {
+        var subtle = ThemeTestHelper.parse(minimalDoc({ palette: { textSubtle: "#1F1F1F" } }), true)
+        verify(hasError(subtle, "'palette.textSubtle' can't be seen on 'palette.surfaceRecessed' (1.0:1)"),
+               subtle.errors.join("; "))
+        var primary = ThemeTestHelper.parse(minimalDoc({ palette: { primary: "#171717" } }), true)
+        verify(hasError(primary, "'palette.primary' can't be seen on 'palette.background' (1.0:1)"),
+               primary.errors.join("; "))
+    }
+
+    // Basecamp's warnings and status chips are in the semantic colours.
+    function test_semantic_colours_must_show() {
+        var names = ["warning", "success", "info"]
+        for (var i = 0; i < names.length; ++i) {
+            var palette = {}
+            palette[names[i]] = "#262626"
+            var r = ThemeTestHelper.parse(minimalDoc({ palette: palette }), true)
+            verify(hasError(r, "'palette." + names[i] + "' can't be seen on 'palette.backgroundSecondary' (1.0:1)"),
+                   r.errors.join("; "))
+        }
+    }
+
+    // Only what can't be seen fails: Dark's own colours, written down, and
+    // dim ones above 2:1 install.
+    function test_restated_and_dim_colours_install() {
+        var kept = ThemeTestHelper.parse(minimalDoc({}), true)
+        verify(kept.ok, kept.errors.join("; "))
+        compare(kept.warnings, [])
+        var same = ThemeTestHelper.parse(minimalDoc({ palette: { primary: "#ED7B58", primaryForeground: "#FFFFFF" } }), true)
+        verify(same.ok, same.errors.join("; "))
+        var dim = ThemeTestHelper.parse(minimalDoc({ palette: { primary: "#F08A6A", primaryForeground: "#FFFFFF" } }), true)
+        verify(dim.ok, dim.errors.join("; "))
+        var asGradient = ThemeTestHelper.parse(gradientDoc({ primary: { type: "linear", stops: [[0, "#ED7B58"], [1, "#F55702"]] } },
+                                                           { primaryForeground: "#FFFFFF" }), true)
+        verify(asGradient.ok, asGradient.errors.join("; "))
+        var gradientOnly = ThemeTestHelper.parse(gradientDoc({ primary: { type: "linear", stops: [[0, "#4B0082"], [1, "#1E3A8A"]] } }), true)
+        verify(gradientOnly.ok, gradientOnly.errors.join("; "))
+        var blank = ThemeTestHelper.parse(minimalDoc({ palette: { primaryForeground: "#ED7B58" } }), true)
+        verify(hasError(blank, "'palette.primaryForeground' can't be seen on 'palette.primary' (1.0:1)"),
+               blank.errors.join("; "))
+    }
+
+    // Every view's text is read on the page's gradient, and through a card
+    // with alpha over it. The page's own text there is the gradient's check.
+    function test_text_is_read_on_the_page_gradient() {
+        var grey = { type: "linear", stops: [[0, "#000000"], [1, "#A0A0A0"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ background: grey }, { background: "#000000" }), true)
+        verify(hasError(r, "'palette.textSecondary' can't be seen on 'gradients.background' (1.0:1)"),
+               r.errors.join("; "))
+        verify(!hasError(r, "'palette.text' "), r.errors.join("; "))
+        verify(hasWarning(r, "'palette.text' is hard to read on 'gradients.background' at #A0A0A0"), r.warnings.join("; "))
+        var card = ThemeTestHelper.parse(gradientDoc({ background: grey },
+                                                     { background: "#000000", backgroundSecondary: "#FFFFFF60" }), true)
+        verify(hasError(card, "'palette.text' can't be seen on 'palette.backgroundSecondary' over 'gradients.background' ("),
+               card.errors.join("; "))
+    }
+
     // ----- install -----
 
     function installPath(name) {
@@ -332,17 +548,50 @@ TestCase {
         compare(r.name, "Installed")
         verify(findTheme("test.installed"))
         ThemeManager.select("test.installed")
-        compare(Theme.palette.background.toString(), "#204060")
+        compare(Theme.palette.background.toString(), "#183048")
         ThemeManager.select("dark")
     }
 
+    // Only the theme the user agreed to replace is replaced.
     function test_reinstall_replaces_the_theme() {
         verify(ThemeManager.install(installPath("good.theme.json")).ok)
         ThemeManager.select("test.installed")
-        verify(ThemeManager.install(installPath("good-v2.theme.json")).ok)
-        compare(Theme.palette.background.toString(), "#406080")
+        var asked = ThemeManager.check(installPath("good-v2.theme.json"))
+        verify(asked.ok, asked.errors.join("; "))
+        compare(asked.replaces, "Installed")
+        compare(asked.id, "test.installed")
+        compare(asked.name, "Installed v2")
+        compare(asked.author, "tests")
+
+        var r = ThemeManager.install(installPath("good-v2.theme.json"))
+        verify(!r.ok)
+        compare(r.errors, ["\u201cInstalled\u201d is already installed."])
+        r = ThemeManager.install(installPath("good-v2.theme.json"), "test.other")
+        verify(!r.ok)
+        compare(Theme.themeInfo["test.installed"].name, "Installed")
+        compare(Theme.palette.background.toString(), "#183048")
+
+        r = ThemeManager.install(installPath("good-v2.theme.json"), "test.installed")
+        verify(r.ok, r.errors.join("; "))
+        compare(Theme.palette.background.toString(), "#102438")
         compare(Theme.themeInfo["test.installed"].name, "Installed v2")
+        compare(ThemeTestHelper.installedEntries(), ["test.installed"])
         ThemeManager.select("dark")
+    }
+
+    // Nothing is written until install, and a new id replaces nothing.
+    function test_check_writes_nothing() {
+        var r = ThemeManager.check(installPath("good.theme.json"))
+        verify(r.ok, r.errors.join("; "))
+        compare(r.replaces, "")
+        verify(!findTheme("test.installed"))
+        compare(ThemeTestHelper.installedEntries(), [])
+        var bad = ThemeManager.check(installPath("bad-colour.theme.json"))
+        verify(!bad.ok)
+        verify(bad.errors.join(" ").indexOf("palette.surface") >= 0)
+        compare(Object.keys(bad).sort(), ["author", "errors", "id", "name", "ok", "replaces", "warnings"])
+        compare(bad.id, "")
+        compare(bad.replaces, "")
     }
 
     // The saved choice survives, so the theme comes back if its file does.
@@ -412,8 +661,195 @@ TestCase {
     }
 
     function test_install_refuses_missing_and_remote_files() {
-        verify(!ThemeManager.install(installPath("nope.json")).ok)
+        var missing = ThemeManager.install(installPath("nope.json"))
+        verify(!missing.ok)
+        compare(missing.errors, ["Can't read " + ThemeTestHelper.urlPath(installPath("nope.json"))])
         verify(!ThemeManager.install("https://example.com/theme.json").ok)
+        var big = ThemeTestHelper.outside("big.theme.json")
+        verify(ThemeTestHelper.writeFile(big, minimalDoc({ padding: "x".repeat(70 * 1024) })))
+        compare(ThemeManager.install(ThemeTestHelper.url(big)).errors, ["The file is larger than 64 KiB."])
+    }
+
+    // ----- hostile files -----
+
+    // The choice is saved in theme.ini beside the themes: no theme may take
+    // that name.
+    // Nor its lock file's (theme.ini.lock): a folder there would hang
+    // every later save.
+    function test_install_refuses_the_choice_files_name() {
+        var ids = ["theme.ini", "theme.ini.lock", "theme.ini.lock.rmlock"]
+        for (var i = 0; i < ids.length; ++i) {
+            var path = ThemeTestHelper.outside("ini" + i + ".theme.json")
+            verify(ThemeTestHelper.writeFile(path, minimalDoc({ id: ids[i] })))
+            var r = ThemeManager.install(ThemeTestHelper.url(path))
+            verify(!r.ok, ids[i])
+            compare(r.errors, ["The id \u201c" + ids[i] + "\u201d is reserved."])
+        }
+        compare(ThemeTestHelper.installedEntries(), [])
+        verify(ThemeManager.select("test.partial"))
+        compare(ThemeTestHelper.savedTheme(), "test.partial")
+        ThemeManager.select("dark")
+    }
+
+    // The saved choice isn't written through a theme.ini planted as a link,
+    // nor does a folder where its lock file goes hang a save. The switch
+    // still holds for this run.
+    function test_a_planted_choice_file_is_left_alone() {
+        var ini = ThemeTestHelper.installed("theme.ini")
+        var lock = ThemeTestHelper.installed("theme.ini.lock")
+        verify(ThemeTestHelper.writeFile(lock + "/x", "x"))
+        verify(ThemeManager.select("test.partial"))
+        compare(Theme.currentTheme, "test.partial")
+        verify(ThemeManager.setDensity("touch"))
+        ThemeTestHelper.clearInstalled()
+        verify(ThemeManager.select("dark"))
+        verify(ThemeManager.setDensity(""))
+
+        var outsideFile = ThemeTestHelper.outside("choice.ini")
+        verify(ThemeTestHelper.writeFile(outsideFile, "keep me"))
+        verify(ThemeTestHelper.removeFile(ini))
+        if (!ThemeTestHelper.makeLink(ini, outsideFile))
+            skip("no file links here")
+        verify(ThemeManager.select("test.partial"))
+        compare(Theme.currentTheme, "test.partial")
+        verify(ThemeManager.setDensity("touch"))
+        compare(ThemeTestHelper.readFile(outsideFile), "keep me")
+        verify(ThemeTestHelper.removeFile(ini))
+        verify(ThemeManager.select("dark"))
+        verify(ThemeManager.setDensity(""))
+        compare(ThemeTestHelper.savedTheme(), "dark")
+    }
+
+    // A theme.json planted as a link in a theme's folder isn't written
+    // through: the folder is built anew and swapped in.
+    function test_install_doesnt_write_through_a_planted_link() {
+        var victim = ThemeTestHelper.outside("victim.txt")
+        verify(ThemeTestHelper.writeFile(victim, "keep me"))
+        if (!ThemeTestHelper.makeLink(ThemeTestHelper.installed("test.installed/theme.json"), victim))
+            skip("no symlinks here")
+        var r = ThemeManager.install(installPath("good.theme.json"))
+        verify(r.ok, r.errors.join("; "))
+        compare(ThemeTestHelper.readFile(victim), "keep me")
+        verify(!ThemeTestHelper.isLink(ThemeTestHelper.installed("test.installed/theme.json")))
+        verify(findTheme("test.installed"))
+        compare(ThemeTestHelper.installedEntries(), ["test.installed"])
+    }
+
+    // A theme's folder planted as a link is neither replaced nor followed.
+    function test_install_and_remove_refuse_a_linked_folder() {
+        var elsewhere = ThemeTestHelper.outside("elsewhere")
+        verify(ThemeTestHelper.writeFile(elsewhere + "/keep.txt", "keep me"))
+        if (!ThemeTestHelper.makeLink(ThemeTestHelper.installed("test.installed"), elsewhere))
+            skip("no symlinks here")
+        verify(!ThemeManager.install(installPath("good.theme.json")).ok)
+        compare(ThemeTestHelper.readFile(elsewhere + "/keep.txt"), "keep me")
+        verify(!ThemeTestHelper.exists(elsewhere + "/theme.json"))
+        compare(ThemeTestHelper.installedEntries(), ["test.installed"])
+        // Not listed, so nothing to remove.
+        verify(!findTheme("test.installed"))
+        verify(!ThemeManager.remove("test.installed").ok)
+        compare(ThemeTestHelper.readFile(elsewhere + "/keep.txt"), "keep me")
+    }
+
+    // A folder that isn't a valid theme is replaced without asking: the user
+    // never saw it listed.
+    function test_install_replaces_a_folder_that_isnt_a_theme() {
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed("test.installed/theme.json"), "{}"))
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed("test.installed/extra.txt"), "x"))
+        ThemeTestHelper.startAgain()
+        verify(!findTheme("test.installed"))
+        compare(ThemeManager.check(installPath("good.theme.json")).replaces, "")
+        var r = ThemeManager.install(installPath("good.theme.json"))
+        verify(r.ok, r.errors.join("; "))
+        verify(findTheme("test.installed"))
+        verify(!ThemeTestHelper.exists(ThemeTestHelper.installed("test.installed/extra.txt")))
+        compare(ThemeTestHelper.installedEntries(), ["test.installed"])
+    }
+
+    // Renamed aside, a theme is gone even where something in its folder
+    // can't be deleted (a folder inside it is left alone).
+    function test_remove_succeeds_once_the_theme_is_renamed() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        verify(ThemeManager.select("test.installed"))
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed("test.installed/sub/x.txt"), "x"))
+        var r = ThemeManager.remove("test.installed")
+        verify(r.ok, r.errors.join("; "))
+        verify(!findTheme("test.installed"))
+        compare(Theme.currentTheme, "dark")
+        var left = ThemeTestHelper.installedEntries()
+        compare(left.length, 1)
+        verify(left[0].indexOf(".removing-") === 0, left[0])
+    }
+
+    // What remove() deletes after renaming it aside: a link, not what it
+    // points to, so a folder swapped for one after the check loses nothing.
+    function test_removing_a_link_keeps_its_target() {
+        var elsewhere = ThemeTestHelper.outside("target")
+        verify(ThemeTestHelper.writeFile(elsewhere + "/keep.txt", "keep me"))
+        var link = ThemeTestHelper.installed("test.swapped")
+        if (!ThemeTestHelper.makeLink(link, elsewhere))
+            skip("no symlinks here")
+        verify(ThemeTestHelper.removeThemeEntry(link))
+        verify(!ThemeTestHelper.exists(link) && !ThemeTestHelper.isLink(link))
+        compare(ThemeTestHelper.readFile(elsewhere + "/keep.txt"), "keep me")
+        compare(ThemeTestHelper.installedEntries(), [])
+    }
+
+    // At most one byte past the limit; a folder or a missing file refused.
+    function test_theme_files_are_read_to_the_limit() {
+        var file = ThemeTestHelper.outside("plain.json")
+        verify(ThemeTestHelper.writeFile(file, "0123456789abcdefXYZ"))
+        compare(ThemeTestHelper.readThemeFile(file, false).data, "0123456789abcdefX")
+        compare(ThemeTestHelper.readThemeFile(file, false).problem, "")
+        compare(ThemeTestHelper.readThemeFile(ThemeTestHelper.outside("nope.json"), true).problem,
+                "missing or unreadable")
+        var folder = ThemeTestHelper.outside("folder.json")
+        verify(ThemeTestHelper.writeFile(folder + "/inside.txt", "x"))
+        compare(ThemeTestHelper.readThemeFile(folder, true).problem, "not a regular file")
+        compare(ThemeManager.install(ThemeTestHelper.url(folder)).errors, ["Not a file: " + folder])
+    }
+
+    // A FIFO is refused at once, not waited on; an installed file may not be
+    // a link.
+    function test_theme_files_are_read_without_waiting() {
+        var file = ThemeTestHelper.outside("plain.json")
+        verify(ThemeTestHelper.writeFile(file, "0123456789abcdefXYZ"))
+        var link = ThemeTestHelper.outside("link.json")
+        if (ThemeTestHelper.makeLink(link, file)) {
+            compare(ThemeTestHelper.readThemeFile(link, false).problem, "a link")
+            compare(ThemeTestHelper.readThemeFile(link, true).data, "0123456789abcdefX")
+        }
+        var fifo = ThemeTestHelper.outside("pipe.theme.json")
+        if (!ThemeTestHelper.makeFifo(fifo))
+            skip("no FIFOs here")
+        compare(ThemeTestHelper.readThemeFile(fifo, true).problem, "not a regular file")
+        var i = ThemeManager.install(ThemeTestHelper.url(fifo))
+        verify(!i.ok)
+        compare(i.errors, ["Not a file: " + fifo])
+    }
+
+    // What an install or a remove that stopped half way left is deleted at
+    // the next start; nothing else is.
+    function test_leftovers_are_deleted_at_start() {
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed(".installing-1/theme.json"), "{}"))
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed(".removing-2/theme.json"), "{}"))
+        verify(ThemeTestHelper.writeFile(ThemeTestHelper.installed(".keep/theme.json"), "{}"))
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        ThemeTestHelper.startAgain()
+        compare(ThemeTestHelper.installedEntries(), [".keep", "test.installed"])
+        verify(findTheme("test.installed"))
+    }
+
+    // A leftover that is a link, or holds one, loses the link only.
+    function test_leftover_links_are_not_followed() {
+        var target = ThemeTestHelper.outside("left")
+        verify(ThemeTestHelper.writeFile(target + "/keep.txt", "keep me"))
+        if (!ThemeTestHelper.makeLink(ThemeTestHelper.installed(".removing-9"), target))
+            skip("no links here")
+        verify(ThemeTestHelper.makeLink(ThemeTestHelper.installed(".removing-8/inner"), target))
+        ThemeTestHelper.startAgain()
+        compare(ThemeTestHelper.installedEntries(), [])
+        compare(ThemeTestHelper.readFile(target + "/keep.txt"), "keep me")
     }
 
     // ----- gradients -----
@@ -462,7 +898,7 @@ TestCase {
     function test_gradient_numbers_out_of_range_are_clamped() {
         var r = ThemeTestHelper.parse(gradientDoc({
             background: { type: "radial", center: [2, -1], radius: 9,
-                          stops: [[-0.5, "#FFFFFF"], [1.5, "#000000"]] }
+                          stops: [[-0.5, "#202020"], [1.5, "#000000"]] }
         }), true)
         verify(r.ok, r.errors.join("; "))
         var g = r.theme.gradients.background
@@ -546,9 +982,9 @@ TestCase {
         verify(r.ok)
         verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'palette.primary'"),
                r.warnings.join("; "))
-        // Without a gradient nothing new is checked.
+        // Without a gradient the label isn't checked on it again.
         var flat = ThemeTestHelper.parse(gradientDoc({}, { primary: "#3A0CA3" }))
-        compare(flat.warnings.length, 0, flat.warnings.join("; "))
+        verify(!hasWarning(flat, "primaryForeground"), flat.warnings.join("; "))
         compare(flat.theme.palette.primaryForeground.toString(), "#ffffff")
     }
 
@@ -576,15 +1012,35 @@ TestCase {
         }, { primaryForeground: "#FFFFFF" }))
         verify(hasWarning(own, "'palette.primaryForeground' is hard to read on 'gradients.primary' at #FFFF00"),
                own.warnings.join("; "))
+        // Installing, it fails.
+        var strict = ThemeTestHelper.parse(gradientDoc({
+            background: { type: "linear", stops: [[0, "#101010"], [1, "#F0F0F0"]] }
+        }), true)
+        verify(!strict.ok)
+        verify(hasError(strict, "'palette.text' is hard to read on 'gradients.background' at #F0F0F0"),
+               strict.errors.join("; "))
+    }
+
+    // A primary button's label that can't be seen when pressed fails an
+    // install, even where at rest it's only hard to read.
+    function test_pressed_contrast_fails_install() {
+        var grey = { type: "linear", stops: [[0, "#484848"], [1, "#484848"]] }
+        var r = ThemeTestHelper.parse(gradientDoc({ primary: grey }, { primaryForeground: "#000000" }), true)
+        verify(!r.ok)
+        verify(hasError(r, "'palette.primaryForeground' is hard to read on 'gradients.primary' when pressed, at #484848 (1.8:1)"),
+               r.errors.join("; "))
+        verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'gradients.primary' at #484848 (2.2:1)"),
+               r.warnings.join("; "))
+        verify(!hasError(r, "hovered") && !hasWarning(r, "hovered"), r.errors.concat(r.warnings).join("; "))
     }
 
     // A hovered or pressed button tints its gradient: the label must read on
-    // that too. Black reads on #666666 (3.7:1), not 20% darker (2.7:1).
+    // that too. Black reads on #666666 (3.7:1), not 20% darker (2.6:1).
     function test_contrast_is_checked_when_pressed() {
         var grey = { type: "linear", stops: [[0, "#666666"], [1, "#666666"]] }
         var r = ThemeTestHelper.parse(gradientDoc({ primary: grey },
                                                   { primary: "#666666", primaryForeground: "#000000" }))
-        verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'gradients.primary' when pressed, at #666666 (2.7:1)"),
+        verify(hasWarning(r, "'palette.primaryForeground' is hard to read on 'gradients.primary' when pressed, at #666666 (2.6:1)"),
                r.warnings.join("; "))
         verify(!hasWarning(r, "hovered"), r.warnings.join("; "))
         compare(r.warnings.filter(w => w.indexOf("hard to read") >= 0).length, 1, r.warnings.join("; "))
@@ -600,7 +1056,7 @@ TestCase {
         verify(!hasWarning(r, "pressed"), r.warnings.join("; "))
         // Only the page's gradient: nothing is laid over it.
         var page = ThemeTestHelper.parse(gradientDoc({ background: grey }, { text: "#FFFFFF" }))
-        verify(!hasWarning(page, "hard to read"), page.warnings.join("; "))
+        verify(!hasWarning(page, "'palette.text' is hard to read"), page.warnings.join("; "))
     }
 
     // Unset, the label is picked to read in every state if one can: black

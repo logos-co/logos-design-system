@@ -246,10 +246,10 @@ TestCase {
     }
 
     // Labels under 4.5:1, WCAG's minimum for text this size, warn: here
-    // black on #808080 reads (5.3:1), hovered too (4.6:1), not pressed.
+    // black on #808080 reads (5.3:1), hovered too (4.6:1), not pressed (3.6:1).
     function test_hard_to_read_labels_warn() {
         const r = ThemeTestHelper.parse(doc({ button: { secondary: { background: "#808080", text: "#000000" } } }))
-        verify(hasWarning(r, "'components.button.secondary.text' is hard to read on its background when pressed (3.7:1)"),
+        verify(hasWarning(r, "'components.button.secondary.text' is hard to read on its background when pressed (3.6:1)"),
                r.warnings.join("; "))
         verify(!hasWarning(r, "when hovered") && !hasWarning(r, "background ("), r.warnings.join("; "))
         const flat = ThemeTestHelper.parse(doc({ button: { text: "#777777", background: "#808080" } }))
@@ -285,6 +285,42 @@ TestCase {
         const own = ThemeTestHelper.parse(doc({ button: { primary: { text: "#FFFF00" } } }, null, gradients))
         verify(hasWarning(own, "'components.button.primary.text' is hard to read on 'gradients.primary'"),
                own.warnings.join("; "))
+        const strict = ThemeTestHelper.parse(doc({ button: { primary: { text: "#FFFF00" } } }, null, gradients), true)
+        verify(strict.errors.join("; ").indexOf("'components.button.primary.text' is hard to read on 'gradients.primary'") >= 0,
+               strict.errors.join("; "))
+    }
+
+    // Under 2:1 a label can't be seen, which fails an install; an installed
+    // file still loads. Above it, under the label's own minimum, it warns.
+    function test_unreadable_label_fails_install() {
+        const gone = doc({ button: { secondary: { background: "#333333", text: "#3A3A3A" } } })
+        const strict = ThemeTestHelper.parse(gone, true)
+        verify(!strict.ok)
+        verify(strict.errors.join("; ").indexOf("'components.button.secondary.text' is hard to read on its background (1.1:1)") >= 0,
+               strict.errors.join("; "))
+        const loaded = ThemeTestHelper.parse(gone)
+        verify(loaded.ok, loaded.errors.join("; "))
+        verify(hasWarning(loaded, "'components.button.secondary.text' is hard to read on its background (1.1:1)"),
+               loaded.warnings.join("; "))
+        const dim = ThemeTestHelper.parse(doc({ button: { secondary: { background: "#333333", text: "#999999" } } }), true)
+        verify(dim.ok, dim.errors.join("; "))
+        verify(hasWarning(dim, "'components.button.secondary.text' is hard to read on its background (4.4:1)"),
+               dim.warnings.join("; "))
+        const faint = ThemeTestHelper.parse(doc({ button: { secondary: { background: "#333333", text: "#666666" } } }), true)
+        verify(faint.ok, faint.errors.join("; "))
+        verify(hasWarning(faint, "'components.button.secondary.text' is hard to read on its background (2.2:1)"),
+               faint.warnings.join("; "))
+    }
+
+    // The controls' own defaults, written down, install: some are under 3:1
+    // in Dark, and only what can't be seen fails.
+    function test_restated_defaults_install() {
+        const r = ThemeTestHelper.parse(doc({
+            button: { primary: { text: "#FFFFFF" } },
+            checkbox: { mark: "#FFFFFF" },
+            iconButton: { info: { icon: "textMuted" }, paginator: { text: "textMuted" } },
+        }), true)
+        verify(r.ok, r.errors.join("; "))
     }
 
     // Each kind's labels follow a background it's given, as a button's do:
@@ -324,7 +360,7 @@ TestCase {
         verify(hasWarning(r, "'components.field.text' is hard to read on its background (3.3:1)"), r.warnings.join("; "))
         // A label on the page is checked on it.
         const page = ThemeTestHelper.parse(doc({ iconButton: { flat: { icon: "#202020" } } }, { background: "#000000" }))
-        verify(hasWarning(page, "'components.iconButton.flat.icon' is hard to read on the page (1.3:1)"),
+        verify(hasWarning(page, "'components.iconButton.flat.icon' is hard to read on the page (1.2:1)"),
                page.warnings.join("; "))
         const cell = ThemeTestHelper.parse(doc({ iconButton: { paginator: { backgroundCurrent: "#000000",
                                                                             textCurrent: "#303030" } } }))
@@ -573,6 +609,14 @@ TestCase {
         const dialog = ThemeTestHelper.parse(doc({ dialog: { background: "#FFFFFF" } }))
         verify(hasWarning(dialog, "an app's text is hard to read on 'components.dialog.background'"),
                dialog.warnings.join("; "))
+        const strict = ThemeTestHelper.parse(doc({ dialog: { background: "#FFFFFF" } }), true)
+        verify(strict.errors.join("; ").indexOf("an app's text is hard to read on 'components.dialog.background' ('palette.text', 1.0:1)") >= 0,
+               strict.errors.join("; "))
+        // Above 2:1 it only warns, installing too.
+        const dim = ThemeTestHelper.parse(doc({ card: { background: "#808080" } }), true)
+        verify(hasWarning(dim, "an app's text is hard to read on 'components.card.background' ('palette.text', 3.9:1)"),
+               dim.warnings.join("; "))
+        verify(dim.errors.join("; ").indexOf("an app's text") < 0, dim.errors.join("; "))
     }
 
     property var componentsOnPaletteChange: null

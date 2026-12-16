@@ -21,6 +21,8 @@ qt_add_qml_module(logos_theme_qml
     SOURCES
         ThemeStore.h
         ThemeStore.cpp
+        ThemeFiles.h
+        ThemeFiles.cpp
         ThemeRegistry.h
         ThemeRegistry.cpp
         ThemeManager.h
