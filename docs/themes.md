@@ -22,8 +22,8 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 | Field | Rule |
 |---|---|
 | `formatVersion` | Required. The whole number `1`. A newer version still loads, reading the keys this one knows. |
-| `id` | Required. `<author>.<name>`, lowercase `a-z 0-9 _ -`, at least one dot, up to 64 characters. `dark` is reserved. |
-| `name`, `author` | Required. 1 to 40 characters, without `<`, `>`, `&` or control characters. |
+| `id` | Required. `<author>.<name>`, lowercase `a-z 0-9 _ -`, at least one dot, up to 64 characters. `dark` is reserved; installing also refuses ids starting `logos.`, and `theme.ini` or ids starting `theme.ini.` (the saved choice and its lock file). |
+| `name`, `author` | Required. 1 to 40 characters, without `<`, `>`, `&`, control, format (direction marks, zero-width space), line-break or blank-looking characters (Hangul fillers, the blank braille cell, code points kept for invisible characters to come); the emoji and script joiners U+200C and U+200D are allowed, and at least one character must show. A `name` may not be a built-in theme's (`Dark`), compared without case, spaces, joiners, variation selectors or fullwidth forms; installing refuses the `author` `Logos` the same way. Look-alike letters from other scripts aren't caught: a name or author isn't proof of who made a theme. |
 | `mode` | Required. `"dark"` or `"light"`; read by `Theme.isDark`. |
 | `palette` | Any of Dark's colour names (`ThemeRegistry.paletteTokens`), each `"#RRGGBB"` or `"#RRGGBBAA"` (alpha last). |
 | `gradients` | Optional. See [Gradients](#gradients). |
@@ -43,6 +43,26 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 - Unknown colour names and keys are ignored with a warning, so a theme made
   for a newer format still installs. `spacing`, `radius` and `typography` are
   accepted but not applied yet.
+- Text must show. Installing fails where `text`, `textSecondary`,
+  `textTertiary`, `textSubtle`, `error`, `warning`, `success` or `info` is
+  under 2:1 on `background`,
+  `backgroundSecondary`, `backgroundTertiary`, `backgroundElevated`,
+  `backgroundInset`, `backgroundButton`, `surface`, `surfaceRaised` or
+  `surfaceRecessed`; `primary` on `background`; or `primaryForeground` on
+  `primary`. Colours a dark theme leaves out are Dark's, read on the
+  theme's. (`textMuted` and `textPlaceholder` are dim by design and not
+  checked.) Under 2:1 text can't be seen; the 3:1 checks of gradients and
+  component styles below warn.
+- A colour with alpha is read as it shows: a surface over `background` and
+  over the `background` gradient. A `background` with alpha shows whatever
+  is behind the window, so it is read over every backdrop, black to white:
+  text as bright as some backdrop under it can't be seen.
+- An installed file that fails these loads with a warning instead, as a bad
+  colour value does.
+- Ratios in messages are rounded down: 2.96:1 shows as 2.9:1.
+- A result has at most 20 errors and 20 warnings, the last saying how many
+  more. A warning names an unknown key with only `A-Z a-z 0-9 _ $ . -`,
+  others as `?`, cut at 32 characters.
 - Files are limited to 64 KiB.
 
 ## Gradients
@@ -90,7 +110,9 @@ the same.
   through it, as it does through a plain page.
 - Installing warns where `text` on `background`, or `primaryForeground` on
   `primary`, falls below 3:1 anywhere along the gradient, between its stops
-  too. `primaryForeground` is also checked on the palette's `primary`, which a
+  too, and fails below 2:1 (an installed file loads with a warning). The
+  rest of the palette check above is read on the `background` gradient too.
+  `primaryForeground` is also checked on the palette's `primary`, which a
   checkbox still fills with, and on the gradient as a hovered or pressed
   `LogosButton` shows it.
 - A gradient that can't be drawn (a wrong type, fewer than 2 or more than 8
@@ -146,8 +168,8 @@ with the design system. The built-in themes set none.
 - A key on the kind is for all its variants; one on a variant (`primary`,
   `secondary`) wins for that variant.
 - A background the theme sets brings its own hover (its label's colour at 8%
-  over it), press (black at 20%) and label (black or white, whichever reads),
-  unless the theme sets those too.
+  over it), press (black at 20%) and label (black or white, whichever reads
+  there, over the page's gradient too), unless the theme sets those too.
 - What a theme leaves out is what the control draws without it, from the
   palette.
 - A length is a number of pixels, clamped to its range: `radius` 0–999 (999
@@ -158,9 +180,12 @@ with the design system. The built-in themes set none.
   `Theme.size.borderWidth` wide.
 - Installing warns where a label the theme sets, or a label on a background
   it sets, is under 4.5:1 for text or 3:1 for an icon or a mark, at rest,
-  hovered or pressed. A translucent background is checked as it shows over
-  what it's drawn on: the palette's `background`, or the control's own
-  background for a chosen segment, a spin box's − and +, and a menu's hover.
+  hovered or pressed. Under 2:1 it fails, and an installed file loads with
+  a warning. A label on the page, and a translucent background, are checked
+  as they show over what they're drawn on: the page (its `background`, and
+  each colour along the `background` gradient where there is one), or the
+  control's own background for a chosen segment, a spin box's − and +, and
+  a menu's hover.
   Their labels are checked again when the theme changes that background,
   even where it leaves the translucent colour itself alone.
 - A label the theme derives is checked on every background it shows on,
@@ -169,7 +194,8 @@ with the design system. The built-in themes set none.
   background the theme sets doesn't pick one.
 - A background that holds an app's own content (a card's, a group box's, a
   dialog's, a section's card) can't change that content's colour, which is
-  the palette's `text`: installing warns where that is under 4.5:1 on it.
+  the palette's `text`: installing warns where that is under 4.5:1 on it,
+  and fails under 2:1.
 - Unknown controls and keys are ignored with a warning. A bad value fails an
   install, and is dropped with a warning when an installed file loads, as in
   the palette.
@@ -195,8 +221,8 @@ Controls read their styles from `Theme.controls.<kind>`, such as
 Where the theme's `primary` gradient paints Primary buttons, their
 `background`, `backgroundHover`, `backgroundPressed` and `border` don't show
 (installing warns when `primary` sets them); their label is `text` if set,
-else `primaryForeground`, and is checked on the gradient at 3:1, as the
-gradient's own label is. A disabled button keeps the palette's colours.
+else `primaryForeground`, and is checked on the gradient at 3:1, at rest,
+hovered and pressed, as the gradient's own label is. A disabled button keeps the palette's colours.
 
 ### `iconButton`
 
@@ -353,7 +379,8 @@ A disabled combo box keeps the palette's colours.
 Where the theme's `primary` gradient paints them, a switch's `trackChecked`
 and a slider's or progress bar's `fill` don't show (installing warns when it
 sets them; a slider's `handle` still takes its `fill`), and `handleChecked`
-is checked on the gradient at 3:1.
+is checked on the gradient at 3:1, at rest: a switch has no hover or press
+over it.
 
 ### `segmented`
 
@@ -530,17 +557,39 @@ auto* themes = new Logos::ThemeManager(/* absolute, e.g. <app data>/themes */, t
 view->rootContext()->setContextProperty("themeManager", themes);
 ```
 
-- `themes->install(url)` validates a local file and copies it to
-  `<dir>/<id>/theme.json`, replacing a theme with that id installed there.
-  It refuses an id another theme directory already provides, since that copy
-  would keep being shown. The theme is listed at once.
+- `themes->check(url)` reads and validates a local file as `install` does
+  and writes nothing, so the host can show it before installing:
+  `{ ok, id, name, author, replaces, errors, warnings }`, every key always
+  there (`id`, `name` and `author` are `""` if the file wasn't read that
+  far). `replaces` is the name of the theme with that id installed in
+  `<dir>`, else `""`.
+- `themes->install(url, replacing)` validates the file again and copies it
+  to `<dir>/<id>/theme.json`. A theme with that id installed there is
+  replaced only when `replacing` is that id: ask the user first. It refuses
+  an id another theme directory already provides, since that copy would keep
+  being shown. A folder with that id that isn't a listed theme (one that
+  failed to load) is replaced without asking. The theme is listed at once,
+  not selected. The folder is built under a hidden name, written to disk,
+  and renamed into place, so a link planted in `<dir>` isn't written
+  through; a link or junction where the theme's folder goes is refused. A
+  theme being replaced is set aside under a hidden name until the new
+  folder is in.
 - `themes->remove(id)` deletes a theme installed in `<dir>`; themes from other
   directories and Dark can't be removed. Removing the current theme switches
-  to Dark.
+  to Dark. The folder is renamed aside first, so the theme is gone at once,
+  then the files in it are deleted: a link is removed, never followed, and
+  a folder inside it is left alone. On Linux and macOS this goes through the
+  folder as opened, so a link swapped in for it can't redirect it.
+- Theme files are read without following a link (an installed one; on
+  Windows a junction counts as one) or, on Linux and macOS, waiting on a
+  FIFO or device. When the next `ThemeManager` starts on `<dir>`, a theme
+  set aside for a new version that didn't get in is put back, and what else
+  an install or remove that stopped half way left is deleted the same way.
 - `themes->select(id)` switches every QML engine in the process and saves the
   choice in `<dir>/theme.ini` (a failed save is logged; the switch still holds
   until restart), so an isolated instance with its own directory
-  keeps its own choice.
+  keeps its own choice. A `theme.ini` that is a link, a FIFO or a folder, or
+  a folder at `theme.ini.lock`, isn't read or written.
 - `themes->setDensity(density)` sizes every view's controls for `compact`,
   `comfortable` or `touch` and saves it in the same file; `""` goes back to
   the platform's default (comfortable, or touch on Android and iOS). Apps read
@@ -554,8 +603,8 @@ view->rootContext()->setContextProperty("themeManager", themes);
 `Logos::ThemeStore` holds the themes and the current one once per process.
 More directories can be added with `ThemeStore::instance()->addDirectory()`;
 for a repeated id the directory added first wins. Each theme lives in a folder
-named after its id, `<dir>/<id>/theme.json`; other folders, and symlinked
-folders and files, are skipped.
+named after its id, `<dir>/<id>/theme.json`; other folders, and linked
+folders and files (symlinks, and junctions on Windows), are skipped.
 
 ### Reading colours in C++
 

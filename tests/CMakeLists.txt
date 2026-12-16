@@ -29,6 +29,8 @@ target_compile_definitions(LogosDesignSystemTests PRIVATE
 )
 
 add_test(NAME LogosDesignSystemTests COMMAND LogosDesignSystemTests)
+# QT_FORCE_STDERR_LOGGING: on Windows without a console, QtTest's report
+# goes to the debugger, not to ctest.
 set_tests_properties(LogosDesignSystemTests PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
 )

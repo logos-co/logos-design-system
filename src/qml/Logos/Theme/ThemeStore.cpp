@@ -1,4 +1,5 @@
 #include "ThemeStore.h"
+#include "ThemeFiles.h"
 
 #include <QColor>
 #include <QCoreApplication>
@@ -31,6 +32,21 @@ constexpr int kMaxLabelLength = 40;
 constexpr int kMaxIdLength = 64;
 
 const QStringList kBuiltinIds = { QStringLiteral("dark") };
+// Theme.qml's names for them: no other theme may take one.
+const QStringList kBuiltinNames = { QStringLiteral("Dark") };
+// Only Logos's own themes, not installed ones, may use these.
+const QString kReservedAuthor = QStringLiteral("Logos");
+const QString kReservedIdPrefix = QStringLiteral("logos.");
+
+// Under kUnseen text can't be seen: installing fails, and an installed file
+// loads with a warning. Under kHardToRead, WCAG's minimum for large text and
+// controls, a gradient's or a control's label warns.
+constexpr double kUnseen = 2;
+constexpr double kHardToRead = 3;
+
+// A host shows warnings and errors under its own heading: never more than
+// this many, so a theme can't fill the screen with them.
+constexpr int kMaxMessages = 20;
 
 // Dark, the built-in theme, and with it the colours a theme may set. Each is
 // DarkTheme.qml's value, which tst_ThemeRegistry checks: hex plus alpha, so
@@ -168,14 +184,52 @@ double contrast(const QColor& a, const QColor& b)
     return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
+// `top` as drawn over `base`.
+QColor over(const QColor& top, const QColor& base)
+{
+    const double a = top.alphaF(), b = base.alphaF() * (1 - a), out = a + b;
+    if (out <= 0)
+        return QColor(Qt::transparent);
+    return QColor::fromRgbF((top.redF() * a + base.redF() * b) / out,
+                            (top.greenF() * a + base.greenF() * b) / out,
+                            (top.blueF() * a + base.blueF() * b) / out, out);
+}
+
+// How `fg` reads drawn on `bg`. A `bg` with alpha shows whatever is behind
+// the window through it: the worst over any backdrop. Over black and over
+// white it is darkest and lightest; every brightness between is reachable.
+double readability(const QColor& fg, const QColor& bg)
+{
+    const auto on = [&fg](const QColor& b) { return contrast(over(fg, b), b); };
+    if (bg.alpha() == 255)
+        return on(bg);
+    const QColor darkest = over(bg, Qt::black), lightest = over(bg, Qt::white);
+    if (fg.alpha() == 255) {
+        const double l = luminance(fg);
+        return l >= luminance(darkest) && l <= luminance(lightest)
+               ? 1 : std::min(on(darkest), on(lightest));
+    }
+    // Text with alpha changes with the backdrop too: greys a step apart.
+    double worst = 21;
+    for (int g = 0; g <= 256; g += 8)
+        worst = std::min(worst, on(over(bg, QColor(std::min(g, 255), std::min(g, 255), std::min(g, 255)))));
+    return worst;
+}
+
+// A ratio as a message shows it, rounded down: 2.96 is "2.9", not "3.0".
+QString ratioText(double ratio)
+{
+    return QString::number(std::floor(ratio * 10) / 10, 'f', 1);
+}
+
 // Black or white, whichever reads better on every one of `backgrounds`: the
 // one whose worst contrast is higher.
 QColor readableOn(const QList<QColor>& backgrounds)
 {
     double black = 21, white = 21;
     for (const QColor& c : backgrounds) {
-        black = std::min(black, contrast(c, Qt::black));
-        white = std::min(white, contrast(c, Qt::white));
+        black = std::min(black, readability(Qt::black, c));
+        white = std::min(white, readability(Qt::white, c));
     }
     return black > white ? QColor(Qt::black) : QColor(Qt::white);
 }
@@ -203,24 +257,55 @@ bool parseColor(const QString& s, QColor* out)
     return true;
 }
 
+// A name as it reads: compatibility-normalised (fullwidth to plain letters),
+// case-folded, without spaces, joiners and variation selectors.
+QString plainWords(const QString& s)
+{
+    static const QRegularExpression unseen(QStringLiteral(
+        "[\\p{Z}\\x{200C}\\x{200D}\\x{FE00}-\\x{FE0F}\\x{E0100}-\\x{E01EF}]"));
+    return s.normalized(QString::NormalizationForm_KC).remove(unseen).toCaseFolded();
+}
+
 // Names and authors can end up in text that opts in to markup, so markup
-// characters are refused rather than escaped at every call site.
+// characters are refused rather than escaped at every call site. So are
+// control, direction-changing, line-breaking and blank-looking ones, which
+// can make a name read as another; emoji and script joiners (U+200C, U+200D)
+// stay.
 QString requireLabel(const QJsonObject& doc, const char* key, QStringList& errors)
 {
-    static const QRegularExpression unsafe(QStringLiteral("[<>&\\p{Cc}]"));
+    // Also the code points Unicode keeps for invisible characters still to
+    // come, which text shaping already draws as nothing.
+    static const QRegularExpression unsafe(QStringLiteral(
+        "[<>&\\p{Cc}\\p{Zl}\\p{Zp}\\x{034F}\\x{115F}\\x{1160}\\x{17B4}\\x{17B5}"
+        "\\x{180B}-\\x{180F}\\x{2065}\\x{2800}\\x{3164}\\x{FFA0}\\x{FFF0}-\\x{FFF8}"
+        "\\x{E0000}-\\x{E00FF}\\x{E01F0}-\\x{E0FFF}]|(?![\\x{200C}\\x{200D}])\\p{Cf}"));
     const QJsonValue v = doc.value(QLatin1String(key));
     const QString s = v.toString().trimmed();
     if (!v.isString() || s.isEmpty())
         errors << QStringLiteral("'%1' must be a non-empty string").arg(QLatin1String(key));
     else if (s.size() > kMaxLabelLength)
         errors << QStringLiteral("'%1' is longer than %2 characters").arg(QLatin1String(key)).arg(kMaxLabelLength);
-    else if (unsafe.match(s).hasMatch())
-        errors << QStringLiteral("'%1' may not contain <, > or &").arg(QLatin1String(key));
+    // A lone surrogate can't be matched, so it's checked apart.
+    else if (!s.isValidUtf16() || unsafe.match(s).hasMatch())
+        errors << QStringLiteral("'%1' may not contain <, > or &, or invisible or control characters")
+                      .arg(QLatin1String(key));
+    else if (plainWords(s).isEmpty())
+        errors << QStringLiteral("'%1' must have a character that shows").arg(QLatin1String(key));
     return s;
 }
 
+// The same words, whatever the case, spacing or width (fullwidth letters),
+// with joiners and variation selectors, which don't show on their own,
+// left out.
+bool sameWords(const QString& a, const QString& b)
+{
+    return plainWords(a) == plainWords(b);
+}
+
 // Required fields: { id, name, author, mode }. Problems go to `errors`.
-QVariantMap readIdentity(const QJsonObject& doc, QStringList& errors, QStringList& warnings)
+// Strict (installing) also keeps Logos's id prefix and author for its own.
+QVariantMap readIdentity(const QJsonObject& doc, bool strict, QStringList& errors,
+                         QStringList& warnings)
 {
     // A newer format still loads, reading only the keys this one knows.
     const QJsonValue fv = doc.value("formatVersion");
@@ -236,17 +321,47 @@ QVariantMap readIdentity(const QJsonObject& doc, QStringList& errors, QStringLis
     const QString id = doc.value("id").toString();
     if (!idRe.match(id).hasMatch() || id.size() > kMaxIdLength)
         errors << QStringLiteral("'id' must look like <author>.<name> using [a-z0-9_-], max %1 chars").arg(kMaxIdLength);
-    else if (kBuiltinIds.contains(id))
+    else if (kBuiltinIds.contains(id) || (strict && id.startsWith(kReservedIdPrefix)))
         errors << QStringLiteral("'id' %1 is reserved").arg(id);
 
     const QString name = requireLabel(doc, "name", errors);
     const QString author = requireLabel(doc, "author", errors);
+    for (const QString& builtin : kBuiltinNames)
+        if (sameWords(name, builtin))
+            errors << QStringLiteral("'name' %1 is a built-in theme's").arg(builtin);
+    if (strict && sameWords(author, kReservedAuthor))
+        errors << QStringLiteral("'author' %1 is reserved").arg(kReservedAuthor);
 
     const QString mode = doc.value("mode").toString();
     if (mode != QLatin1String("dark") && mode != QLatin1String("light"))
         errors << QStringLiteral("'mode' must be \"dark\" or \"light\"");
 
     return { { "id", id }, { "name", name }, { "author", author }, { "mode", mode } };
+}
+
+// An unknown key as a warning names it: [A-Za-z0-9_$.-], others as '?', at
+// most 32 of them, so a theme can't write words of its own into a host's UI.
+QString shownKey(const QString& key)
+{
+    constexpr int kMax = 32;
+    QString out;
+    for (const QChar c : key.left(kMax)) {
+        const bool plain = c.unicode() < 0x80 && (c.isLetterOrNumber() || c == u'_' || c == u'$'
+                                                  || c == u'.' || c == u'-');
+        out += plain ? c : QChar(u'?');
+    }
+    return key.size() > kMax ? out + QStringLiteral("...") : out;
+}
+
+// At most kMaxMessages, the last saying how many more there are.
+QStringList capped(QStringList messages)
+{
+    if (messages.size() <= kMaxMessages)
+        return messages;
+    const qsizetype more = messages.size() - (kMaxMessages - 1);
+    messages.resize(kMaxMessages - 1);
+    messages << QStringLiteral("and %1 more").arg(more);
+    return messages;
 }
 
 // Valid colours by token, plus derived ones. A bad value for a known colour is
@@ -267,7 +382,7 @@ QVariantMap readPalette(const QJsonObject& doc, bool strict, QStringList& errors
     const QStringList& tokens = paletteTokenList();
     for (auto it = pobj.begin(); it != pobj.end(); ++it) {
         if (!tokens.contains(it.key())) {
-            warnings << QStringLiteral("unknown colour 'palette.%1' ignored").arg(it.key());
+            warnings << QStringLiteral("unknown colour 'palette.%1' ignored").arg(shownKey(it.key()));
             continue;
         }
         QColor c;
@@ -387,7 +502,7 @@ QVariantMap readGradients(const QJsonObject& doc, bool strict, QStringList& erro
     for (auto it = gobj.begin(); it != gobj.end(); ++it) {
         const QString at = QStringLiteral("gradients.%1").arg(it.key());
         if (!Logos::ThemeStore::gradientSlots().contains(it.key())) {
-            warnings << QStringLiteral("unknown slot '%1' ignored").arg(at);
+            warnings << QStringLiteral("unknown slot 'gradients.%1' ignored").arg(shownKey(it.key()));
             continue;
         }
         QString problem;
@@ -405,17 +520,6 @@ QVariantMap readGradients(const QJsonObject& doc, bool strict, QStringList& erro
 QColor resolved(const QVariantMap& palette, const QString& token)
 {
     return (palette.contains(token) ? palette : darkPalette()).value(token).value<QColor>();
-}
-
-// `top` as drawn over `base`.
-QColor over(const QColor& top, const QColor& base)
-{
-    const double a = top.alphaF(), b = base.alphaF() * (1 - a), out = a + b;
-    if (out <= 0)
-        return QColor(Qt::transparent);
-    return QColor::fromRgbF((top.redF() * a + base.redF() * b) / out,
-                            (top.greenF() * a + base.greenF() * b) / out,
-                            (top.blueF() * a + base.blueF() * b) / out, out);
 }
 
 // What a translucent stop of `slot` shows beneath it: the palette's
@@ -498,6 +602,16 @@ QList<QColor> coloursOf(const QList<Surface>& surfaces)
     return colours;
 }
 
+// What the page shows: its colour, then with a gradient each along it.
+QList<QColor> pageColours(const QVariantMap& palette, const QVariantMap& gradients)
+{
+    const QString page = QStringLiteral("background");
+    QList<QColor> out{ resolved(palette, page) };
+    if (gradients.contains(page))
+        out << coloursOf(surfacesOf(page, gradients.value(page).toMap(), palette));
+    return out;
+}
+
 // LogosButton's hover and press over the primary gradient: the label's
 // colour at 8%, black at 20%.
 constexpr double kHoverTint = 0.08;
@@ -513,7 +627,7 @@ Readability readabilityOf(const QColor& fg, const QList<Surface>& surfaces, bool
     const QColor hover = QColor::fromRgbF(fg.redF(), fg.greenF(), fg.blueF(), kHoverTint);
     const QColor press = QColor::fromRgbF(0, 0, 0, kPressShade);
     const auto check = [&fg](Worst& w, const QColor& shown, const QColor& named) {
-        const double ratio = contrast(over(fg, shown), shown);
+        const double ratio = readability(fg, shown);
         if (ratio < w.ratio)
             w = { ratio, named };
     };
@@ -546,34 +660,89 @@ QColor labelOn(const QList<Surface>& surfaces)
     return !readsEverywhere(rest) && readsEverywhere(other) ? other : rest;
 }
 
-// A warning where a slot's foreground is hard to read, below 3:1, WCAG's
-// minimum for large text and controls: at the gradient's worst point, and for
-// "primary" on the palette's primary and when hovered or pressed.
-void warnLowContrast(const QVariantMap& gradients, const QVariantMap& palette,
-                     QStringList& warnings)
+// Where a slot's foreground is hard to read, to `warnings`, or to `low`
+// where it can't be seen: at the gradient's worst point, and for "primary"
+// on the palette's primary and when hovered or pressed.
+void checkGradientContrast(const QVariantMap& gradients, const QVariantMap& palette,
+                           QStringList& low, QStringList& warnings)
 {
     for (auto it = gradients.cbegin(); it != gradients.cend(); ++it) {
         const QString on = Logos::ThemeStore::gradientForeground(it.key());
         const Readability r = readabilityOf(resolved(palette, on),
                                             surfacesOf(it.key(), it.value().toMap(), palette),
                                             it.key() == QLatin1String("primary"));
-        if (r.flat.ratio < 3)
-            warnings << QStringLiteral("'palette.%1' is hard to read on 'palette.primary' (%2:1)")
-                            .arg(on).arg(r.flat.ratio, 0, 'f', 1);
-        const auto warn = [&](const Worst& w, const QString& when) {
-            warnings << QStringLiteral("'palette.%1' is hard to read on 'gradients.%2'%3 at %4 (%5:1)")
-                            .arg(on, it.key(), when, cssName(w.at))
-                            .arg(w.ratio, 0, 'f', 1);
+        const auto to = [&](double ratio) -> QStringList& { return ratio < kUnseen ? low : warnings; };
+        if (r.flat.ratio < kHardToRead)
+            to(r.flat.ratio) << QStringLiteral("'palette.%1' is hard to read on 'palette.primary' (%2:1)")
+                                    .arg(on, ratioText(r.flat.ratio));
+        const auto tell = [&](const Worst& w, const QString& when) {
+            to(w.ratio) << QStringLiteral("'palette.%1' is hard to read on 'gradients.%2'%3 at %4 (%5:1)")
+                               .arg(on, it.key(), when, cssName(w.at), ratioText(w.ratio));
         };
-        if (r.rest.ratio < 3) {
-            warn(r.rest, QString());
-            continue;
-        }
-        if (r.hovered.ratio < 3)
-            warn(r.hovered, QStringLiteral(" when hovered,"));
-        if (r.pressed.ratio < 3)
-            warn(r.pressed, QStringLiteral(" when pressed,"));
+        // Hard to read at rest already says so; a state is then told only
+        // where it can't be seen.
+        const double worse = r.rest.ratio < kHardToRead ? kUnseen : kHardToRead;
+        if (r.rest.ratio < kHardToRead)
+            tell(r.rest, QString());
+        if (r.hovered.ratio < worse)
+            tell(r.hovered, QStringLiteral(" when hovered,"));
+        if (r.pressed.ratio < worse)
+            tell(r.pressed, QStringLiteral(" when pressed,"));
     }
+}
+
+// The text every view shows, on the surfaces it is on: under kUnseen a
+// theme could hide every label, a host's settings and warnings included. To
+// `low`.
+// Labels on a gradient are checkGradientContrast's. textMuted and
+// textPlaceholder are dim by design (Dark's are under 2:1 on some).
+const char* const kPageText[] = {
+    "text", "textSecondary", "textTertiary", "textSubtle", "error", "warning", "success", "info",
+};
+const char* const kPageSurfaces[] = {
+    "background", "backgroundSecondary", "backgroundTertiary", "backgroundElevated",
+    "backgroundInset", "backgroundButton", "surface", "surfaceRaised", "surfaceRecessed",
+};
+
+void checkPaletteContrast(const QVariantMap& palette, const QVariantMap& gradients,
+                          QStringList& low)
+{
+    const QString page = QStringLiteral("background");
+    // Each colour along the page's gradient, which a surface may lie on.
+    QList<QColor> gradient;
+    if (gradients.contains(page))
+        gradient = coloursOf(surfacesOf(page, gradients.value(page).toMap(), palette));
+
+    const auto check = [&](const QString& fg, const QString& on) {
+        const QColor text = resolved(palette, fg), surface = resolved(palette, on);
+        const bool isPage = on == page;
+        const double flat = readability(text, isPage ? surface
+                                                     : over(surface, resolved(palette, page)));
+        if (flat < kUnseen) {
+            low << QStringLiteral("'palette.%1' can't be seen on 'palette.%2' (%3:1)")
+                       .arg(fg, on, ratioText(flat));
+            return;
+        }
+        // The page's own text on its gradient is checkGradientContrast's.
+        if (isPage && fg == QLatin1String("text"))
+            return;
+        double worst = 21;
+        for (const QColor& g : std::as_const(gradient))
+            worst = std::min(worst, readability(text, isPage ? g : over(surface, g)));
+        const QString at = isPage ? QStringLiteral("gradients.background")
+                                  : QStringLiteral("palette.%1' over 'gradients.background").arg(on);
+        if (worst < kUnseen)
+            low << QStringLiteral("'palette.%1' can't be seen on '%2' (%3:1)")
+                       .arg(fg, at, ratioText(worst));
+    };
+    for (const char* on : kPageSurfaces)
+        for (const char* fg : kPageText)
+            check(QLatin1String(fg), QLatin1String(on));
+    // A selected tab's label and other marks drawn on the page.
+    check(QStringLiteral("primary"), page);
+    // With a gradient, checkGradientContrast checks it on the palette's primary.
+    if (!gradients.contains(QStringLiteral("primary")))
+        check(QStringLiteral("primaryForeground"), QStringLiteral("primary"));
 }
 
 // ===== Component styles =====
@@ -919,7 +1088,7 @@ QVariantMap readComponents(const QJsonObject& doc, bool strict, QStringList& err
     for (auto k = cobj.begin(); k != cobj.end(); ++k) {
         const QString kind = k.key(), at = QStringLiteral("components.") + kind;
         if (!styleKinds().contains(kind)) {
-            warnings << QStringLiteral("unknown control '%1' ignored").arg(at);
+            warnings << QStringLiteral("unknown control 'components.%1' ignored").arg(shownKey(kind));
             continue;
         }
         if (!k.value().isObject()) {
@@ -942,14 +1111,14 @@ QVariantMap readComponents(const QJsonObject& doc, bool strict, QStringList& err
                     if (const StyleKey* k = keyIn(*variant, v.key()))
                         read(*k, v.value(), vpath, values);
                     else
-                        warnings << QStringLiteral("unknown key '%1' ignored").arg(vpath);
+                        warnings << QStringLiteral("unknown key '%1.%2' ignored").arg(path, shownKey(v.key()));
                 }
                 if (!values.isEmpty())
                     own.insert(key, values);
             } else if (const StyleKey* k = kindKey(kind, key)) {
                 read(*k, e.value(), path, own);
             } else {
-                warnings << QStringLiteral("unknown key '%1' ignored").arg(path);
+                warnings << QStringLiteral("unknown key '%1.%2' ignored").arg(at, shownKey(key));
             }
         }
         if (!own.isEmpty())
@@ -1023,11 +1192,11 @@ bool underSet(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind)
     return owner && authoredIn(*owner, kind, key).isValid();
 }
 
-// What a label's surface is drawn over, as it shows (StyleLabel::under).
+// What a label's surface is drawn over, as it shows (StyleLabel::under), at
+// a point of the page that shows `page`.
 QColor underOf(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind,
-               const QVariantMap& palette)
+               const QVariantMap& palette, const QColor& page)
 {
-    const QColor page = resolved(palette, QStringLiteral("background"));
     const QString under = QLatin1String(l.under);
     if (under.isEmpty())
         return page;
@@ -1040,7 +1209,7 @@ QColor underOf(const StyleGroup& g, const StyleLabel& l, const QVariantMap& kind
 // A group as the theme sets it: its lengths, and if it sets a colour, all
 // its colours, filled in from the labels (StyleLabel), else the defaults.
 QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QVariantMap& palette,
-                          bool painted)
+                          bool painted, const QList<QColor>& pages)
 {
     QVariantMap out;
     for (const StyleKey& k : g.keys) {
@@ -1071,7 +1240,6 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
             c.setAlphaF(alpha.last().toDouble());
         return c;
     };
-    const QColor page = resolved(palette, QStringLiteral("background"));
     const QColor press = QColor::fromRgbF(0, 0, 0, kPressShade);
     QStringList labelled;
     for (const StyleLabel& l : g.labels) {
@@ -1081,10 +1249,16 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
             || (painted && hides(g, QLatin1String(l.surface))))
             continue;
         const QColor bg = out.value(QLatin1String(l.surface)).value<QColor>();
-        const QColor shown = over(bg, underOf(g, l, kind, palette));
-        if (first && l.derives && !out.contains(QLatin1String(l.label)))
-            out.insert(QLatin1String(l.label), *l.pressed ? readableOn({ shown, over(press, shown) })
-                                                          : readableOn({ shown }));
+        if (first && l.derives && !out.contains(QLatin1String(l.label))) {
+            // Read wherever the page shows it, pressed too where it can be.
+            QList<QColor> shown;
+            for (const QColor& page : pages) {
+                shown << over(bg, underOf(g, l, kind, palette, page));
+                if (*l.pressed)
+                    shown << over(press, shown.last());
+            }
+            out.insert(QLatin1String(l.label), readableOn(shown));
+        }
         if (*l.hover && !out.contains(QLatin1String(l.hover))) {
             const QColor fg = valueOf(QLatin1String(l.label));
             const QColor tint = QColor::fromRgbF(fg.redF(), fg.greenF(), fg.blueF(), kHoverTint);
@@ -1105,6 +1279,7 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
 QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palette,
                                const QVariantMap& gradients)
 {
+    const QList<QColor> pages = pageColours(palette, gradients);
     QVariantMap out;
     for (auto k = own.cbegin(); k != own.cend(); ++k) {
         const QVariantMap mine = k.value().toMap();
@@ -1114,7 +1289,8 @@ QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palett
                 continue;
             // One that follows the page shows its colour where the page is solid.
             const QVariantMap values = resolvedGroup(g, mine, palette,
-                                                     paintedIn(g, gradients) && !g.followsPage);
+                                                     paintedIn(g, gradients) && !g.followsPage,
+                                                     g.followsPage ? pages.mid(0, 1) : pages);
             if (values.isEmpty())
                 continue;
             if (*g.variant)
@@ -1132,11 +1308,22 @@ QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palett
 // (StyleLabel) on its surface as shown over the page, hovered or pressed;
 // over a gradient, under 3:1 as the gradient's own label is checked; a
 // colour a gradient hides. Only where the theme set the label or a surface.
-void warnComponents(const QVariantMap& own, const QVariantMap& palette,
-                    const QVariantMap& gradients, QStringList& warnings)
+// One under kUnseen goes to `low` instead.
+void checkComponents(const QVariantMap& own, const QVariantMap& palette,
+                     const QVariantMap& gradients, QStringList& low, QStringList& warnings)
 {
     const QVariantMap styles = resolvedComponents(own, palette, gradients);
-    const QColor page = resolved(palette, QStringLiteral("background"));
+    const QList<QColor> pages = pageColours(palette, gradients);
+    // Where a label reads worst, and whether that's on the page's gradient.
+    struct Low { double ratio = 21; bool onGradient = false; };
+    const auto lowest = [](const QList<QColor>& on, const std::function<double(const QColor&)>& ratioOn) {
+        Low out;
+        for (qsizetype i = 0; i < on.size(); ++i)
+            if (const double ratio = ratioOn(on.at(i)); ratio < out.ratio)
+                out = { ratio, i > 0 };
+        return out;
+    };
+    const QString overGradient = QStringLiteral(" over 'gradients.background'");
     for (const StyleGroup& g : styleGroups()) {
         const QVariantMap mine = own.value(QLatin1String(g.kind)).toMap();
         // Checked where the theme sets one of its colours, or what one is drawn over.
@@ -1153,6 +1340,8 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
         const QString at = QStringLiteral("components.%1%2").arg(
             QLatin1String(g.kind), *g.variant ? QStringLiteral(".") + QLatin1String(g.variant) : QString());
         const bool painted = paintedIn(g, gradients);
+        // One that follows the page shows its own colours where the page is solid.
+        const QList<QColor> shownOn = g.followsPage ? pages.mid(0, 1) : pages;
         const QString slot = QLatin1String(g.gradientSlot);
         const auto set = [&](const char* key) { return *key && authoredIn(g, mine, QLatin1String(key)).isValid(); };
         // One that follows the page shows its colour where the page is solid.
@@ -1183,10 +1372,13 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
                 if (set(l.label) || (g.followsPage && set(l.surface))) {
                     const Readability r = readabilityOf(fg, surfacesOf(slot, gradients.value(slot).toMap(),
                                                                        palette), true);
-                    const double worst = std::min({ r.rest.ratio, r.hovered.ratio, r.pressed.ratio });
-                    if (worst < 3)
-                        warnings << QStringLiteral("'%1.%2' is hard to read on 'gradients.%3' (%4:1)")
-                                        .arg(at, label, slot).arg(worst, 0, 'f', 1);
+                    // A hover or press only where the control draws one.
+                    const double worst = std::min({ r.rest.ratio, *l.hover ? r.hovered.ratio : 21,
+                                                    *l.pressed ? r.pressed.ratio : 21 });
+                    if (worst < kHardToRead)
+                        (worst < kUnseen ? low : warnings)
+                            << QStringLiteral("'%1.%2' is hard to read on 'gradients.%3' (%4:1)")
+                                   .arg(at, label, slot, ratioText(worst));
                 }
                 if (!g.followsPage)
                     continue;
@@ -1200,21 +1392,26 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
             const std::pair<const char*, const char*> states[] = {
                 { l.surface, "" }, { l.hover, " when hovered" }, { l.pressed, " when pressed" },
             };
-            const QColor under = underOf(g, l, mine, palette);
-            const QColor surface = *l.surface ? over(colours.value(QLatin1String(l.surface)).value<QColor>(), under)
-                                              : under;
             for (const auto& [key, when] : states) {
                 // At rest on the page; a hover or press only where there's one.
                 if ((*when && !*key) || !(all || set(key)))
                     continue;
-                // A layered hover or press is over the surface, else in its place.
-                const QColor base = *when && l.layered ? surface : under;
-                const QColor bg = *key ? over(colours.value(QLatin1String(key)).value<QColor>(), base)
-                                       : base;
-                const double ratio = contrast(over(fg, bg), bg);
-                if (ratio < l.contrast)
-                    warnings << QStringLiteral("'%1.%2' is hard to read on %3%4 (%5:1)")
-                                    .arg(at, label, on, QLatin1String(when)).arg(ratio, 0, 'f', 1);
+                const Low worst = lowest(shownOn, [&, key = key, when = when](const QColor& page) {
+                    const QColor under = underOf(g, l, mine, palette, page);
+                    const QColor surface = *l.surface
+                        ? over(colours.value(QLatin1String(l.surface)).value<QColor>(), under) : under;
+                    // A layered hover or press is over the surface, else in its place.
+                    const QColor base = *when && l.layered ? surface : under;
+                    return readability(fg, *key ? over(colours.value(QLatin1String(key)).value<QColor>(), base)
+                                                : base);
+                });
+                const QString where = !worst.onGradient ? on
+                                      : *l.surface ? on + overGradient
+                                                   : QStringLiteral("'gradients.background'");
+                if (worst.ratio < l.contrast)
+                    (worst.ratio < kUnseen ? low : warnings)
+                        << QStringLiteral("'%1.%2' is hard to read on %3%4 (%5:1)")
+                                    .arg(at, label, where, QLatin1String(when), ratioText(worst.ratio));
             }
         }
         // An app's own text on it is the palette's.
@@ -1222,11 +1419,13 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
         for (const char* key : g.content) {
             if (!set(key))
                 continue;
-            const QColor bg = over(colours.value(QLatin1String(key)).value<QColor>(), page);
-            const double ratio = contrast(over(text, bg), bg);
-            if (ratio < kText)
-                warnings << QStringLiteral("an app's text is hard to read on '%1.%2' ('palette.text', %3:1)")
-                                .arg(at, QLatin1String(key)).arg(ratio, 0, 'f', 1);
+            const QColor colour = colours.value(QLatin1String(key)).value<QColor>();
+            const Low worst = lowest(shownOn, [&](const QColor& page) { return readability(text, over(colour, page)); });
+            if (worst.ratio < kText)
+                (worst.ratio < kUnseen ? low : warnings)
+                    << QStringLiteral("an app's text is hard to read on '%1.%2'%3 ('palette.text', %4:1)")
+                                .arg(at, QLatin1String(key), worst.onGradient ? overGradient : QString(),
+                                     ratioText(worst.ratio));
         }
     }
 }
@@ -1242,8 +1441,21 @@ void warnUnknownKeys(const QJsonObject& doc, QStringList& warnings)
         if (notApplied.contains(key))
             warnings << QStringLiteral("'%1' isn't supported yet; ignored").arg(key);
         else if (!known.contains(key))
-            warnings << QStringLiteral("unknown key '%1' ignored").arg(key);
+            warnings << QStringLiteral("unknown key '%1' ignored").arg(shownKey(key));
     }
+}
+
+// Whether QSettings may use the choice file: missing or a regular file, not
+// a link it would write through, a FIFO it would wait on, or with a folder
+// where its lock file goes, which would hang every save.
+bool choiceFileUsable(const QString& path)
+{
+    const QFileInfo file(path), lock(path + QStringLiteral(".lock"));
+    const bool fileOk = !Logos::ThemeFiles::isLink(file) && (!file.exists() || file.isFile());
+    const bool lockOk = !Logos::ThemeFiles::isLink(lock) && (!lock.exists() || lock.isFile());
+    if (!fileOk || !lockOk)
+        qCWarning(lcTheme, "not using %s: it, or its .lock, isn't a plain file", qPrintable(path));
+    return fileOk && lockOk;
 }
 
 const QString kChoiceKey = QStringLiteral("theme");
@@ -1500,6 +1712,9 @@ void Logos::ThemeStore::setChoiceFile(const QString& path)
     if (path.isEmpty()) {
         m_saved = QStringLiteral("dark");
         m_density.clear();
+    } else if (!choiceFileUsable(path)) {
+        m_saved = QStringLiteral("dark");
+        m_density.clear();
     } else {
         const QSettings settings(path, QSettings::IniFormat);
         m_saved = settings.value(kChoiceKey, QStringLiteral("dark")).toString();
@@ -1569,7 +1784,7 @@ bool Logos::ThemeStore::setCurrent(const QString& id)
         return false;
     const QString shownBefore = current();
     m_saved = id;
-    if (!m_choiceFile.isEmpty()) {
+    if (!m_choiceFile.isEmpty() && choiceFileUsable(m_choiceFile)) {
         QSettings settings(m_choiceFile, QSettings::IniFormat);
         settings.setValue(kChoiceKey, id);
         settings.sync();
@@ -1613,7 +1828,7 @@ bool Logos::ThemeStore::setDensity(const QString& density)
     const QString shownBefore = this->density();
     const QString choiceBefore = densityChoice();
     m_density = density;
-    if (!m_choiceFile.isEmpty()) {
+    if (!m_choiceFile.isEmpty() && choiceFileUsable(m_choiceFile)) {
         QSettings settings(m_choiceFile, QSettings::IniFormat);
         if (density.isEmpty())
             settings.remove(kDensityKey);
@@ -1643,16 +1858,18 @@ void Logos::ThemeStore::rescan()
         const auto entries = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
         for (const QFileInfo& sub : entries) {
             const QFileInfo doc(sub.absoluteFilePath() + QStringLiteral("/theme.json"));
-            // No symlinks: a theme may only read the file inside its own folder.
-            if (sub.isSymLink() || doc.isSymLink() || !doc.isFile())
+            // No links: a theme may only read the file inside its own folder.
+            if (Logos::ThemeFiles::isLink(sub) || Logos::ThemeFiles::isLink(doc) || !doc.isFile())
                 continue;
-            QFile f(doc.absoluteFilePath());
-            if (doc.size() > maxDocumentBytes || !f.open(QIODevice::ReadOnly)) {
-                qCWarning(lcTheme, "skipping %s (unreadable or larger than 64 KiB)",
-                         qPrintable(doc.absoluteFilePath()));
+            Logos::ThemeFiles::Problem problem;
+            const QByteArray data = Logos::ThemeFiles::read(doc.absoluteFilePath(),
+                                                            maxDocumentBytes, false, &problem);
+            if (problem != Logos::ThemeFiles::Problem::None) {
+                qCWarning(lcTheme, "skipping %s: %s", qPrintable(doc.absoluteFilePath()),
+                          qPrintable(Logos::ThemeFiles::describe(problem)));
                 continue;
             }
-            const QVariantMap result = parseDocument(f.read(maxDocumentBytes + 1));
+            const QVariantMap result = parseDocument(data);
             if (!result.value("ok").toBool()) {
                 qCWarning(lcTheme, "rejected %s: %s", qPrintable(doc.absoluteFilePath()),
                          qPrintable(result.value("errors").toStringList().join(QStringLiteral("; "))));
@@ -1687,7 +1904,8 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
     QStringList errors, warnings;
     auto result = [&](const QVariantMap& theme = {}) {
         return QVariantMap{
-            { "ok", errors.isEmpty() }, { "errors", errors }, { "warnings", warnings },
+            { "ok", errors.isEmpty() }, { "errors", capped(errors) },
+            { "warnings", capped(warnings) },
             { "theme", errors.isEmpty() ? theme : QVariantMap{} },
         };
     };
@@ -1706,9 +1924,9 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
         return result();
 
     const QJsonObject doc = jd.object();
-    QVariantMap theme = readIdentity(doc, errors, warnings);
-    warnUnknownKeys(doc, warnings);
     const bool strict = validation == Validation::Strict;
+    QVariantMap theme = readIdentity(doc, strict, errors, warnings);
+    warnUnknownKeys(doc, warnings);
     QVariantMap palette = readPalette(doc, strict, errors, warnings);
     const QVariantMap gradients = readGradients(doc, strict, errors, warnings);
     const QVariantMap components = readComponents(doc, strict, errors, warnings);
@@ -1721,11 +1939,6 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
         else if (palette.contains("primary"))
             palette.insert("primaryForeground", readableOn({ palette.value("primary").value<QColor>() }));
     }
-    warnLowContrast(gradients, palette, warnings);
-    QVariantMap full = darkPalette();
-    for (auto it = palette.cbegin(); it != palette.cend(); ++it)
-        full.insert(it.key(), it.value());
-    warnComponents(components, full, gradients, warnings);
     // Gaps are filled from Dark, which would be unreadable in a light theme.
     if (theme.value("mode") == QLatin1String("light")) {
         QStringList missing;
@@ -1736,6 +1949,15 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
             errors << QStringLiteral("a light theme must set every colour; missing: %1")
                           .arg(missing.join(QStringLiteral(", ")));
     }
+    // Text that can't be seen fails an install; an installed file loads with a
+    // warning, as a bad colour does.
+    QStringList& low = strict ? errors : warnings;
+    checkGradientContrast(gradients, palette, low, warnings);
+    checkPaletteContrast(palette, gradients, low);
+    QVariantMap full = darkPalette();
+    for (auto it = palette.cbegin(); it != palette.cend(); ++it)
+        full.insert(it.key(), it.value());
+    checkComponents(components, full, gradients, low, warnings);
     theme.insert("palette", palette);
     theme.insert("gradients", gradients);
     theme.insert("components", components);

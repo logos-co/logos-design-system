@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QObject>
 #include <QPointF>
 #include <QSizeF>
@@ -27,13 +28,22 @@ public:
     // of theme and density is saved in <dir>/theme.ini.
     explicit ThemeManager(const QString& dir, QObject* parent = nullptr);
 
-    // Validate the local file strictly and copy it to <dir>/<id>/theme.json,
-    // replacing a theme with the same id installed there. Nothing is written
-    // if it is invalid, or if another directory already provides the id.
-    // On success the theme is listed at once.
+    // Read and validate the local file as install() does, writing nothing,
+    // so a host can show it and ask before installing. `replaces` is the
+    // name of the theme with the same id installed in <dir>, else "". Every
+    // key is there; id, name and author are "" if the file wasn't read that far.
+    //
+    // Returns { ok, id, name, author, replaces, errors: [string], warnings: [string] }.
+    Q_INVOKABLE QVariantMap check(const QUrl& file) const;
+
+    // Validate the local file strictly and copy it to <dir>/<id>/theme.json.
+    // A theme with the same id installed there is replaced only if
+    // `replacing` is that id, the one the user agreed to replace. Nothing is
+    // written if it is invalid, or if another directory already provides the
+    // id. On success the theme is listed at once; it isn't selected.
     //
     // Returns { ok, id, name, errors: [string], warnings: [string] }.
-    Q_INVOKABLE QVariantMap install(const QUrl& file) const;
+    Q_INVOKABLE QVariantMap install(const QUrl& file, const QString& replacing = QString()) const;
 
     // Delete a theme installed in <dir>. Dark and themes from other
     // directories can't be removed. Removing the current theme switches to Dark.
@@ -70,6 +80,8 @@ signals:
     void densityChoiceChanged();
 
 private:
+    QVariantMap read(const QUrl& file, QByteArray* data) const;
+
     QString m_dir;
 };
 

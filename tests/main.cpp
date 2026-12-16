@@ -9,6 +9,7 @@
 #include <QRadialGradient>
 #include <QRegularExpression>
 #include <QPainter>
+#include <QProcess>
 #include <QQuickStyle>
 #include <QSettings>
 #include <QStandardPaths>
@@ -20,8 +21,13 @@
 #include <memory>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <ThemeFiles.h>
 #include <ThemeManager.h>
 #include <ThemeStore.h>
+
+#ifndef Q_OS_WIN
+#include <sys/stat.h>
+#endif
 
 #ifndef QUICK_TEST_SOURCE_DIR
 #define QUICK_TEST_SOURCE_DIR ""
@@ -51,14 +57,98 @@ public:
         return Logos::ThemeStore::parseDocument(json.toUtf8(), strict
             ? Logos::ThemeStore::Validation::Strict : Logos::ThemeStore::Validation::Lenient);
     }
-    // Removes the installed themes, not the saved choice.
+    // Removes the installed themes and whatever a test planted there (a
+    // link without following it), not the saved choice.
     Q_INVOKABLE void clearInstalled() const
     {
-        const QDir dir(m_installDir);
-        for (const QString& sub : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
-            QDir(dir.filePath(sub)).removeRecursively();
+        for (const QString& name : installedEntries()) {
+            const QFileInfo entry(m_installDir + QLatin1Char('/') + name);
+            if (entry.isDir() && !Logos::ThemeFiles::isLink(entry))
+                QDir(entry.filePath()).removeRecursively();
+            else if (!QFile::remove(entry.filePath()))
+                QDir().rmdir(entry.filePath());     // a junction on Windows
+        }
         Logos::ThemeStore::instance()->rescan();
     }
+    // Every name in the install folder, hidden ones too, but the saved choice.
+    Q_INVOKABLE QStringList installedEntries() const
+    {
+        QStringList names = QDir(m_installDir).entryList(
+            QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDir::Name);
+        names.removeAll(QStringLiteral("theme.ini"));
+        return names;
+    }
+    // For the file tests: `rel` in the install folder, `outside(rel)` in a
+    // folder beside it that no theme may touch.
+    Q_INVOKABLE QString installed(const QString& rel) const { return m_installDir + QLatin1Char('/') + rel; }
+    Q_INVOKABLE QString outside(const QString& rel) const { return m_outside.path() + QLatin1Char('/') + rel; }
+    Q_INVOKABLE QUrl url(const QString& path) const { return QUrl::fromLocalFile(path); }
+    Q_INVOKABLE QString urlPath(const QUrl& url) const { return url.toLocalFile(); }
+    Q_INVOKABLE bool writeFile(const QString& path, const QString& text) const
+    {
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile f(path);
+        return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(text.toUtf8()) >= 0;
+    }
+    Q_INVOKABLE QString readFile(const QString& path) const
+    {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    }
+    Q_INVOKABLE bool exists(const QString& path) const { return QFileInfo::exists(path); }
+    // A file or a link, not followed.
+    Q_INVOKABLE bool removeFile(const QString& path) const { return QFile::remove(path); }
+    Q_INVOKABLE bool isLink(const QString& path) const { return Logos::ThemeFiles::isLink(QFileInfo(path)); }
+    // False where the platform can't make one for a test. On Windows, a
+    // junction to a folder (no rights needed); not to a file.
+    Q_INVOKABLE bool makeLink(const QString& path, const QString& target) const
+    {
+#ifdef Q_OS_WIN
+        if (!QFileInfo(target).isDir())
+            return false;
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        return QProcess::execute(QStringLiteral("cmd"),
+                                 { QStringLiteral("/c"), QStringLiteral("mklink"), QStringLiteral("/J"),
+                                   QDir::toNativeSeparators(path), QDir::toNativeSeparators(target) }) == 0;
+#else
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        return QFile::link(target, path);
+#endif
+    }
+    Q_INVOKABLE bool makeFifo(const QString& path) const
+    {
+#ifdef Q_OS_WIN
+        Q_UNUSED(path)
+        return false;
+#else
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        return ::mkfifo(QFile::encodeName(path).constData(), 0600) == 0;
+#endif
+    }
+    // ThemeFiles, which install(), rescan() and remove() go through.
+    Q_INVOKABLE QVariantMap readThemeFile(const QString& path, bool followLink) const
+    {
+        Logos::ThemeFiles::Problem problem;
+        const QByteArray data = Logos::ThemeFiles::read(path, 16, followLink, &problem);
+        return { { "data", QString::fromUtf8(data) }, { "problem", Logos::ThemeFiles::describe(problem) } };
+    }
+    Q_INVOKABLE bool removeThemeEntry(const QString& path) const { return Logos::ThemeFiles::remove(path); }
+    // For the owner only; where the platform has no such right (Windows
+    // folders, root), the change is ignored.
+    Q_INVOKABLE bool setWritable(const QString& path, bool writable) const
+    {
+        // Qt keeps the owner's right while either flag is set.
+        const QFileDevice::Permissions now = QFile::permissions(path);
+        const QFileDevice::Permissions write = QFileDevice::WriteOwner | QFileDevice::WriteUser;
+        return QFile::setPermissions(path, writable ? now | write : now & ~write);
+    }
+    // Where install() sets theme `id` aside while its new version goes in.
+    Q_INVOKABLE QString replacedName(const QString& id) const
+    {
+        return Logos::ThemeFiles::replacedName(m_installDir, id);
+    }
+    // A host starting again on the same folder.
+    Q_INVOKABLE void startAgain() const { Logos::ThemeManager again(m_installDir); }
     // What a theme's styles change, for a document as parse() reads it.
     Q_INVOKABLE QVariantMap componentsOf(const QString& json) const
     {
@@ -208,6 +298,7 @@ public:
 
 private:
     QString m_installDir;
+    QTemporaryDir m_outside;
     QQmlEngine* m_otherEngine = nullptr;
     QObject* m_otherView = nullptr;
 };
