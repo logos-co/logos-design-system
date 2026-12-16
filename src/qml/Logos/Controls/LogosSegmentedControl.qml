@@ -297,7 +297,8 @@ Control {
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                     color: !segment.enabled ? Theme.palette.textMuted
-                         : segment.chosen || segment.hovered ? Theme.controls.segmented.textChecked
+                         : segment.chosen ? Theme.controls.segmented.textChecked
+                         : segment.hovered ? Theme.controls.segmented.textHover
                          : Theme.controls.segmented.text
                 }
 

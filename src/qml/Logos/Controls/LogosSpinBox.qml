@@ -57,7 +57,7 @@ SpinBox {
         LogosText {
             anchors.centerIn: parent
             text: "+"
-            color: Theme.controls.field.text
+            color: Theme.controls.field.spinBox.buttonText
         }
     }
 
@@ -71,7 +71,7 @@ SpinBox {
         LogosText {
             anchors.centerIn: parent
             text: "−"
-            color: Theme.controls.field.text
+            color: Theme.controls.field.spinBox.buttonText
         }
     }
 }

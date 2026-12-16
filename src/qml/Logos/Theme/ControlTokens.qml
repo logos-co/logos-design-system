@@ -227,6 +227,7 @@ QtObject {
             // The − and + buttons.
             readonly property color button: d.style("field", "spinBox", "button", tokens.palette.surface)
             readonly property color buttonPressed: d.style("field", "spinBox", "buttonPressed", tokens.palette.pressed)
+            readonly property color buttonText: d.style("field", "spinBox", "buttonText", tokens.palette.text)
         }
     }
 
@@ -343,13 +344,16 @@ QtObject {
             readonly property color dividerActive: d.style("navigation", "pageBar", "dividerActive", tokens.palette.primary)
             // The back arrow.
             readonly property color icon: d.style("navigation", "pageBar", "icon", tokens.palette.textTertiary)
+            // The title.
+            readonly property color text: d.style("navigation", "pageBar", "text", tokens.palette.text)
         }
         readonly property QtObject sections: QtObject {
             // A desktop's list of sections.
             readonly property color backgroundSelected: d.style("navigation", "sections", "backgroundSelected", tokens.palette.backgroundButton)
             readonly property color text: d.style("navigation", "sections", "text", tokens.palette.textTertiary)
-            // The current section's, and a hovered one's.
             readonly property color textSelected: d.style("navigation", "sections", "textSelected", tokens.palette.text)
+            // A hovered one's, on the page.
+            readonly property color textHover: d.style("navigation", "sections", "textHover", tokens.palette.text)
             // The cards holding a phone's list and a section.
             readonly property color card: d.style("navigation", "sections", "card", tokens.palette.surfaceRaised)
             readonly property real cardRadius: d.style("navigation", "sections", "cardRadius", tokens.spacing.radiusXlarge)
@@ -428,6 +432,12 @@ QtObject {
         readonly property color icon: d.style("search", "", "icon", tokens.palette.textSecondary)
         readonly property color text: d.style("search", "", "text", tokens.palette.text)
         readonly property color placeholder: d.style("search", "", "placeholder", tokens.palette.textTertiary)
+        // A flat one (`flat`) has no fill: its text and icons are on what's under it.
+        readonly property QtObject flat: QtObject {
+            readonly property color icon: d.style("search", "flat", "icon", tokens.palette.textSecondary)
+            readonly property color text: d.style("search", "flat", "text", tokens.palette.text)
+            readonly property color placeholder: d.style("search", "flat", "placeholder", tokens.palette.textTertiary)
+        }
     }
 
     readonly property QtObject searchToggle: QtObject {
@@ -447,8 +457,10 @@ QtObject {
         readonly property color border: d.style("segmented", "", "border", tokens.palette.border)
         readonly property color borderFocus: d.style("segmented", "", "borderFocus", tokens.palette.focus)
         readonly property color text: d.style("segmented", "", "text", tokens.palette.textSubtle)
-        // The chosen segment's label, and a hovered one's.
+        // The chosen segment's label.
         readonly property color textChecked: d.style("segmented", "", "textChecked", tokens.palette.text)
+        // A hovered one's, on the background.
+        readonly property color textHover: d.style("segmented", "", "textHover", tokens.palette.text)
     }
 
     readonly property QtObject slider: QtObject {

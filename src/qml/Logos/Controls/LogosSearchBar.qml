@@ -76,6 +76,8 @@ Control {
 
         readonly property bool clearVisible:
             root.clearable && field.text.length > 0
+        // The magnifier's and ✕'s.
+        readonly property color icon: root.flat ? Theme.controls.search.flat.icon : Theme.controls.search.icon
     }
 
     signal submitted(string text)
@@ -127,7 +129,7 @@ Control {
                 anchors.fill: iconImg
                 source: iconImg
                 colorization: 1.0
-                colorizationColor: Theme.controls.search.icon
+                colorizationColor: d.icon
             }
         }
 
@@ -138,8 +140,9 @@ Control {
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignVCenter
             background: Item {}
-            textColor: Theme.controls.search.text
-            placeholderTextColor: Theme.controls.search.placeholder
+            textColor: root.flat ? Theme.controls.search.flat.text : Theme.controls.search.text
+            placeholderTextColor: root.flat ? Theme.controls.search.flat.placeholder
+                                            : Theme.controls.search.placeholder
             placeholderText: "Search..."
             activeFocusOnTab: false
             textInput.activeFocusOnTab: false
@@ -154,7 +157,7 @@ Control {
             size: Theme.controls.search.clearButtonSize
             iconSize: Theme.controls.search.clearIconSize
             iconSource: LogosIcons.close
-            iconColor: Theme.controls.search.icon
+            iconColor: d.icon
             focusPolicy: Qt.NoFocus
             activeFocusOnTab: false
             Accessible.name: qsTr("Clear search")

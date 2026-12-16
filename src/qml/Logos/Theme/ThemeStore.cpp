@@ -614,6 +614,7 @@ struct StyleLabel
     const char* hover = "";
     const char* pressed = "";
     bool derives = true;        // off for a second label kept apart from the first
+    const char* under = "";     // the palette colour under the surface; "" for the page
 };
 constexpr double kText = 4.5;
 constexpr double kMark = 3;
@@ -624,8 +625,10 @@ struct StyleGroup
     const char* variant;                    // "" for the kind's own
     std::vector<StyleKey> keys;
     std::vector<StyleLabel> labels = {};
+    std::vector<const char*> content = {};  // surfaces with an app's own content, in palette text
     const char* gradientSlot = "";          // a slot that paints the group instead
     std::vector<const char*> painted = {};  // the keys it hides then
+    bool followsPage = false;               // painted only where the page is (LogosSurface.followsPage)
 };
 
 const std::vector<StyleGroup>& styleGroups()
@@ -637,7 +640,7 @@ const std::vector<StyleGroup>& styleGroups()
           { colour("background", "primary"), colour("backgroundHover", "primaryHover"),
             colour("backgroundPressed", "primaryPressed"), colour("border", "@background"),
             colour("text", "primaryForeground") },
-          { { "text", "background", kText, "backgroundHover", "backgroundPressed" } },
+          { { "text", "background", kText, "backgroundHover", "backgroundPressed" } }, {},
           "primary", { "background", "backgroundHover", "backgroundPressed", "border" } },
         { "button", "secondary",
           { colour("background", "backgroundSecondary"), colour("backgroundHover", "backgroundMuted"),
@@ -678,13 +681,18 @@ const std::vector<StyleGroup>& styleGroups()
           { { "text", "background", kText } } },
         { "field", "textArea", { colour("border", "border"), colour("borderFocus", "primary") } },
         { "field", "spinBox",
-          { colour("border", "border"), colour("button", "surface"), colour("buttonPressed", "pressed") } },
+          { colour("border", "border"), colour("button", "surface"), colour("buttonPressed", "pressed"),
+            colour("buttonText", "text") },
+          { { "buttonText", "button", kText, "", "buttonPressed" } } },
 
         { "search", "",
           { corners("spacing.radiusLarge"), outline(), colour("background", "background"),
             colour("border", "borderSubtle"), colour("borderFocus", "primary"),
             colour("icon", "textSecondary"), colour("text", "text"), colour("placeholder", "textTertiary") },
           { { "text", "background", kText }, { "icon", "background", kMark } } },
+        { "search", "flat",
+          { colour("icon", "textSecondary"), colour("text", "text"), colour("placeholder", "textTertiary") },
+          { { "text", "", kText }, { "icon", "", kMark } } },
 
         { "combo", "",
           { corners("spacing.radiusSmall"), outline(), colour("background", "backgroundButton"),
@@ -706,21 +714,23 @@ const std::vector<StyleGroup>& styleGroups()
           { corners("999"), outline(), colour("track", "surface"), colour("trackChecked", "primary"),
             colour("border", "border"), colour("borderFocus", "focus"), colour("handle", "text"),
             colour("handleChecked", "primaryForeground"), colour("text", "text") },
-          { { "handle", "track", kMark }, { "handleChecked", "trackChecked", kMark }, { "text", "", kText } },
+          { { "handle", "track", kMark }, { "handleChecked", "trackChecked", kMark }, { "text", "", kText } }, {},
           "primary", { "trackChecked" } },
         { "slider", "",
           { corners("spacing.radiusTiny"), colour("track", "backgroundSecondary"), colour("fill", "primary"),
             colour("handle", "@fill"), colour("handlePressed", "primaryPressed"),
             colour("handleBorder", "border"), colour("borderFocus", "overlayOrange") },
-          {}, "primary", { "fill" } },
+          {}, {}, "primary", { "fill" } },
         { "progressBar", "",
           { corners("999"), colour("track", "backgroundSecondary"), colour("fill", "primary") },
-          {}, "primary", { "fill" } },
+          {}, {}, "primary", { "fill" } },
         { "segmented", "",
           { corners("spacing.radiusPill"), outline(), colour("background", "surfaceRecessed"),
             colour("backgroundChecked", "surface"), colour("border", "border"),
-            colour("borderFocus", "focus"), colour("text", "textSubtle"), colour("textChecked", "text") },
-          { { "text", "background", kText }, { "textChecked", "backgroundChecked", kText } } },
+            colour("borderFocus", "focus"), colour("text", "textSubtle"), colour("textChecked", "text"),
+            colour("textHover", "text") },
+          { { "text", "background", kText }, { "textChecked", "backgroundChecked", kText },
+            { "textHover", "background", kText } } },
 
         { "tab", "",
           { colour("text", "textTertiary"), colour("textChecked", "primary"), colour("indicator", "@textChecked"),
@@ -745,15 +755,17 @@ const std::vector<StyleGroup>& styleGroups()
           { colour("headerBackground", "backgroundInset:0.6"), colour("headerText", "textSecondary"),
             colour("text", "text"), colour("grid", "borderTertiaryMuted"),
             colour("backgroundPressed", "pressed"), colour("backgroundSelected", "primary:0.18") },
-          { { "headerText", "headerBackground", kText }, { "text", "", kText, "", "backgroundPressed" },
+          { { "headerText", "headerBackground", kText, "", "", true, "backgroundButton" },
+            { "text", "", kText, "", "backgroundPressed" },
             { "text", "backgroundSelected", kText } } },
 
         { "card", "",
           { corners("spacing.radiusSmall"), outline(), colour("background", "surface"), colour("border", "border"),
-            colour("shadow", "#00000000"), length("shadowBlur", "16", 64), length("shadowOffset", "4", 32) } },
+            colour("shadow", "#00000000"), length("shadowBlur", "16", 64), length("shadowOffset", "4", 32) },
+          {}, { "background" } },
         { "card", "groupBox",
           { colour("background", "#00000000"), colour("border", "border"), colour("text", "textSecondary") },
-          { { "text", "background", kText } } },
+          { { "text", "background", kText } }, { "background" } },
         { "card", "tile",
           { corners("spacing.radiusMedium"), colour("background", "surface"),
             colour("backgroundHover", "surfaceInteractiveHover"), colour("backgroundPressed", "surfaceRaised"),
@@ -775,7 +787,8 @@ const std::vector<StyleGroup>& styleGroups()
             colour("background", "backgroundSecondary"), colour("border", "border"), colour("scrim", "scrim"),
             colour("handle", "borderStrong"), colour("separator", "borderSubtle"), colour("text", "text"),
             colour("textSecondary", "textSecondary") },
-          { { "text", "background", kText }, { "textSecondary", "background", kText, "", "", false } } },
+          { { "text", "background", kText }, { "textSecondary", "background", kText, "", "", false } },
+          { "background" } },
         { "toolTip", "",
           { corners("spacing.radiusSmall"), colour("background", "backgroundSecondary"), colour("text", "text:0.6") },
           { { "text", "background", kText } } },
@@ -783,13 +796,15 @@ const std::vector<StyleGroup>& styleGroups()
         { "navigation", "", { corners("spacing.radiusLarge"), colour("backgroundPressed", "pressed") } },
         { "navigation", "pageBar",
           { colour("background", "background"), colour("divider", "borderSubtle"),
-            colour("dividerActive", "primary"), colour("icon", "textTertiary") },
-          { { "icon", "background", kMark } }, "background", { "background" } },
+            colour("dividerActive", "primary"), colour("icon", "textTertiary"), colour("text", "text") },
+          { { "icon", "background", kMark }, { "text", "background", kText } }, {},
+          "background", { "background" }, true },
         { "navigation", "sections",
           { colour("backgroundSelected", "backgroundButton"), colour("text", "textTertiary"),
-            colour("textSelected", "text"), colour("card", "surfaceRaised"),
+            colour("textSelected", "text"), colour("textHover", "text"), colour("card", "surfaceRaised"),
             length("cardRadius", "spacing.radiusXlarge", 999) },
-          { { "textSelected", "backgroundSelected", kText }, { "text", "", kText } } },
+          { { "textSelected", "backgroundSelected", kText }, { "text", "", kText }, { "textHover", "", kText } },
+          { "card" } },
         { "navigation", "wizard",
           { colour("step", "border"), colour("stepDone", "primary"), colour("text", "textTertiary"),
             colour("textCurrent", "text") },
@@ -1000,7 +1015,7 @@ QVariantMap resolvedGroup(const StyleGroup& g, const QVariantMap& kind, const QV
             || (painted && hides(g, QLatin1String(l.surface))))
             continue;
         const QColor bg = out.value(QLatin1String(l.surface)).value<QColor>();
-        const QColor shown = over(bg, page);
+        const QColor shown = over(bg, *l.under ? resolved(palette, QLatin1String(l.under)) : page);
         if (first && l.derives && !out.contains(QLatin1String(l.label)))
             out.insert(QLatin1String(l.label), *l.pressed ? readableOn({ shown, over(press, shown) })
                                                           : readableOn({ shown }));
@@ -1030,7 +1045,9 @@ QVariantMap resolvedComponents(const QVariantMap& own, const QVariantMap& palett
         for (const StyleGroup& g : styleGroups()) {
             if (k.key() != QLatin1String(g.kind))
                 continue;
-            const QVariantMap values = resolvedGroup(g, mine, palette, paintedIn(g, gradients));
+            // One that follows the page shows its colour where the page is solid.
+            const QVariantMap values = resolvedGroup(g, mine, palette,
+                                                     paintedIn(g, gradients) && !g.followsPage);
             if (values.isEmpty())
                 continue;
             if (*g.variant)
@@ -1064,27 +1081,41 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
         const bool painted = paintedIn(g, gradients);
         const QString slot = QLatin1String(g.gradientSlot);
         const auto set = [&](const char* key) { return *key && authoredIn(g, mine, QLatin1String(key)).isValid(); };
-        if (painted) {
+        // One that follows the page shows its colour where the page is solid.
+        if (painted && !g.followsPage) {
             // A variant's own; one on the kind is for its other variants too.
             const QVariantMap where = *g.variant ? mine.value(QLatin1String(g.variant)).toMap() : mine;
-            for (const char* key : g.painted)
-                if (where.contains(QLatin1String(key)))
-                    warnings << QStringLiteral("'%1.%2' doesn't show: 'gradients.%3' paints it")
-                                    .arg(at, QLatin1String(key), slot);
+            for (const char* key : g.painted) {
+                if (!where.contains(QLatin1String(key)))
+                    continue;
+                // A key that follows it and isn't painted still shows it.
+                QStringList shows;
+                for (const StyleKey& k : g.keys)
+                    if (QLatin1String(k.fallback) == QLatin1Char('@') + QLatin1String(key)
+                        && !hides(g, QLatin1String(k.key)) && !set(k.key))
+                        shows << QLatin1String(k.key);
+                warnings << (shows.isEmpty()
+                    ? QStringLiteral("'%1.%2' doesn't show: 'gradients.%3' paints it")
+                          .arg(at, QLatin1String(key), slot)
+                    : QStringLiteral("'%1.%2' shows only in '%4', which follows it: 'gradients.%3' paints the rest")
+                          .arg(at, QLatin1String(key), slot, shows.join(QStringLiteral("', '"))));
+            }
         }
         for (const StyleLabel& l : g.labels) {
             const QString label = QLatin1String(l.label);
             const QColor fg = colours.value(label).value<QColor>();
             if (painted && hides(g, QLatin1String(l.surface))) {
-                if (!set(l.label))
+                // Where the page is solid, it's also on the colour: checked below.
+                if (set(l.label) || (g.followsPage && set(l.surface))) {
+                    const Readability r = readabilityOf(fg, surfacesOf(slot, gradients.value(slot).toMap(),
+                                                                       palette), true);
+                    const double worst = std::min({ r.rest.ratio, r.hovered.ratio, r.pressed.ratio });
+                    if (worst < 3)
+                        warnings << QStringLiteral("'%1.%2' is hard to read on 'gradients.%3' (%4:1)")
+                                        .arg(at, label, slot).arg(worst, 0, 'f', 1);
+                }
+                if (!g.followsPage)
                     continue;
-                const Readability r = readabilityOf(fg, surfacesOf(slot, gradients.value(slot).toMap(),
-                                                                   palette), true);
-                const double worst = std::min({ r.rest.ratio, r.hovered.ratio, r.pressed.ratio });
-                if (worst < 3)
-                    warnings << QStringLiteral("'%1.%2' is hard to read on 'gradients.%3' (%4:1)")
-                                    .arg(at, label, slot).arg(worst, 0, 'f', 1);
-                continue;
             }
             // A label or surface the theme sets is checked in every state.
             const bool all = set(l.label) || set(l.surface);
@@ -1093,17 +1124,29 @@ void warnComponents(const QVariantMap& own, const QVariantMap& palette,
             const std::pair<const char*, const char*> states[] = {
                 { l.surface, "" }, { l.hover, " when hovered" }, { l.pressed, " when pressed" },
             };
+            const QColor under = *l.under ? resolved(palette, QLatin1String(l.under)) : page;
             for (const auto& [key, when] : states) {
                 // At rest on the page; a hover or press only where there's one.
                 if ((*when && !*key) || !(all || set(key)))
                     continue;
-                const QColor bg = *key ? over(colours.value(QLatin1String(key)).value<QColor>(), page)
-                                       : page;
+                const QColor bg = *key ? over(colours.value(QLatin1String(key)).value<QColor>(), under)
+                                       : under;
                 const double ratio = contrast(over(fg, bg), bg);
                 if (ratio < l.contrast)
                     warnings << QStringLiteral("'%1.%2' is hard to read on %3%4 (%5:1)")
                                     .arg(at, label, on, QLatin1String(when)).arg(ratio, 0, 'f', 1);
             }
+        }
+        // An app's own text on it is the palette's.
+        const QColor text = resolved(palette, QStringLiteral("text"));
+        for (const char* key : g.content) {
+            if (!set(key))
+                continue;
+            const QColor bg = over(colours.value(QLatin1String(key)).value<QColor>(), page);
+            const double ratio = contrast(over(text, bg), bg);
+            if (ratio < kText)
+                warnings << QStringLiteral("an app's text is hard to read on '%1.%2' ('palette.text', %3:1)")
+                                .arg(at, QLatin1String(key)).arg(ratio, 0, 'f', 1);
         }
     }
 }
@@ -1239,13 +1282,31 @@ QStringList Logos::ThemeStore::componentTableProblems()
             if (!fine)
                 problems << at + QStringLiteral(".%1: bad default '%2'").arg(k.key, fallback);
         }
-        for (const StyleLabel& l : g.labels)
+        for (const StyleKey& k : g.keys) {
+            // More hops than keys is a loop.
+            QString f = QLatin1String(k.fallback);
+            for (size_t i = 0; f.startsWith(QLatin1Char('@')) && i <= g.keys.size(); ++i) {
+                const StyleKey* next = keyIn(g, f.mid(1));
+                f = next ? QLatin1String(next->fallback) : QString();
+            }
+            if (f.startsWith(QLatin1Char('@')))
+                problems << at + QStringLiteral(".%1: its '@' defaults loop").arg(k.key);
+        }
+        for (const StyleLabel& l : g.labels) {
             for (const char* key : { l.label, l.surface, l.hover, l.pressed })
                 if ((*key || key == l.label) && !isColour(key))
                     problems << at + QStringLiteral(": label key '%1' isn't a colour of it").arg(key);
+            if (*l.under && !palette.contains(QLatin1String(l.under)))
+                problems << at + QStringLiteral(": '%1' isn't a palette colour").arg(l.under);
+        }
         for (const char* key : g.painted)
             if (!isColour(key))
                 problems << at + QStringLiteral(": painted key '%1' isn't a colour of it").arg(key);
+        for (const char* key : g.content)
+            if (!isColour(key))
+                problems << at + QStringLiteral(": content key '%1' isn't a colour of it").arg(key);
+        if (g.followsPage && !*g.gradientSlot)
+            problems << at + QStringLiteral(": follows the page but has no gradient slot");
     }
     return problems;
 }

@@ -155,7 +155,10 @@ with the design system. The built-in themes set none.
 - Installing warns where a label the theme sets, or a label on a background
   it sets, is under 4.5:1 for text or 3:1 for an icon or a mark, at rest,
   hovered or pressed. A translucent background is checked as it shows over
-  the palette's `background`.
+  the palette's `background`, or over what the table says is under it.
+- A background that holds an app's own content (a card's, a group box's, a
+  dialog's, a section's card) can't change that content's colour, which is
+  the palette's `text`: installing warns where that is under 4.5:1 on it.
 - Unknown controls and keys are ignored with a warning. A bad value fails an
   install, and is dropped with a warning when an installed file loads, as in
   the palette.
@@ -232,28 +235,30 @@ An app's `iconColor` wins. Icons are checked at 3:1.
 | `background` | `field` | `backgroundSecondary` |
 | `border` | `field`, `textArea`, `spinBox` | `backgroundElevated` / `border` / `border` |
 | `borderFocus` | `field`, `textArea` | `overlayOrange` / `primary` |
-| `text` | `field` | `text`; a spin box's value and its − and + |
+| `text` | `field` | `text`; a spin box's value |
 | `placeholder` | `field` | `textTertiary` |
 | `button` | `spinBox` | `surface`: the − and + buttons |
 | `buttonPressed` | `spinBox` | `pressed` |
+| `buttonText` | `spinBox` | `text`: the − and + |
 
 Invalid input keeps the palette's `error`.
 
 ### `search`
 
-| Key | Default |
-|---|---|
-| `radius` | `Theme.spacing.radiusLarge` |
-| `borderWidth` | `Theme.size.borderWidth` |
-| `background` | `background` |
-| `border` | `borderSubtle` |
-| `borderFocus` | `primary` |
-| `icon` | `textSecondary`: the magnifier and the clear button |
-| `text` | `text` |
-| `placeholder` | `textTertiary` |
+`LogosSearchBar`; a flat one (`flat`: `LogosSearchToggle` on a phone, a
+page bar's or a section's search) draws no background or border, so its
+text and icons are checked on the page.
 
-A flat search bar (`LogosSearchToggle` on a phone) draws no background or
-border.
+| Key | On | Default |
+|---|---|---|
+| `radius` | `search` | `Theme.spacing.radiusLarge` |
+| `borderWidth` | `search` | `Theme.size.borderWidth` |
+| `background` | `search` | `background` |
+| `border` | `search` | `borderSubtle` |
+| `borderFocus` | `search` | `primary` |
+| `icon` | `search`, `flat` | `textSecondary`: the magnifier and the clear button |
+| `text` | `search`, `flat` | `text` |
+| `placeholder` | `search`, `flat` | `textTertiary` |
 
 ### `combo`
 
@@ -332,7 +337,8 @@ A disabled combo box keeps the palette's colours.
 
 Where the theme's `primary` gradient paints them, a switch's `trackChecked`
 and a slider's or progress bar's `fill` don't show (installing warns when it
-sets them), and `handleChecked` is checked on the gradient at 3:1.
+sets them; a slider's `handle` still takes its `fill`), and `handleChecked`
+is checked on the gradient at 3:1.
 
 ### `segmented`
 
@@ -345,7 +351,8 @@ sets them), and `handleChecked` is checked on the gradient at 3:1.
 | `border` | `border` |
 | `borderFocus` | `focus` |
 | `text` | `textSubtle` |
-| `textChecked` | `text`: the chosen segment's label, and a hovered one's |
+| `textChecked` | `text`: the chosen segment's label |
+| `textHover` | `text`: a hovered segment's, on the `background` |
 
 An app's colours (`activeColor`, `trackColorOn`, `fillColor`, `pillColor` and
 the like) win, and a disabled control keeps the palette's.
@@ -405,7 +412,7 @@ keeps the palette's `error`.
 | Key | Default |
 |---|---|
 | `headerBackground` | `backgroundInset` at 60%, over `backgroundButton`: the header's cells |
-| `headerText` | `textSecondary` |
+| `headerText` | `textSecondary`, checked on the header's cells over `backgroundButton` |
 | `text` | `text`: a cell's |
 | `grid` | `borderTertiaryMuted`: the line between rows |
 | `backgroundPressed` | `pressed`: a row, under touch |
@@ -477,18 +484,20 @@ are in `Theme.controls.navigation`.
 | `divider` | `pageBar` | `borderSubtle`: the line under the bar |
 | `dividerActive` | `pageBar` | `primary`: the line while the bar is a search |
 | `icon` | `pageBar` | `textTertiary`: the back arrow |
+| `text` | `pageBar` | `text`: the title |
 | `backgroundSelected` | `sections` | `backgroundButton`: the current section on a desktop |
 | `text` | `sections`, `wizard` | `textTertiary`: a section's / a step's name |
-| `textSelected` | `sections` | `text`: the current or a hovered section's |
+| `textSelected` | `sections` | `text`: the current section's |
+| `textHover` | `sections` | `text`: a hovered section's, on the page |
 | `card` | `sections` | `surfaceRaised`: the cards holding a phone's list and a section |
 | `cardRadius` | `sections` | `Theme.spacing.radiusXlarge` |
 | `step` | `wizard` | `border`: a step's bar ahead of the current one |
 | `stepDone` | `wizard` | `primary`: a step's bar up to the current one |
 | `textCurrent` | `wizard` | `text`: the current step's name |
 
-Where the theme's `background` gradient paints the page, it paints the page
-bar too: its `background` doesn't show (installing warns), and its arrow is
-checked on the gradient.
+Where a view paints the theme's `background` gradient on its page, the page
+bar continues it; where the page stays solid, so does the bar, in its
+`background`. Its arrow and title are checked on both.
 
 ## Hosting themes
 

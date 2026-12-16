@@ -359,7 +359,10 @@ TestCase {
                                             null, gradients))
         const w = r.warnings.join("; ")
         verify(hasWarning(r, "'components.switch.trackChecked' doesn't show: 'gradients.primary' paints it"), w)
-        verify(hasWarning(r, "'components.slider.fill' doesn't show"), w)
+        // The handle follows the fill, so shows it, unless the theme sets one.
+        verify(hasWarning(r, "'components.slider.fill' shows only in 'handle', which follows it"), w)
+        const handle = ThemeTestHelper.parse(doc({ slider: { fill: "#202020", handle: "#FFFFFF" } }, null, gradients))
+        verify(hasWarning(handle, "'components.slider.fill' doesn't show"), handle.warnings.join("; "))
         verify(hasWarning(r, "'components.progressBar.fill' doesn't show"), w)
         verify(hasWarning(r, "'components.switch.handleChecked' is hard to read on 'gradients.primary'"), w)
         verify(!hasWarning(r, "on its trackChecked"), w)
@@ -419,16 +422,70 @@ TestCase {
 
     // The page bar follows the page: under a background gradient, a colour
     // of its own doesn't show, and its back arrow is checked on the gradient.
+    // A page bar continues a page's gradient where a view paints one, and is
+    // its own background where the page stays solid: its labels follow that,
+    // and are checked on both.
     function test_the_background_gradient_paints_the_page_bar() {
         const gradients = { background: { type: "linear", stops: [[0, "#FFFFFF"], [1, "#F0F0F0"]] } }
         const r = ThemeTestHelper.parse(doc({ navigation: { pageBar: { background: "#202020", icon: "#FFFFFF" } } },
                                             null, gradients))
-        verify(hasWarning(r, "'components.navigation.pageBar.background' doesn't show: 'gradients.background' paints it"),
-               r.warnings.join("; "))
+        verify(!hasWarning(r, "doesn't show"), r.warnings.join("; "))
         verify(hasWarning(r, "'components.navigation.pageBar.icon' is hard to read on 'gradients.background'"),
                r.warnings.join("; "))
+        const dark = { background: { type: "linear", stops: [[0, "#101010"], [1, "#202020"]] } }
+        const light = doc({ navigation: { pageBar: { background: "#F0F0F0" } } }, null, dark)
+        const c = ThemeTestHelper.componentsOf(light)
+        same(c.navigation.pageBar.icon, "#000000", "an arrow for the bar")
+        same(c.navigation.pageBar.text, "#000000", "a title for the bar")
+        const w = ThemeTestHelper.parse(light).warnings.join("; ")
+        verify(w.indexOf("'components.navigation.pageBar.text' is hard to read on 'gradients.background'") >= 0, w)
+        verify(w.indexOf("'components.navigation.pageBar.text' is hard to read on its background") < 0, w)
         const flat = ThemeTestHelper.componentsOf(doc({ navigation: { pageBar: { background: "#F0F0F0" } } }))
         same(flat.navigation.pageBar.icon, "#000000", "an arrow for the bar")
+        same(flat.navigation.pageBar.text, "#000000", "a title for the bar")
+    }
+
+    // Each label is judged where it's drawn: a hovered segment on the
+    // background, a spin box's − and + on their buttons, a flat search and a
+    // hovered section on the page, a table's header over backgroundButton.
+    function test_labels_are_judged_where_they_are_drawn() {
+        const text = "" + Theme.palette.text   // Dark's, as the doc's
+        const c = ThemeTestHelper.componentsOf(doc({
+            segmented: { backgroundChecked: "#FFFFFF" },
+            field: { background: "#FFFFFF", spinBox: { button: "#202020" } },
+            search: { background: "#FFFFFF" }
+        }))
+        same(c.segmented.textChecked, "#000000", "chosen")
+        same(c.segmented.textHover, text, "hovered, on the background")
+        same(c.field.text, "#000000", "value")
+        same(c.field.spinBox.buttonText, "#FFFFFF", "− and +")
+        same(c.search.text, "#000000", "search text")
+        verify(c.search.flat === undefined, "a flat search keeps its own")
+        const r = ThemeTestHelper.parse(doc({ segmented: { textHover: "#303030" },
+                                              search: { flat: { text: "#202020" } },
+                                              navigation: { sections: { textHover: "#202020" } } },
+                                            { background: "#000000" }))
+        const w = r.warnings.join("; ")
+        verify(hasWarning(r, "'components.segmented.textHover' is hard to read on its background"), w)
+        verify(hasWarning(r, "'components.search.flat.text' is hard to read on the page"), w)
+        verify(hasWarning(r, "'components.navigation.sections.textHover' is hard to read on the page"), w)
+        const t = ThemeTestHelper.componentsOf(doc({ table: { headerBackground: "#00000000" } },
+                                                   { background: "#000000", backgroundButton: "#FFFFFF" }))
+        same(t.table.headerText, "#000000", "on the header, not the page")
+    }
+
+    // An app's content on a background is in the palette's text.
+    function test_app_content_backgrounds_are_checked() {
+        const r = ThemeTestHelper.parse(doc({ card: { background: "#F0F0F0" }, dialog: { background: "#202020" },
+                                              navigation: { sections: { card: "#EEEEEE" } } }))
+        const w = r.warnings.join("; ")
+        verify(hasWarning(r, "an app's text is hard to read on 'components.card.background'"), w)
+        verify(hasWarning(r, "an app's text is hard to read on 'components.card.groupBox.background'"), w)
+        verify(hasWarning(r, "an app's text is hard to read on 'components.navigation.sections.card'"), w)
+        verify(!hasWarning(r, "'components.dialog.background'"), w)
+        const dialog = ThemeTestHelper.parse(doc({ dialog: { background: "#FFFFFF" } }))
+        verify(hasWarning(dialog, "an app's text is hard to read on 'components.dialog.background'"),
+               dialog.warnings.join("; "))
     }
 
     property var componentsOnPaletteChange: null

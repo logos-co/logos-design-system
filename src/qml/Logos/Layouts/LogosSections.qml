@@ -331,9 +331,11 @@ Item {
                     highlighted: index === root.currentIndex
                     radius: Theme.controls.navigation.radius
                     highlightColor: Theme.controls.navigation.sections.backgroundSelected
+                    backgroundColor: "transparent"
                     hoverColor: "transparent"
-                    textColor: pill.highlighted || pill.hovered ? Theme.controls.navigation.sections.textSelected
-                                                                : Theme.controls.navigation.sections.text
+                    textColor: pill.highlighted ? Theme.controls.navigation.sections.textSelected
+                             : pill.hovered ? Theme.controls.navigation.sections.textHover
+                             : Theme.controls.navigation.sections.text
                     onClicked: root.currentIndex = index
                 }
             }

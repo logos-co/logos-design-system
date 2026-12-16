@@ -135,6 +135,7 @@ Control {
             elide: Text.ElideRight
             font.pixelSize: root.phone ? Theme.typography.subtitleText : Theme.typography.panelTitleText
             font.weight: Theme.typography.weightBold
+            color: Theme.controls.navigation.pageBar.text
         }
 
         LogosSearchToggle {

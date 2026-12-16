@@ -193,7 +193,7 @@ TestCase {
         for (const button of [s.up.indicator, s.down.indicator]) {
             same(button.color, t.spinBox.button, "button")
             compare(button.radius, t.radius)
-            same(button.children[0].color, t.text, "button glyph")
+            same(button.children[0].color, t.spinBox.buttonText, "button glyph")
         }
         mousePress(s.up.indicator)
         same(s.up.indicator.color, t.spinBox.buttonPressed, "pressed")
@@ -203,6 +203,7 @@ TestCase {
     }
 
     Component { id: searchComp; LogosSearchBar { width: 300 } }
+    Component { id: flatSearchComp; LogosSearchBar { width: 300; flat: true; text: "x" } }
 
     function test_search_bar() {
         const t = Theme.controls.search
@@ -217,6 +218,17 @@ TestCase {
         same(s.fieldItem.placeholderItem.color, t.placeholder, "placeholder")
         s.textInput.forceActiveFocus()
         same(s.background.border.color, t.borderFocus, "focused")
+    }
+
+    // A flat one has no fill: its own colours, judged on what's under it.
+    function test_flat_search_bar() {
+        const t = Theme.controls.search.flat
+        const s = make(flatSearchComp)
+        verify(!s.background.visible)
+        same(s.iconItem.children[1].colorizationColor, t.icon, "magnifier")
+        same(s.clearItem.iconColor, t.icon, "clear")
+        same(s.textInput.color, t.text, "text")
+        same(s.fieldItem.placeholderTextColor, t.placeholder, "placeholder")
     }
 
     Component { id: comboComp; LogosComboBox { model: ["One", "Two"] } }
@@ -340,6 +352,11 @@ TestCase {
         verify(labels.length === 2)
         same(labels[0].labelItem.color, t.textChecked, "chosen")
         same(labels[1].labelItem.color, t.text, "other")
+        labels[1].hoverEnabled = true
+        mouseMove(labels[1], labels[1].width / 2, labels[1].height / 2)
+        tryVerify(() => labels[1].hovered)
+        same(labels[1].labelItem.color, t.textHover, "hovered, on the background")
+        mouseMove(tc, tc.width - 1, tc.height - 1)
     }
 
     // Children of `item` with a `name` property, in order.
@@ -678,6 +695,7 @@ TestCase {
         compare(b.background.slot, "background", "a page's gradient would still paint it")
         same(b.dividerItem.color, t.divider, "divider")
         same(b.backIconItem.color, t.icon, "back arrow")
+        same(b.titleItem.color, t.text, "title")
         mouseClick(b.searchItem.openButtonItem)
         same(b.dividerItem.color, t.dividerActive, "searching")
         mouseClick(b.searchItem.closeButtonItem)
@@ -702,6 +720,14 @@ TestCase {
         same(current.highlightColor, t.sections.backgroundSelected, "selected")
         same(current.textColor, t.sections.textSelected, "selected text")
         same(other.textColor, t.sections.text, "text")
+        // On the page at rest and hovered, whatever a list item's background is.
+        same(other.backgroundItem.color, "transparent", "at rest")
+        other.hoverEnabled = true
+        mouseMove(other, other.width / 2, other.height / 2)
+        tryVerify(() => other.hovered)
+        same(other.labelItem.color, t.sections.textHover, "hovered")
+        same(other.backgroundItem.color, "transparent", "hovered")
+        mouseMove(tc, tc.width - 1, tc.height - 1)
         same(desktop.sectionItem.color, t.sections.card, "section card")
         compare(desktop.sectionItem.radius, t.sections.cardRadius)
         const phone = make(sectionsComp, { width: 390 })
