@@ -53,6 +53,11 @@ QString ThemeRegistry::density() const
     return Logos::ThemeStore::instance()->density();
 }
 
+QStringList ThemeRegistry::densities() const
+{
+    return Logos::ThemeStore::densities();
+}
+
 QVariantMap ThemeRegistry::paletteOf(const QString& id) const
 {
     return Logos::ThemeStore::instance()->palette(id);

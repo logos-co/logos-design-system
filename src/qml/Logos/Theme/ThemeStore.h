@@ -81,8 +81,9 @@ public:
     static QStringList metricTokens();
     static int metric(const QString& token);
 
-    // How big controls are: "compact", "comfortable" or "touch". The saved
-    // choice, or the platform's default (touch on phones and tablets).
+    // How big controls are: "compact", "comfortable" or "touch", smallest
+    // first. The saved choice, or the platform's default (touch on phones and
+    // tablets).
     static QStringList densities();
     static QString defaultDensity();
     QString density() const;

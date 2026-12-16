@@ -52,6 +52,19 @@ TestCase {
         compare(ThemeTestHelper.savedDensity(), "")
     }
 
+    // A host's picker offers what the design system has, in size order:
+    // each one's controls are bigger than the one before's.
+    function test_densitiesListsEachOneSmallestFirst() {
+        compare(Theme.densities, ["compact", "comfortable", "touch"])
+        let height = 0
+        for (const density of Theme.densities) {
+            verify(ThemeManager.setDensity(density), density)
+            compare(Theme.density, density)
+            verify(Theme.controls.button.height > height, density)
+            height = Theme.controls.button.height
+        }
+    }
+
     function test_unknownDensityIsRefused() {
         ThemeManager.setDensity("touch")
         verify(!ThemeManager.setDensity("huge"))

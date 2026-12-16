@@ -170,7 +170,7 @@ ApplicationWindow {
                 implicitWidth: 170
                 compact: true
                 onClicked: {
-                    const order = ["compact", "comfortable", "touch"]
+                    const order = Theme.densities
                     themeManager.setDensity(order[(order.indexOf(Theme.density) + 1) % order.length])
                 }
             }

@@ -22,6 +22,7 @@ class ThemeRegistry : public QObject
     Q_PROPERTY(QStringList gradientSlots READ gradientSlots CONSTANT)
     Q_PROPERTY(QVariantMap components READ components NOTIFY componentsChanged)
     Q_PROPERTY(QString density READ density NOTIFY densityChanged)
+    Q_PROPERTY(QStringList densities READ densities CONSTANT)
 
 public:
     explicit ThemeRegistry(QObject* parent = nullptr);
@@ -34,6 +35,7 @@ public:
     QStringList gradientSlots() const;
     QVariantMap components() const;
     QString density() const;
+    QStringList densities() const;
     Q_INVOKABLE QVariantMap paletteOf(const QString& id) const;
     Q_INVOKABLE QVariantMap gradientsOf(const QString& id) const;
     Q_INVOKABLE QVariantMap componentsOf(const QString& id) const;
