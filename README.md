@@ -222,7 +222,7 @@ For verbose runs:
 
 `Theme.size.*`: control heights `controlXSmall:24`, `controlSmall:32`, `controlMedium:36`, `controlLarge:40`, `controlXLarge:44`; icons `iconXSmall:12`, `iconSmall:16`, `iconMedium:20`; strokes `borderWidth:1`, `focusWidth:2`; `touchTarget:44`, the smallest area a finger can reliably tap.
 
-`Theme.density` is `compact`, `comfortable` or `touch`. The host picks it with `ThemeManager.setDensity()`, and it is saved with the theme choice; the default is comfortable (the desktop's sizes), or touch on Android and iOS. Density scales the tappable controls' sizes in `Theme.controls` (×0.85, ×1, ×1.2). At touch density (`Theme.touch`):
+`Theme.density` is `compact`, `comfortable` or `touch`; `Theme.densities` lists them, smallest first, for a host's picker (only the one in use where the design system is loaded without its C++). The host picks it with `ThemeManager.setDensity()`, and it is saved with the theme choice; the default is comfortable (the desktop's sizes), or touch on Android and iOS. Density scales the tappable controls' sizes in `Theme.controls` (×0.85, ×1, ×1.2). At touch density (`Theme.touch`):
 - every tappable part is at least `Theme.size.touchTarget` each way; a small visual (checkbox box, info ring, flat icon) keeps its size inside a transparent margin;
 - a long-press on a `LogosToolTip`'s parent opens the tip, and on a Logos control that long-press is not also a click; on a control without a tip, a long-press is still a click;
 - links are always underlined, a tap holds a toast, and a tap anywhere in a table's checkbox cell toggles the row.

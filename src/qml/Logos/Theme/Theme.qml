@@ -29,6 +29,9 @@ QtObject {
     // "compact", "comfortable" or "touch"; the host chooses it (ThemeManager).
     // Comfortable where there is no ThemeRegistry.
     readonly property string density: _hasRegistry ? ThemeRegistry.density : "comfortable"
+    // Every density, smallest first, for a host's picker. Only the one in use
+    // where there is no ThemeRegistry, as nothing can change it there.
+    readonly property var densities: _hasRegistry ? ThemeRegistry.densities : [density]
     // Every tappable part is at least size.touchTarget each way: at touch
     // density, and in a phone-width view at any density.
     readonly property bool touch: density === "touch" || viewClass === "phone"
