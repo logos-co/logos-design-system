@@ -1,17 +1,42 @@
 #include "ThemeManager.h"
 #include "ThemeFiles.h"
+#include "ThemePicture.h"
 #include "ThemeStore.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QFileInfo>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 
+#include <algorithm>
+
 namespace {
 // In the themes directory, beside the themes.
 const QString kChoiceFile = QStringLiteral("theme.ini");
+
+// The longest string in `json` with its quotes, found without parsing it.
+qsizetype longestString(const QByteArray& json)
+{
+    qsizetype longest = 0, start = -1;
+    for (qsizetype i = 0; i < json.size(); ++i) {
+        const char c = json.at(i);
+        if (start < 0) {
+            if (c == '"')
+                start = i;
+        } else if (c == '\\') {
+            ++i;
+        } else if (c == '"') {
+            longest = std::max(longest, i + 1 - start);
+            start = -1;
+        }
+    }
+    return longest;
+}
 }
 
 Logos::ThemeManager::ThemeManager(const QString& dir, QObject* parent)
@@ -29,9 +54,11 @@ Logos::ThemeManager::ThemeManager(const QString& dir, QObject* parent)
     }
     connect(ThemeStore::instance(), &ThemeStore::densityChoiceChanged,
             this, &ThemeManager::densityChoiceChanged);
+    connect(ThemeStore::instance(), &ThemeStore::currentChanged, this, &ThemeManager::pictureChanged);
+    connect(ThemeStore::instance(), &ThemeStore::themesChanged, this, &ThemeManager::pictureChanged);
 }
 
-QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data) const
+QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data, QByteArray* picture) const
 {
     QVariantMap out{ { "ok", false }, { "id", QString() }, { "name", QString() },
                      { "author", QString() }, { "replaces", QString() },
@@ -46,13 +73,18 @@ QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data) const
     const QString path = file.toLocalFile();
     ThemeFiles::Problem problem;
     // At most one byte past the limit.
-    *data = ThemeFiles::read(path, ThemeStore::maxDocumentBytes, true, &problem);
+    *data = ThemeFiles::read(path, ThemePicture::maxSharedBytes, true, &problem);
     if (problem == ThemeFiles::Problem::NotRegular)
         return fail(tr("Not a file: %1").arg(path));
     if (problem != ThemeFiles::Problem::None)
         return fail(tr("Can't read %1").arg(path));
-    if (data->size() > ThemeStore::maxDocumentBytes)
-        return fail(tr("The file is larger than 64 KiB."));
+    if (data->size() > ThemePicture::maxSharedBytes)
+        return fail(tr("The file is larger than 6 MiB."));
+    // Only one string, the picture, may be large: anything else is refused
+    // before it is parsed.
+    if (data->size() > ThemeStore::maxDocumentBytes
+        && data->size() - longestString(*data) > ThemeStore::maxDocumentBytes)
+        return fail(tr("The theme is larger than 64 KiB without its picture."));
 
     const QVariantMap parsed = ThemeStore::parseDocument(*data, ThemeStore::Validation::Strict);
     out.insert("warnings", parsed.value("warnings"));
@@ -77,6 +109,56 @@ QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data) const
     const QString owner = store->directoryOf(id);
     if (!owner.isEmpty() && owner != m_dir)
         return fail(tr("Another theme folder already provides the id \u201c%1\u201d.").arg(id));
+
+    // The picture is decoded once, here, and kept as its pixels alone; the
+    // file installed names it instead of carrying it.
+    const QVariantMap shown = theme.value("pictures").toMap().value("background").toMap();
+    QJsonObject pictures;
+    if (!shown.isEmpty()) {
+        QString why;
+        QImage image = ThemePicture::decode(shown.value("bytes").toByteArray(),
+                                            shown.value("format").toByteArray(), {}, &why);
+        if (image.isNull())
+            return fail(QStringLiteral("'pictures.background.image' %1").arg(why));
+        const QVariantMap palette = theme.value("palette").toMap();
+        // Measured as it will show: opaque, in sRGB.
+        const QImage flat = ThemePicture::flattened(std::move(image), ThemeStore::pictureTint(palette));
+        const QColor tint = shown.value("tint").value<QColor>();
+        const double asked = shown.value("tintStrength").toDouble();
+        const double strength = ThemeStore::pictureTintStrength(flat, palette, tint, asked);
+        if (strength > asked)
+            out.insert("warnings", ThemeStore::withFirst(out.value("warnings").toStringList(), QStringLiteral(
+                "'pictures.background.tintStrength' raised from %1 to %2, so text reads on the picture")
+                .arg(asked).arg(strength)));
+        // check() leaves the encoding to install(); the hash is as long.
+        QByteArray sha256(64, '0');
+        if (picture) {
+            *picture = ThemePicture::toJpeg(flat);
+            if (picture->isEmpty())
+                return fail(tr("The picture doesn't fit in 8 MiB."));
+            sha256 = QCryptographicHash::hash(*picture, QCryptographicHash::Sha256).toHex();
+        }
+        QJsonObject background{
+            { "image", ThemePicture::fileName }, { "fit", QStringLiteral("cover") },
+            { "tintStrength", strength }, { "sha256", QString::fromLatin1(sha256) },
+        };
+        if (tint.isValid())
+            background.insert("tint", tint.name().toUpper());
+        pictures.insert("background", background);
+    }
+    // Only what was read: no other slot or key comes along.
+    QJsonObject doc = QJsonDocument::fromJson(*data).object();
+    if (doc.contains("pictures")) {
+        if (pictures.isEmpty())
+            doc.remove("pictures");
+        else
+            doc.insert("pictures", pictures);
+        *data = QJsonDocument(doc).toJson(QJsonDocument::Compact);
+    }
+    if (data->size() > ThemeStore::maxDocumentBytes)
+        return fail(shown.isEmpty() ? tr("The file is larger than 64 KiB.")
+                                    : tr("The theme is larger than 64 KiB without its picture."));
+
     QString replaces;
     if (owner == m_dir)
         for (const QVariant& t : store->themes())
@@ -90,13 +172,13 @@ QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data) const
 QVariantMap Logos::ThemeManager::check(const QUrl& file) const
 {
     QByteArray data;
-    return read(file, &data);
+    return read(file, &data, nullptr);
 }
 
 QVariantMap Logos::ThemeManager::install(const QUrl& file, const QString& replacing) const
 {
-    QByteArray data;
-    QVariantMap out = read(file, &data);
+    QByteArray data, picture;
+    QVariantMap out = read(file, &data, &picture);
     const QString replaces = out.take("replaces").toString();
     out.remove("author");
     if (!out.value("ok").toBool())
@@ -123,6 +205,17 @@ QVariantMap Logos::ThemeManager::install(const QUrl& file, const QString& replac
         return fail(tr("Can't write %1").arg(outFile.fileName()));
     }
     outFile.close();
+    if (!picture.isEmpty()) {
+        QFile pictureFile(building + QLatin1Char('/') + ThemePicture::fileName);
+        if (!pictureFile.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+            || pictureFile.write(picture) != picture.size() || !pictureFile.flush()
+            || !ThemeFiles::sync(pictureFile)) {
+            pictureFile.close();
+            ThemeFiles::remove(building);
+            return fail(tr("Can't write %1").arg(pictureFile.fileName()));
+        }
+        pictureFile.close();
+    }
 
     const QString target = m_dir + QLatin1Char('/') + id;
     const QFileInfo existing(target);
@@ -152,6 +245,25 @@ QVariantMap Logos::ThemeManager::install(const QUrl& file, const QString& replac
 
     ThemeStore::instance()->addDirectory(m_dir);
     return out;
+}
+
+QUrl Logos::ThemeManager::pictureOf(const QString& id) const
+{
+    ThemePicture::Info info;
+    if (!ThemePicture::lookup(id, &info))
+        return {};
+    return QUrl(QStringLiteral("image://%1/%2/%3")
+                    .arg(QLatin1String(ThemePicture::providerName), id, info.key));
+}
+
+QUrl Logos::ThemeManager::picture() const
+{
+    return pictureOf(ThemeStore::instance()->current());
+}
+
+void Logos::ThemeManager::addPictureProvider(QQmlEngine* engine)
+{
+    engine->addImageProvider(QLatin1String(ThemePicture::providerName), new ThemePicture::Provider);
 }
 
 bool Logos::ThemeManager::select(const QString& id) const

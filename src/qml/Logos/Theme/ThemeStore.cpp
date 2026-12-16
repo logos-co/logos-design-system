@@ -1,11 +1,14 @@
 #include "ThemeStore.h"
 #include "ThemeFiles.h"
+#include "ThemePicture.h"
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -19,6 +22,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <vector>
@@ -515,6 +519,97 @@ QVariantMap readGradients(const QJsonObject& doc, bool strict, QStringList& erro
         gradients.insert(it.key(), g);
     }
     return gradients;
+}
+
+// The slots' pictures (docs/themes.md, "Pictures"). Strict, a shared file:
+// the image is inline, checked as far as it can be without decoding it.
+// Else, installed or a theme folder made by hand: it is background.jpg
+// beside theme.json, read only when shown. A picture that can't be used is
+// an error when strict, else dropped with a warning.
+QVariantMap readPictures(const QJsonObject& doc, bool strict, QStringList& errors,
+                         QStringList& warnings)
+{
+    namespace Picture = Logos::ThemePicture;
+    QVariantMap pictures;
+    const auto refuse = [&](const QString& msg) {
+        if (strict)
+            errors << msg;
+        else
+            warnings << msg + QStringLiteral("; ignored");
+    };
+    const QJsonValue pv = doc.value("pictures");
+    if (pv.isUndefined())
+        return pictures;
+    if (!pv.isObject()) {
+        refuse(QStringLiteral("'pictures' is not an object"));
+        return pictures;
+    }
+    static const QStringList known = { "image", "fit", "tint", "tintStrength", "sha256" };
+    const QJsonObject pobj = pv.toObject();
+    for (auto it = pobj.begin(); it != pobj.end(); ++it) {
+        const QString at = QStringLiteral("pictures.%1").arg(it.key());
+        if (it.key() != QLatin1String("background")) {
+            warnings << QStringLiteral("unknown slot 'pictures.%1' ignored").arg(shownKey(it.key()));
+            continue;
+        }
+        if (!it.value().isObject()) {
+            refuse(QStringLiteral("'%1' is not an object").arg(at));
+            continue;
+        }
+        const QJsonObject p = it.value().toObject();
+        for (const QString& key : p.keys())
+            if (!known.contains(key))
+                warnings << QStringLiteral("unknown key '%1.%2' ignored").arg(at, shownKey(key));
+        QVariantMap out{ { "fit", QStringLiteral("cover") } };
+        if (p.contains("fit") && p.value("fit") != QJsonValue(QStringLiteral("cover")))
+            warnings << QStringLiteral("'%1.fit' isn't supported yet except \"cover\"; \"cover\" is used").arg(at);
+        if (p.contains("tint")) {
+            QColor tint;
+            if (!p.value("tint").isString() || !parseColor(p.value("tint").toString(), &tint)
+                || tint.alpha() != 255) {
+                refuse(QStringLiteral("'%1.tint' must be \"#RRGGBB\"").arg(at));
+                continue;
+            }
+            out.insert("tint", tint);
+        }
+        double strength = 0;
+        if (p.contains("tintStrength") && !readNumber(p.value("tintStrength"), &strength)) {
+            refuse(QStringLiteral("'%1.tintStrength' must be a number from 0 to 1").arg(at));
+            continue;
+        }
+        out.insert("tintStrength", clamped(strength, 0, 1, at + QStringLiteral(".tintStrength"), warnings));
+        const QJsonValue image = p.value("image");
+        if (!image.isString()) {
+            refuse(QStringLiteral("'%1.image' is missing").arg(at));
+            continue;
+        }
+        if (strict) {
+            QByteArray format;
+            QString problem;
+            QSize size;
+            const QByteArray bytes = Picture::fromDataUrl(image.toString(), &format, &problem);
+            if (bytes.isEmpty() || !Picture::inspect(bytes, format, &size, &problem)) {
+                errors << QStringLiteral("'%1.image' %2").arg(at, problem);
+                continue;
+            }
+            out.insert("bytes", bytes);
+            out.insert("format", format);
+        } else {
+            static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
+            const QString sha = p.value("sha256").toString();
+            if (image.toString() != Picture::fileName) {
+                warnings << QStringLiteral("'%1.image' must be \"%2\"; ignored").arg(at, Picture::fileName);
+                continue;
+            }
+            if (p.contains("sha256") && !hex.match(sha).hasMatch()) {
+                warnings << QStringLiteral("'%1.sha256' must be 64 hex digits; ignored").arg(at);
+                continue;
+            }
+            out.insert("sha256", sha);
+        }
+        pictures.insert(it.key(), out);
+    }
+    return pictures;
 }
 
 QColor resolved(const QVariantMap& palette, const QString& token)
@@ -1434,7 +1529,7 @@ void warnUnknownKeys(const QJsonObject& doc, QStringList& warnings)
 {
     static const QSet<QString> known = {
         "$schema", "formatVersion", "id", "name", "author", "mode", "palette", "gradients",
-        "components",
+        "components", "pictures",
     };
     static const QSet<QString> notApplied = { "spacing", "radius", "typography" };
     for (const QString& key : doc.keys()) {
@@ -1851,6 +1946,7 @@ void Logos::ThemeStore::rescan()
     const QString shownBefore = current();
     QVariantList found;
     QHash<QString, QString> sources;
+    QHash<QString, ThemePicture::Info> pictures;
     for (const QString& root : std::as_const(m_dirs)) {
         const QDir dir(root);
         if (!dir.exists())
@@ -1875,7 +1971,7 @@ void Logos::ThemeStore::rescan()
                          qPrintable(result.value("errors").toStringList().join(QStringLiteral("; "))));
                 continue;
             }
-            const QVariantMap theme = result.value("theme").toMap();
+            QVariantMap theme = result.value("theme").toMap();
             const QString id = theme.value("id").toString();
             // <dir>/<id>/ only: installing and removing address a theme by id.
             if (sub.fileName() != id) {
@@ -1888,15 +1984,168 @@ void Logos::ThemeStore::rescan()
                          qPrintable(id), qPrintable(doc.absoluteFilePath()));
                 continue;
             }
+            // Its picture is checked as a file here and read only when shown.
+            // Apps see whether there is one, nothing more.
+            const QVariantMap picture = theme.take("pictures").toMap().value("background").toMap();
+            if (!picture.isEmpty()) {
+                const QFileInfo file(sub.absoluteFilePath() + QLatin1Char('/') + ThemePicture::fileName);
+                const QString why = Logos::ThemeFiles::isLink(file) ? QStringLiteral("a link")
+                    : !file.exists()  ? QStringLiteral("missing")
+                    : !file.isFile()  ? QStringLiteral("not a regular file")
+                    : file.size() > ThemePicture::maxFileBytes ? QStringLiteral("larger than 8 MiB")
+                                                               : QString();
+                if (why.isEmpty()) {
+                    ThemePicture::Info info;
+                    info.path = file.absoluteFilePath();
+                    info.sha256 = picture.value("sha256").toString().toLatin1();
+                    info.tint = picture.value("tint").value<QColor>();
+                    info.strength = picture.value("tintStrength").toDouble();
+                    info.palette = theme.value("palette").toMap();
+                    // What changes the picture as shown changes its URL, so
+                    // no image cache keeps the old one.
+                    QCryptographicHash key(QCryptographicHash::Sha256);
+                    key.addData(info.sha256.isEmpty()
+                                    ? QByteArray::number(file.size()) + '-'
+                                          + QByteArray::number(file.lastModified().toMSecsSinceEpoch())
+                                    : info.sha256);
+                    key.addData(info.tint.isValid() ? info.tint.name().toLatin1() : QByteArray("-"));
+                    key.addData(QByteArray::number(info.strength));
+                    for (auto it = info.palette.cbegin(); it != info.palette.cend(); ++it)
+                        key.addData(it.key().toLatin1() + '=' + it.value().value<QColor>().name(QColor::HexArgb).toLatin1());
+                    info.key = QString::fromLatin1(key.result().toHex().left(16));
+                    pictures.insert(id, info);
+                } else {
+                    qCWarning(lcTheme, "picture of %s skipped: %s", qPrintable(id), qPrintable(why));
+                }
+            }
+            theme.insert("hasPicture", pictures.contains(id));
             sources.insert(id, root);
             found << theme;
         }
     }
 
+    ThemePicture::publish(pictures);
     m_themes = found;
     m_sources = sources;
     emit themesChanged();
     settle(shownBefore);
+}
+
+QColor Logos::ThemeStore::pictureTint(const QVariantMap& palette)
+{
+    QColor c = palette.contains("background") ? palette.value("background").value<QColor>()
+                                              : darkPalette().value("background").value<QColor>();
+    c.setAlpha(255);
+    return c;
+}
+
+double Logos::ThemeStore::pictureTintStrength(const QImage& image, const QVariantMap& palette,
+                                              const QColor& tint, double strength)
+{
+    if (image.isNull())
+        return strength;
+    // luminance() of an 8-bit channel, looked up.
+    static const auto linear = [] {
+        std::array<double, 256> t{};
+        for (int v = 0; v < 256; ++v)
+            t[v] = v / 255.0 <= 0.03928 ? v / 255.0 / 12.92 : std::pow((v / 255.0 + 0.055) / 1.055, 2.4);
+        return t;
+    }();
+    const auto lum = [](int r, int g, int b) {
+        return 0.2126 * linear[r] + 0.7152 * linear[g] + 0.0722 * linear[b];
+    };
+    // At least `ratio` between every luminance in [lo1, hi1] and every one
+    // in [lo2, hi2]: one range all darker than the other, or all lighter.
+    const auto apart = [](double lo1, double hi1, double lo2, double hi2, double ratio) {
+        return (lo2 + 0.05) / (hi1 + 0.05) >= ratio || (lo1 + 0.05) / (hi2 + 0.05) >= ratio;
+    };
+
+    QVariantMap full = darkPalette();
+    for (auto it = palette.cbegin(); it != palette.cend(); ++it)
+        full.insert(it.key(), it.value());
+    const QColor under = tint.isValid() ? tint : pictureTint(palette);
+    // text at 4.5:1, the rest at 3:1, or as well as each reads on the tint.
+    struct Target { int rgb[3]; int alpha; double luminance; double ratio; };
+    QList<Target> targets;
+    for (const char* token : kPageText) {
+        const QColor fg = resolved(full, QLatin1String(token));
+        const double wanted = qstrcmp(token, "text") == 0 ? kText : kHardToRead;
+        targets.append({ { fg.red(), fg.green(), fg.blue() }, fg.alpha(), luminance(fg),
+                         std::min(wanted, readability(fg, under)) });
+    }
+
+    // The darkest and lightest of each part, channel by channel: an average
+    // would hide a fine pattern's light half.
+    const QImage rgb = image.convertToFormat(QImage::Format_RGB32);
+    const int cols = std::min(64, rgb.width()), rows = std::min(64, rgb.height());
+    std::vector<int> column(rgb.width());
+    for (int x = 0; x < rgb.width(); ++x)
+        column[x] = int(qint64(x) * cols / rgb.width());
+    std::vector<std::array<int, 6>> cells(size_t(cols) * rows, { 255, 255, 255, 0, 0, 0 });
+    for (int y = 0; y < rgb.height(); ++y) {
+        const auto* line = reinterpret_cast<const QRgb*>(rgb.constScanLine(y));
+        auto* row = cells.data() + size_t(qint64(y) * rows / rgb.height()) * cols;
+        for (int x = 0; x < rgb.width(); ++x) {
+            auto& c = row[column[x]];
+            const int v[3] = { qRed(line[x]), qGreen(line[x]), qBlue(line[x]) };
+            for (int k = 0; k < 3; ++k) {
+                c[k] = std::min(c[k], v[k]);
+                c[k + 3] = std::max(c[k + 3], v[k]);
+            }
+        }
+    }
+
+    const auto reads = [&](double s) {
+        const int a = ThemePicture::alphaOf(s);
+        const int tintRgb[3] = { under.red(), under.green(), under.blue() };
+        for (const auto& c : cells) {
+            // The part as shown: each channel only rises with the picture's.
+            int low[3], high[3];
+            for (int k = 0; k < 3; ++k) {
+                low[k] = ThemePicture::mixed(c[k], tintRgb[k], a);
+                high[k] = ThemePicture::mixed(c[k + 3], tintRgb[k], a);
+            }
+            const double lo = lum(low[0], low[1], low[2]), hi = lum(high[0], high[1], high[2]);
+            for (const Target& t : std::as_const(targets)) {
+                if (t.alpha == 255) {
+                    if (!apart(t.luminance, t.luminance, lo, hi, t.ratio))
+                        return false;
+                    continue;
+                }
+                // Text with alpha over the part: between its mixes over the
+                // darkest and the lightest, rounded outwards.
+                int textLow[3], textHigh[3];
+                for (int k = 0; k < 3; ++k) {
+                    textLow[k] = (t.rgb[k] * t.alpha + low[k] * (255 - t.alpha)) / 255;
+                    textHigh[k] = (t.rgb[k] * t.alpha + high[k] * (255 - t.alpha) + 254) / 255;
+                }
+                if (!apart(lum(textLow[0], textLow[1], textLow[2]), lum(textHigh[0], textHigh[1], textHigh[2]),
+                           lo, hi, t.ratio))
+                    return false;
+            }
+        }
+        return true;
+    };
+    if (reads(strength))
+        return strength;
+    for (int step = int(std::floor(strength * 100)) + 1; step < 100; ++step)
+        if (reads(step / 100.0))
+            return step / 100.0;
+    return 1;
+}
+
+QStringList Logos::ThemeStore::withFirst(QStringList messages, const QString& message)
+{
+    // A capped list ends "and N more".
+    static const QRegularExpression more(QStringLiteral("^and (\\d+) more$"));
+    messages.prepend(message);
+    if (messages.size() <= kMaxMessages)
+        return messages;
+    const auto m = more.match(messages.last());
+    const qsizetype hidden = (m.hasMatch() ? m.captured(1).toLongLong() : 1) + 1;
+    messages.removeAt(kMaxMessages - 1);
+    messages.last() = QStringLiteral("and %1 more").arg(hidden);
+    return messages;
 }
 
 QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation validation)
@@ -1910,8 +2159,11 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
         };
     };
 
-    if (data.size() > maxDocumentBytes) {
-        errors << QStringLiteral("document is larger than 64 KiB");
+    const bool strict = validation == Validation::Strict;
+    // A shared file may carry a picture; an installed one is without it.
+    if (data.size() > (strict ? ThemePicture::maxSharedBytes : maxDocumentBytes)) {
+        errors << (strict ? QStringLiteral("document is larger than 6 MiB")
+                          : QStringLiteral("document is larger than 64 KiB"));
         return result();
     }
     QJsonParseError perr;
@@ -1924,12 +2176,12 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
         return result();
 
     const QJsonObject doc = jd.object();
-    const bool strict = validation == Validation::Strict;
     QVariantMap theme = readIdentity(doc, strict, errors, warnings);
     warnUnknownKeys(doc, warnings);
     QVariantMap palette = readPalette(doc, strict, errors, warnings);
     const QVariantMap gradients = readGradients(doc, strict, errors, warnings);
     const QVariantMap components = readComponents(doc, strict, errors, warnings);
+    QVariantMap pictures = readPictures(doc, strict, errors, warnings);
     // Dark's white would be unreadable on a light primary, or a light end of
     // its gradient.
     if (!palette.contains("primaryForeground")) {
@@ -1958,8 +2210,28 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
     for (auto it = palette.cbegin(); it != palette.cend(); ++it)
         full.insert(it.key(), it.value());
     checkComponents(components, full, gradients, low, warnings);
+    // Install raises the tint until the text reads on the picture; on the
+    // tint itself, it must show.
+    QVariantMap background = pictures.value("background").toMap();
+    const QColor tint = background.value("tint").value<QColor>();
+    bool unseen = false;
+    if (tint.isValid())
+        for (const char* token : kPageText) {
+            const double ratio = readability(resolved(full, QLatin1String(token)), tint);
+            if (ratio < kUnseen) {
+                unseen = true;
+                low << QStringLiteral("'palette.%1' can't be seen on 'pictures.background.tint' (%2:1)")
+                           .arg(QLatin1String(token), ratioText(ratio));
+            }
+        }
+    // Loaded anyway, the page's colour is laid over the picture instead.
+    if (unseen && !strict) {
+        background.remove("tint");
+        pictures.insert("background", background);
+    }
     theme.insert("palette", palette);
     theme.insert("gradients", gradients);
     theme.insert("components", components);
+    theme.insert("pictures", pictures);
     return result(theme);
 }
