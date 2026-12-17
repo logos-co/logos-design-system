@@ -76,6 +76,20 @@ TestCase {
         compare(f.note.width, f.name.width)
     }
 
+    // Laid out as it is made, before its first frame: a slow first frame
+    // drew narrow fields two to a row, wider than a phone (Windows CI).
+    function test_arranged_before_the_first_frame() {
+        const f = createTemporaryObject(form, root, { width: 390 })
+        compare(f.city.Layout.columnSpan, 2)
+        compare(f.postcode.Layout.columnSpan, 2)
+        verify(f.name.Layout.fillWidth)
+        const wide = createTemporaryObject(form, root, { width: 1100 })
+        verify(wide.name.labelBeside)
+        const tablet = createTemporaryObject(form, root, { width: 700 })
+        compare(tablet.city.Layout.columnSpan, 1)
+        compare(tablet.note.Layout.columnSpan, 2)
+    }
+
     // On a phone, every field is a row of its own and the buttons stack.
     function test_phone_has_one_field_per_row_and_stacked_buttons() {
         const f = create(390)

@@ -108,6 +108,10 @@ Item {
         onPairShortFieldsChanged: arrange()
     }
 
+    // Before the first frame too: a frame before the call above would show
+    // narrow fields two to a row, at their own widths.
+    Component.onCompleted: d.arrange()
+
     onLabelsBesideChanged: d.arrange()
 
     Connections {
