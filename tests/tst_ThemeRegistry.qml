@@ -55,6 +55,15 @@ TestCase {
         compare(darkColours.slice().sort(), tokens.slice().sort())
     }
 
+    // A host's own themes in Qt resources, as the storybook's examples:
+    // read as files are, though the system can't open them.
+    function test_a_theme_in_qt_resources_is_listed() {
+        verify(findTheme("test.bundled") !== null, "listed")
+        verify(ThemeManager.select("test.bundled"))
+        compare(Theme.palette.background.toString(), "#101820")
+        ThemeManager.select("dark")
+    }
+
     // ----- parsing -----
 
     function test_minimal_document_is_valid() {

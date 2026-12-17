@@ -645,6 +645,8 @@ int main(int argc, char* argv[])
     QLoggingCategory::setFilterRules(QStringLiteral("logos.theme.warning=false"));
     static QTemporaryDir installDir;
     Logos::ThemeStore::instance()->addDirectory(sourceDir + "/fixtures/themes");
+    // As a host bundles its own themes: in Qt resources.
+    Logos::ThemeStore::instance()->addDirectory(QStringLiteral(":/themes"));
     static Logos::ThemeManager themeManager(installDir.path());
     static ThemeTestHelper themeTestHelper(installDir.path());
     qmlRegisterSingletonInstance("LogosTests", 1, 0, "ThemeManager", &themeManager);

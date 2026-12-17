@@ -3,5 +3,6 @@
     <qresource prefix="/">
         <file>test-icon.png</file>
         <file alias="PhoneChecks.js">../storybook/PhoneChecks.js</file>
+        <file alias="themes/test.bundled/theme.json">fixtures/bundled/test.bundled/theme.json</file>
     </qresource>
 </RCC>

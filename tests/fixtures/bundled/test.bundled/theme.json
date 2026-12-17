@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "id": "test.bundled",
+  "name": "Test Bundled",
+  "author": "tests",
+  "mode": "dark",
+  "palette": {
+    "background": "#101820"
+  }
+}

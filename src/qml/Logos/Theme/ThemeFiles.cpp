@@ -24,6 +24,16 @@ QByteArray Logos::ThemeFiles::read(const QString& path, qint64 maxBytes, bool fo
                                    Problem* problem)
 {
     *problem = Problem::None;
+    // A Qt resource is in the binary: nothing to guard, and the system
+    // can't open it.
+    if (path.startsWith(QLatin1Char(':'))) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            *problem = Problem::Unreadable;
+            return {};
+        }
+        return file.read(maxBytes + 1);
+    }
     QByteArray data;
 #ifdef Q_OS_WIN
     const QFileInfo info(path);
