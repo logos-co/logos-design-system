@@ -659,6 +659,14 @@ view->rootContext()->setContextProperty("themeManager", themes);
   there (`id`, `name` and `author` are `""` if the file wasn't read that
   far). `replaces` is the name of the theme with that id installed in
   `<dir>`, else `""`.
+- `themes->startCheck(url)` is `check` off the GUI thread, for the host's
+  "add a theme": a large picture takes a good part of a second to decode,
+  and the window would stand still meanwhile. The result comes with
+  `checked(url, result)`, `check`'s keys; a later call drops an earlier
+  one's. It also stores the picture as `install` does, so one that won't fit
+  is refused here, and `install` of the same file, unchanged since (its size
+  and time), writes what was checked without reading it again: the picture
+  is decoded once, off the GUI thread.
 - `themes->install(url, replacing)` validates the file again and copies it
   to `<dir>/<id>/theme.json`, its picture beside it as `background.jpg`. A theme with that id installed there is
   replaced only when `replacing` is that id: ask the user first. It refuses

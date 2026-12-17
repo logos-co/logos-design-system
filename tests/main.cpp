@@ -142,6 +142,17 @@ public:
         return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
     }
     Q_INVOKABLE bool exists(const QString& path) const { return QFileInfo::exists(path); }
+    // A file's modification time in ms since the epoch, and set back to one.
+    Q_INVOKABLE double modified(const QString& path) const
+    {
+        return double(QFileInfo(path).lastModified().toMSecsSinceEpoch());
+    }
+    Q_INVOKABLE bool setModified(const QString& path, double msecs) const
+    {
+        QFile f(path);
+        return f.open(QIODevice::ReadWrite)
+            && f.setFileTime(QDateTime::fromMSecsSinceEpoch(qint64(msecs)), QFileDevice::FileModificationTime);
+    }
     // A file or a link, not followed.
     Q_INVOKABLE bool removeFile(const QString& path) const { return QFile::remove(path); }
     Q_INVOKABLE bool isLink(const QString& path) const { return Logos::ThemeFiles::isLink(QFileInfo(path)); }

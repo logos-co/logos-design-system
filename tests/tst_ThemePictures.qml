@@ -851,4 +851,113 @@ TestCase {
         verify(p.ok)
         near(p.top, Qt.rgba(56 / 255, 56 / 255, 56 / 255, 1), "white under black at 0.78")
     }
+
+    // ----- startCheck: check() off the GUI thread -----
+
+    SignalSpy { id: checkedSpy; target: ThemeManager; signalName: "checked" }
+
+    function checkedLater(url) {
+        checkedSpy.clear()
+        ThemeManager.startCheck(url)
+        compare(checkedSpy.count, 0, "answered later, not in the call")
+        checkedSpy.wait(15000)
+        compare(checkedSpy.count, 1)
+        compare(String(checkedSpy.signalArguments[0][0]), String(url))
+        return checkedSpy.signalArguments[0][1]
+    }
+
+    // The same answer as check()'s, every key.
+    function test_a_check_in_the_background_answers_as_check() {
+        const url = shared(grey())
+        const later = checkedLater(url)
+        const now = ThemeManager.check(url)
+        compare(Object.keys(later).sort(), Object.keys(now).sort())
+        const keys = Object.keys(now)
+        for (let i = 0; i < keys.length; ++i)
+            compare(later[keys[i]], now[keys[i]], keys[i])
+        verify(later.ok, later.errors.join("; "))
+        compare(later.id, "test.picture")
+    }
+
+    // install() of the file checked, at its size and time still, writes what
+    // the check read: once. Changed, it is read again.
+    function test_install_writes_what_was_checked() {
+        const url = shared(grey())
+        const path = ThemeTestHelper.urlPath(url)
+        verify(checkedLater(url).ok)
+        // The same size and time, other bytes: only a file not read again
+        // installs the name checked.
+        const time = ThemeTestHelper.modified(path)
+        shared(grey(), {}, { name: "Pictura" })
+        verify(ThemeTestHelper.setModified(path, time))
+        let r = ThemeManager.install(url)
+        verify(r.ok, r.errors.join("; "))
+        compare(findTheme("test.picture").name, "Picture")
+        verify(ThemeTestHelper.imageInfo(installed("background.jpg")).ok)
+        r = ThemeManager.install(url, "test.picture")
+        verify(r.ok, r.errors.join("; "))
+        compare(findTheme("test.picture").name, "Pictura", "the check is used once")
+
+        verify(checkedLater(url).ok)
+        shared(grey(), {}, { name: "Changed since" })
+        r = ThemeManager.install(url, "test.picture")
+        verify(r.ok, r.errors.join("; "))
+        compare(findTheme("test.picture").name, "Changed since", "a file changed is read again")
+    }
+
+    // Refused as already installed, the check is kept for the install that
+    // replaces it.
+    function test_a_check_outlives_an_install_refused_as_already_installed() {
+        const url = shared(grey())
+        const path = ThemeTestHelper.urlPath(url)
+        verify(ThemeManager.install(url).ok)
+        verify(checkedLater(url).ok)
+        const time = ThemeTestHelper.modified(path)
+        shared(grey(), {}, { name: "Pictura" })
+        verify(ThemeTestHelper.setModified(path, time))
+        let r = ThemeManager.install(url)
+        verify(!r.ok)
+        compare(r.errors, ["\u201cPicture\u201d is already installed."])
+        r = ThemeManager.install(url, "test.picture")
+        verify(r.ok, r.errors.join("; "))
+        compare(findTheme("test.picture").name, "Picture", "what was checked")
+    }
+
+    // Asked again before the answer: only the last is answered.
+    function test_a_later_check_drops_the_earlier_ones() {
+        const first = shared(grey())
+        const path = ThemeTestHelper.outside("second.theme.json")
+        verify(ThemeTestHelper.writeFile(path, JSON.stringify({ formatVersion: 1, id: "test.second", name: "Second",
+                                                                 author: "tests", mode: "dark" })))
+        const second = ThemeTestHelper.url(path)
+        checkedSpy.clear()
+        ThemeManager.startCheck(first)
+        ThemeManager.startCheck(first)
+        ThemeManager.startCheck(second)
+        checkedSpy.wait(15000)
+        wait(200)
+        compare(checkedSpy.count, 1)
+        compare(String(checkedSpy.signalArguments[0][0]), String(second))
+        compare(checkedSpy.signalArguments[0][1].id, "test.second")
+
+        // The first already being read, a picture that takes a while: its
+        // answer is dropped when it comes.
+        const slow = shared(ThemeTestHelper.pictureUrl("jpeg", 3840, 3840, "#303030", "#202020"))
+        checkedSpy.clear()
+        ThemeManager.startCheck(slow)
+        wait(20)
+        ThemeManager.startCheck(second)
+        checkedSpy.wait(15000)
+        wait(500)
+        compare(checkedSpy.count, 1)
+        compare(String(checkedSpy.signalArguments[0][0]), String(second))
+    }
+
+    // What only the store knows is asked on the GUI thread: an id another
+    // directory provides is refused.
+    function test_a_check_in_the_background_sees_the_store() {
+        const r = checkedLater(shared(grey(), {}, { id: "test.bundled" }))
+        verify(!r.ok)
+        compare(r.errors, ["Another theme folder already provides the id \u201ctest.bundled\u201d."])
+    }
 }
