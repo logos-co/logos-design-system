@@ -141,6 +141,8 @@ int main(int argc, char* argv[])
     Logos::ThemeManager themeManager(
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/themes");
     engine.rootContext()->setContextProperty("themeManager", &themeManager);
+    // The storybook is the host here: it shows the theme's picture behind pages.
+    Logos::ThemeManager::addPictureProvider(&engine);
     // Examples with gradients and with component styles; the built-in themes
     // have neither.
     Logos::ThemeStore::instance()->addDirectory(QStringLiteral(":/themes"));

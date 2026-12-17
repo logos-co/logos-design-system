@@ -8,6 +8,7 @@
 #include <QUrl>
 #include <QVariantMap>
 
+class QQmlEngine;
 class QQuickItem;
 
 namespace Logos {
@@ -22,6 +23,10 @@ class ThemeManager : public QObject
     // the platform's default, which is defaultDensity.
     Q_PROPERTY(QString densityChoice READ densityChoice NOTIFY densityChoiceChanged)
     Q_PROPERTY(QString defaultDensity READ defaultDensity CONSTANT)
+    // The current theme's background picture, for the host's own surfaces
+    // only (docs/themes.md, "Pictures"); empty when it has none. Needs
+    // addPictureProvider() on the engine that shows it.
+    Q_PROPERTY(QUrl picture READ picture NOTIFY pictureChanged)
 
 public:
     // `dir` must be absolute. ThemeStore reads themes from it, and the choice
@@ -32,11 +37,14 @@ public:
     // so a host can show it and ask before installing. `replaces` is the
     // name of the theme with the same id installed in <dir>, else "". Every
     // key is there; id, name and author are "" if the file wasn't read that far.
+    // A picture is decoded and measured, not stored: one that doesn't fit in
+    // 8 MiB once stored is refused by install() alone.
     //
     // Returns { ok, id, name, author, replaces, errors: [string], warnings: [string] }.
     Q_INVOKABLE QVariantMap check(const QUrl& file) const;
 
-    // Validate the local file strictly and copy it to <dir>/<id>/theme.json.
+    // Validate the local file strictly and copy it to <dir>/<id>/theme.json,
+    // with its picture, if it has one, as background.jpg beside it.
     // A theme with the same id installed there is replaced only if
     // `replacing` is that id, the one the user agreed to replace. Nothing is
     // written if it is invalid, or if another directory already provides the
@@ -50,6 +58,18 @@ public:
     //
     // Returns { ok, id, name, errors: [string] }.
     Q_INVOKABLE QVariantMap remove(const QString& id) const;
+
+    // A listed theme's picture, as `picture` gives the current one's: for a
+    // preview. Empty when it has none.
+    Q_INVOKABLE QUrl pictureOf(const QString& id) const;
+    QUrl picture() const;
+    // Lets `engine` show the URLs above: image://logos-theme/<id>/<key>, the
+    // picture under its tint, scaled to cover the requested size, read and
+    // checked again on each request off the GUI thread. Only on the host's
+    // own engines: never one that shows an app's views. Show it with
+    // `cache: false`: Qt's image cache is one per process and is looked in
+    // before an engine's providers, so a cached copy would reach any engine.
+    static void addPictureProvider(QQmlEngine* engine);
 
     // Switch every view to `id` and save it. False for an unknown id.
     Q_INVOKABLE bool select(const QString& id) const;
@@ -78,9 +98,12 @@ public:
 
 signals:
     void densityChoiceChanged();
+    void pictureChanged();
 
 private:
-    QVariantMap read(const QUrl& file, QByteArray* data) const;
+    // `data` is what to install as theme.json, and `picture` its picture;
+    // with `picture` null, as for check(), the picture isn't encoded.
+    QVariantMap read(const QUrl& file, QByteArray* data, QByteArray* picture) const;
 
     QString m_dir;
 };

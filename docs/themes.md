@@ -28,6 +28,7 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 | `palette` | Any of Dark's colour names (`ThemeRegistry.paletteTokens`), each `"#RRGGBB"` or `"#RRGGBBAA"` (alpha last). |
 | `gradients` | Optional. See [Gradients](#gradients). |
 | `components` | Optional. See [Component styles](#component-styles). |
+| `pictures` | Optional. See [Pictures](#pictures). |
 
 - A dark theme may set only some colours; the rest come from Dark.
 - A light theme must set every colour, since Dark's would not fit it.
@@ -63,7 +64,8 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 - A result has at most 20 errors and 20 warnings, the last saying how many
   more. A warning names an unknown key with only `A-Z a-z 0-9 _ $ . -`,
   others as `?`, cut at 32 characters.
-- Files are limited to 64 KiB.
+- Files are limited to 64 KiB; one with a picture may be up to 6 MiB, and
+  is held to 64 KiB without it.
 
 ## Gradients
 
@@ -543,6 +545,92 @@ Where a view paints the theme's `background` gradient on its page, the page
 bar continues it; where the page stays solid, so does the bar, in its
 `background`. Its arrow and title are checked on both.
 
+## Pictures
+
+A theme may have a background picture, shown under a tint behind the host's
+own pages. A shared file carries it inside, as a data URL:
+
+```json
+"pictures": {
+  "background": {
+    "image": "data:image/jpeg;base64,/9j/4AAQSkZJRg…",
+    "tint": "#0B1E2D",
+    "tintStrength": 0.6
+  }
+}
+```
+
+| Key | Rule |
+|---|---|
+| `image` | Required. `data:image/jpeg;base64,…` or `data:image/png;base64,…`. |
+| `fit` | Optional. Only `"cover"` so far, the default: the picture fills the area, cropped, never stretched. Another value is used as `"cover"`, with a warning. |
+| `tint` | Optional. `"#RRGGBB"`, laid over the picture. Unless set, the palette's `background`. |
+| `tintStrength` | Optional. 0 to 1, how much of the tint shows; 0 unless set. Raised where text wouldn't read (below). |
+
+- Making one: `python3 -c "import base64,sys; print('data:image/jpeg;base64,' + base64.b64encode(open(sys.argv[1],'rb').read()).decode())" photo.jpg`,
+  and paste the line as `image`.
+- The base64 must be canonical: whitespace is skipped, but missing padding
+  or stray bits fail. The picture must be the format its URL says, read by
+  that format's reader only. A PNG's reader sees only the chunks that draw
+  it: text, EXIF and animation chunks are dropped unread.
+- Limits: the file 6 MiB, the picture at most 3840 pixels a side, a JPEG at
+  most 32 scans (every start-of-scan marker in the file counts, a
+  thumbnail's too), a PNG's colour profile 64 KiB compressed. These are
+  checked from the picture's headers, before it is decoded.
+- Text must read on every pixel of the picture. Installing finds the lowest
+  `tintStrength`, in steps of 0.01, at which `text` is at least 4.5:1, and
+  `textSecondary`, `textTertiary`, `textSubtle`, `error`, `warning`,
+  `success` and `info` at least 3:1, on the picture under its tint, and
+  raises it to that with a warning, listed first. The same goes for them on
+  a see-through page surface over the picture and on a see-through surface
+  a style sets for apps' content (a card), for `primary` at 2:1 (a selected
+  tab's label), and for the labels of the styles a theme sets
+  (`components`) that sit on the page or a see-through surface, hovered and
+  pressed too, each at its ratio there. What a theme leaves alone, a whole
+  style or a state in one it sets, draws the page's text colours, and its
+  labels in them count on their see-through surfaces too (a selected row, a
+  hover), at that colour's ratio. The picture is read in up to 64 × 64
+  parts, each by its darkest and lightest pixels and those just right of
+  and below it (smooth scaling mixes each 2 × 2 block),
+  which must all be on the same side of a colour: darker than it, or
+  lighter. A colour with alpha is read as drawn over both. Where a colour
+  reads less than its ratio on the tint alone, it is held to what it reads
+  there. On a bright picture, the mid-tone colours often need more tint
+  than `text`.
+- When `tint` is set, all of those must show on it alone, each on what it
+  sits on: under 2:1 fails installing, as on the page colours. An installed
+  file whose tint fails this loads with a warning, and the page's colour as
+  its tint. Left out, the tint is the page's colour.
+- Installing decodes the picture once (a phone's photo is turned upright)
+  and stores its pixels alone, in sRGB, as `<dir>/<id>/background.jpg`:
+  no EXIF, location, text or colour profile comes along, and see-through
+  parts are laid over `background`. The tint is measured on these pixels,
+  and again on the stored copy each time it is shown. It is JPEG at quality 90, lowered in steps to 50 where it wouldn't fit in
+  8 MiB; a picture that doesn't fit even then isn't installed.
+- The installed `theme.json` names the file instead of carrying it, with
+  the tint strength it got and the file's SHA-256. Only these keys are
+  kept, and no other slot (with no `background`, no `pictures` at all);
+  the file is written without indents, and must stay within 64 KiB:
+
+  ```json
+  "pictures": { "background": { "image": "background.jpg", "fit": "cover",
+                                "tint": "#0B1E2D", "tintStrength": 0.6, "sha256": "…" } }
+  ```
+
+- An installed theme's picture is checked as a file when themes are
+  loaded: `background.jpg` only, not a link, a FIFO or a folder, at most 8
+  MiB, else the theme loads without it. It isn't decoded until shown.
+  `sha256` may be left out in a folder made by hand; when set, a file that
+  doesn't match isn't shown. Without it, the file is hashed when themes are
+  loaded, and that hash is used the same way: a picture changed after that
+  isn't shown until themes are loaded again.
+- Apps don't get the picture. `ThemeRegistry.themes` says whether a theme
+  has one (`hasPicture`), nothing more; see [Hosting themes](#hosting-themes)
+  for the host.
+- To see it as a host shows it, run the storybook (`nix run .#storybook`),
+  drop the theme file on its window, and open Tokens → Theme picture: the
+  picture under its tint, with every page text colour over it.
+
 ## Hosting themes
 
 Themes are the host's business; QML can read them but not change them. The
@@ -558,13 +646,15 @@ view->rootContext()->setContextProperty("themeManager", themes);
 ```
 
 - `themes->check(url)` reads and validates a local file as `install` does
-  and writes nothing, so the host can show it before installing:
+  and writes nothing, so the host can show it before installing. A picture
+  is decoded and measured but not stored, so one that doesn't fit in 8 MiB
+  once stored is refused by `install` alone. It returns
   `{ ok, id, name, author, replaces, errors, warnings }`, every key always
   there (`id`, `name` and `author` are `""` if the file wasn't read that
   far). `replaces` is the name of the theme with that id installed in
   `<dir>`, else `""`.
 - `themes->install(url, replacing)` validates the file again and copies it
-  to `<dir>/<id>/theme.json`. A theme with that id installed there is
+  to `<dir>/<id>/theme.json`, its picture beside it as `background.jpg`. A theme with that id installed there is
   replaced only when `replacing` is that id: ask the user first. It refuses
   an id another theme directory already provides, since that copy would keep
   being shown. A folder with that id that isn't a listed theme (one that
@@ -599,6 +689,48 @@ view->rootContext()->setContextProperty("themeManager", themes);
   default, which is `themes->defaultDensity()`; `densityChoiceChanged()`
   says when the choice changes, also where the size stays the same. In QML
   they are the properties `densityChoice` and `defaultDensity`.
+
+### Showing the picture
+
+The picture is for the host's own surfaces: its shell, its Settings, a
+theme preview. Never in an app's view, and never behind a dialog, where it
+would make a prompt harder to read.
+
+```cpp
+Logos::ThemeManager::addPictureProvider(shellView->engine());
+```
+
+```qml
+Image {
+    anchors.fill: parent
+    source: themeManager.picture
+    sourceSize: Qt.size(width, height)
+    fillMode: Image.PreserveAspectCrop
+    cache: false
+    visible: status === Image.Ready
+}
+```
+
+- `themes->picture()` (`picture` in QML) is the current theme's, as
+  `image://logos-theme/<id>/<key>`; empty when it has none. The key changes
+  with the file, the tint, its strength and the theme's colours, and an
+  older key gets no picture, so an image cache never shows one tinted for
+  other colours. `pictureChanged()`
+  says when it changes. `pictureOf(id)` is any listed theme's, for a
+  preview.
+- `addPictureProvider(engine)` lets an engine show those URLs. Add it only
+  to the host's own engines, never to one that shows an app's views.
+- `cache: false` is needed: Qt keeps one image cache per process and looks
+  there before it asks an engine's providers, so a cached picture would
+  reach an engine that never got the provider. Which engines get the
+  provider decides which views can ask for the picture; it isn't a security
+  boundary between code in one process.
+- Each request reads the file again, without following a link, checks its
+  SHA-256, decodes it as JPEG only, scaled down to cover `sourceSize` (never
+  up), and lays the tint over it, raising the strength again if a file
+  edited by hand lowered it. It runs off the GUI thread. A refused picture
+  logs a `logos.theme.picture` warning and shows nothing: draw the page's
+  `background` under it.
 
 `Logos::ThemeStore` holds the themes and the current one once per process.
 More directories can be added with `ThemeStore::instance()->addDirectory()`;

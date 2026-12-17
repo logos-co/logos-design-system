@@ -1,9 +1,15 @@
 #include <QtQuickTest>
+#include <QBuffer>
+#include <QColorSpace>
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDataStream>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QImageReader>
+#include <QImageWriter>
 #include <QLinearGradient>
 #include <QLoggingCategory>
 #include <QRadialGradient>
@@ -21,8 +27,11 @@
 #include <memory>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QTest>
+#include <QRandomGenerator>
 #include <ThemeFiles.h>
 #include <ThemeManager.h>
+#include <ThemePicture.h>
 #include <ThemeStore.h>
 
 #ifndef Q_OS_WIN
@@ -149,6 +158,261 @@ public:
     }
     // A host starting again on the same folder.
     Q_INVOKABLE void startAgain() const { Logos::ThemeManager again(m_installDir); }
+
+    // ----- pictures (tst_ThemePictures.qml) -----
+    // A `format` ("jpeg" or "png") picture as a data URL, `top` over its
+    // upper half and `bottom` below. With `extras`, what a stored copy must
+    // drop: texts, a Display P3 profile and, in a JPEG, an EXIF block.
+    Q_INVOKABLE QString pictureUrl(const QString& format, int width, int height, const QColor& top,
+                                   const QColor& bottom, bool extras = false) const
+    {
+        QImage image(width, height, QImage::Format_ARGB32);
+        image.fill(bottom);
+        {
+            QPainter painter(&image);
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+            painter.fillRect(0, 0, width, height / 2, top);
+        }
+        if (extras) {
+            image.setText(QStringLiteral("GPS"), QStringLiteral("51.50 N, 0.12 W"));
+            image.setText(QStringLiteral("Comment"), QStringLiteral("taken at home"));
+            image.setColorSpace(QColorSpace(QColorSpace::DisplayP3));
+        }
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        buffer.open(QIODevice::WriteOnly);
+        QImageWriter(&buffer, format.toLatin1()).write(image);
+        if (extras && format == QLatin1String("jpeg")) {
+            const QByteArray exif = QByteArray("Exif\0\0MM\0*\0\0\0\x08\0\0", 16);
+            QByteArray app1("\xFF\xE1", 2);
+            app1.append(char((exif.size() + 2) >> 8)).append(char((exif.size() + 2) & 0xFF)).append(exif);
+            bytes.insert(2, app1);
+        }
+        return dataUrl(format, bytes);
+    }
+    // A JPEG with an EXIF orientation, as a phone stores a photo taken
+    // sideways; 6 turns it a quarter clockwise.
+    Q_INVOKABLE QString orientedJpegUrl(int width, int height, int orientation) const
+    {
+        QImage image(width, height, QImage::Format_RGB32);
+        image.fill(QColor(0x30, 0x30, 0x30));
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        buffer.open(QIODevice::WriteOnly);
+        QImageWriter(&buffer, "jpeg").write(image);
+        // IFD0 with one SHORT entry, 0x0112 Orientation.
+        QByteArray exif("Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01", 24);
+        exif.append(char(0)).append(char(orientation)).append(QByteArray(6, '\0'));
+        QByteArray app1("\xFF\xE1", 2);
+        app1.append(char((exif.size() + 2) >> 8)).append(char((exif.size() + 2) & 0xFF)).append(exif);
+        bytes.insert(2, app1);
+        return dataUrl(QStringLiteral("jpeg"), bytes);
+    }
+    // Squares of `a` and `b`, `square` pixels a side.
+    Q_INVOKABLE QString checkerUrl(const QString& format, int width, int height, int square,
+                                   const QColor& a, const QColor& b) const
+    {
+        QImage image(width, height, QImage::Format_RGB32);
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x)
+                image.setPixelColor(x, y, (x / square + y / square) % 2 ? b : a);
+        return encoded(format, image);
+    }
+    // Grey noise, which JPEG can't make small.
+    Q_INVOKABLE QString noiseUrl(int width, int height) const
+    {
+        QImage image(width, height, QImage::Format_RGB32);
+        QRandomGenerator random(7);
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x) {
+                const int v = int(random.bounded(256));
+                image.setPixel(x, y, qRgb(v, v, v));
+            }
+        return encoded(QStringLiteral("png"), image);
+    }
+    // The picture as install stores it, within `maxBytes`: its size, 0 if
+    // it doesn't fit.
+    Q_INVOKABLE qint64 storedSize(const QString& url, qint64 maxBytes) const
+    {
+        QByteArray format;
+        QString problem;
+        const QImage image = Logos::ThemePicture::decode(
+            Logos::ThemePicture::fromDataUrl(url, &format, &problem), format, {}, &problem);
+        return Logos::ThemePicture::toJpeg(Logos::ThemePicture::flattened(image, Qt::black), maxBytes).size();
+    }
+    // The texts a picture carries, as decode() reads it or, `raw`, as Qt does.
+    Q_INVOKABLE QStringList decodedTexts(const QString& url, bool raw = false) const
+    {
+        QByteArray format;
+        QString problem;
+        const QByteArray bytes = Logos::ThemePicture::fromDataUrl(url, &format, &problem);
+        return (raw ? QImage::fromData(bytes, format.constData())
+                    : Logos::ThemePicture::decode(bytes, format, {}, &problem)).textKeys();
+    }
+    // A PNG with an empty chunk of type `first` before its header, and its
+    // end chunk saying it is `endLength` bytes long.
+    Q_INVOKABLE QString pngEdited(const QString& url, const QString& first, int endLength) const
+    {
+        QByteArray b = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        const qsizetype end = b.lastIndexOf("IEND") - 4;
+        b[end] = char(endLength >> 24);
+        b[end + 1] = char(endLength >> 16);
+        b[end + 2] = char(endLength >> 8);
+        b[end + 3] = char(endLength);
+        if (!first.isEmpty())
+            b.insert(8, pngChunk(first.toLatin1().constData(), {}));
+        return dataUrl(QStringLiteral("png"), b);
+    }
+    // One pixel of `color` under `tint` at `strength`, as the host shows it.
+    Q_INVOKABLE QColor tintedPixel(const QColor& color, const QColor& tint, double strength) const
+    {
+        QImage image(1, 1, QImage::Format_RGB32);
+        image.fill(color);
+        return Logos::ThemePicture::tinted(image, tint, strength).pixelColor(0, 0);
+    }
+    // `color` in Display P3, as sRGB shows it.
+    Q_INVOKABLE QColor fromDisplayP3(const QColor& color) const
+    {
+        return QColorSpace(QColorSpace::DisplayP3).transformationToColorSpace(QColorSpace::SRgb).map(color);
+    }
+    Q_INVOKABLE bool copyFile(const QString& from, const QString& to) const { return QFile::copy(from, to); }
+    // A PNG that is only a header saying it is `width` × `height`, and no pixels.
+    Q_INVOKABLE QString pngHeaderUrl(int width, int height) const
+    {
+        QByteArray ihdr;
+        QDataStream(&ihdr, QIODevice::WriteOnly) << quint32(width) << quint32(height) << quint8(8)
+                                                 << quint8(6) << quint8(0) << quint8(0) << quint8(0);
+        return dataUrl(QStringLiteral("png"), QByteArray("\x89PNG\r\n\x1a\n", 8)
+                                                  + pngChunk("IHDR", ihdr)
+                                                  + pngChunk("IDAT", QByteArray::fromHex("789c030000000001"))
+                                                  + pngChunk("IEND", {}));
+    }
+    // An 8 × 8 JPEG frame with `scans` empty scans, and `afterStart` (hex)
+    // right after its start marker.
+    Q_INVOKABLE QString jpegScansUrl(int scans, const QString& afterStart = QString()) const
+    {
+        QByteArray jpeg = QByteArray::fromHex("FFD8") + QByteArray::fromHex(afterStart.toLatin1())
+                          + QByteArray::fromHex("FFC0000B080008000801011100");
+        for (int i = 0; i < scans; ++i)
+            jpeg += QByteArray::fromHex("FFDA000801010000" "3F0000");
+        jpeg += QByteArray::fromHex("FFD9");
+        return dataUrl(QStringLiteral("jpeg"), jpeg);
+    }
+    // A JPEG's markers up to its first scan ("E0", "DB", ...), from a file
+    // or a data URL.
+    Q_INVOKABLE QStringList jpegMarkers(const QString& pathOrUrl) const
+    {
+        const QByteArray b = pathOrUrl.startsWith(QLatin1String("data:"))
+            ? QByteArray::fromBase64(pathOrUrl.section(QLatin1Char(','), 1).toLatin1())
+            : readBytes(pathOrUrl);
+        QStringList out;
+        qsizetype i = 2;
+        while (i + 4 <= b.size() && uchar(b.at(i)) == 0xFF) {
+            const uchar marker = uchar(b.at(i + 1));
+            out << QString::number(marker, 16).toUpper();
+            if (marker == 0xDA || marker == 0xD9)
+                break;
+            i += 2 + ((uchar(b.at(i + 2)) << 8) | uchar(b.at(i + 3)));
+        }
+        return out;
+    }
+    // A stored picture as a JPEG decoder sees it.
+    Q_INVOKABLE QVariantMap imageInfo(const QString& path) const
+    {
+        QImageReader reader(path, "jpeg");
+        reader.setAutoDetectImageFormat(false);
+        const QImage image = reader.read();
+        return { { "ok", !image.isNull() }, { "width", image.width() }, { "height", image.height() },
+                 { "top", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, 0) },
+                 { "bottom", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() - 1) },
+                 { "texts", image.textKeys() }, { "profile", image.colorSpace().isValid() } };
+    }
+    // The picture in a data URL, as a file; padded after its end to `padTo` bytes.
+    Q_INVOKABLE bool writePicture(const QString& path, const QString& url, int padTo = 0) const
+    {
+        QFile f(path);
+        QByteArray bytes = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        if (bytes.size() < padTo)
+            bytes.append(QByteArray(padTo - bytes.size(), '\0'));
+        return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(bytes) == bytes.size();
+    }
+    Q_INVOKABLE QString sha256Of(const QString& path) const
+    {
+        return QString::fromLatin1(QCryptographicHash::hash(readBytes(path), QCryptographicHash::Sha256).toHex());
+    }
+    Q_INVOKABLE QStringList entriesOf(const QString& dir) const
+    {
+        return QDir(dir).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                                   QDir::Name);
+    }
+    // What the host's image provider gives for `url` at `width` × `height`.
+    Q_INVOKABLE QVariantMap providerImage(const QUrl& url, int width, int height) const
+    {
+        Logos::ThemePicture::Provider provider;
+        QSize size;
+        const QImage image = provider.requestImage(url.path().mid(1), &size, QSize(width, height));
+        return { { "ok", !image.isNull() }, { "width", image.width() }, { "height", image.height() },
+                 { "sourceWidth", size.width() }, { "sourceHeight", size.height() },
+                 { "top", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, 0) },
+                 { "bottom", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() - 1) } };
+    }
+    // An Image's status for `url` at `side` × `side` in an engine without the
+    // picture provider, as an app's would be, while the host's engine shows
+    // it with `hostCaches`: "host <status>, elsewhere <status>".
+    Q_INVOKABLE QString statusElsewhere(const QUrl& url, bool hostCaches, int side) const
+    {
+        static const char* const names[] = { "null", "ready", "loading", "error" };
+        const auto show = [&](QQmlEngine& engine, bool cache, std::unique_ptr<QObject>& image) {
+            QQmlComponent c(&engine);
+            c.setData(QStringLiteral("import QtQuick\nImage { sourceSize: Qt.size(%1, %1); cache: %2 }")
+                          .arg(side).arg(cache ? "true" : "false").toUtf8(), QUrl());
+            image.reset(c.create());
+            if (!image)
+                return QStringLiteral("not made");
+            image->setProperty("source", url);
+            QTest::qWaitFor([&] { return image->property("status").toInt() != 2; }, 5000);
+            return QString::fromLatin1(names[image->property("status").toInt()]);
+        };
+        QQmlEngine host, app;
+        Logos::ThemeManager::addPictureProvider(&host);
+        std::unique_ptr<QObject> shown, asked;
+        const QString seen = show(host, hostCaches, shown);
+        return QStringLiteral("host %1, elsewhere %2").arg(seen, show(app, true, asked));
+    }
+    // A PNG with a colour profile `inflated` bytes long, saying so in its
+    // header; its chunk padded with zeros to `chunkBytes` where that is more.
+    Q_INVOKABLE QString pngWithProfile(const QString& url, int inflated, int chunkBytes) const
+    {
+        QByteArray profile;
+        QDataStream(&profile, QIODevice::WriteOnly) << quint32(inflated);
+        profile.append(QByteArray(inflated - 4, '\0'));
+        QByteArray data = QByteArray("p\0\0", 3) + qCompress(profile).mid(4);
+        if (data.size() < chunkBytes)
+            data.append(QByteArray(chunkBytes - data.size(), '\0'));
+        QByteArray b = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        // After the header: 8 bytes of magic, 25 of IHDR.
+        b.insert(33, pngChunk("iCCP", data));
+        return dataUrl(QStringLiteral("png"), b);
+    }
+    // The picture in `url` written over `path` at the same size and time,
+    // padded after its end: false if it can't be.
+    Q_INVOKABLE bool replaceKeepingSizeAndTime(const QString& path, const QString& url) const
+    {
+        const QFileInfo before(path);
+        QByteArray bytes = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        if (bytes.size() > before.size())
+            return false;
+        bytes.append(QByteArray(before.size() - bytes.size(), '\0'));
+        const QDateTime modified = before.lastModified();
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(bytes) != bytes.size() || !f.flush())
+            return false;
+        if (!f.setFileTime(modified, QFileDevice::FileModificationTime))
+            return false;
+        f.close();
+        const QFileInfo after(path);
+        return after.size() == before.size() && after.lastModified() == modified;
+    }
     // What a theme's styles change, for a document as parse() reads it.
     Q_INVOKABLE QVariantMap componentsOf(const QString& json) const
     {
@@ -297,6 +561,40 @@ public:
     }
 
 private:
+    static QString encoded(const QString& format, const QImage& image)
+    {
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        buffer.open(QIODevice::WriteOnly);
+        QImageWriter(&buffer, format.toLatin1()).write(image);
+        return dataUrl(format, bytes);
+    }
+    static QString dataUrl(const QString& format, const QByteArray& bytes)
+    {
+        return QStringLiteral("data:image/%1;base64,").arg(format) + QString::fromLatin1(bytes.toBase64());
+    }
+    static QByteArray pngChunk(const char* type, const QByteArray& data)
+    {
+        QByteArray body = QByteArray(type) + data;
+        quint32 crc = 0xFFFFFFFF;
+        for (const char c : std::as_const(body)) {
+            crc ^= uchar(c);
+            for (int k = 0; k < 8; ++k)
+                crc = (crc >> 1) ^ (0xEDB88320 & (0u - (crc & 1)));
+        }
+        QByteArray out;
+        QDataStream(&out, QIODevice::WriteOnly) << quint32(data.size());
+        out += body;
+        QByteArray tail;
+        QDataStream(&tail, QIODevice::WriteOnly) << quint32(~crc);
+        return out + tail;
+    }
+    static QByteArray readBytes(const QString& path)
+    {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+
     QString m_installDir;
     QTemporaryDir m_outside;
     QQmlEngine* m_otherEngine = nullptr;
@@ -347,6 +645,8 @@ int main(int argc, char* argv[])
     QLoggingCategory::setFilterRules(QStringLiteral("logos.theme.warning=false"));
     static QTemporaryDir installDir;
     Logos::ThemeStore::instance()->addDirectory(sourceDir + "/fixtures/themes");
+    // As a host bundles its own themes: in Qt resources.
+    Logos::ThemeStore::instance()->addDirectory(QStringLiteral(":/themes"));
     static Logos::ThemeManager themeManager(installDir.path());
     static ThemeTestHelper themeTestHelper(installDir.path());
     qmlRegisterSingletonInstance("LogosTests", 1, 0, "ThemeManager", &themeManager);
