@@ -125,7 +125,7 @@ QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data, QByteA
         const QImage flat = ThemePicture::flattened(std::move(image), ThemeStore::pictureTint(palette));
         const QColor tint = shown.value("tint").value<QColor>();
         const double asked = shown.value("tintStrength").toDouble();
-        const double strength = ThemeStore::pictureTintStrength(flat, palette, tint, asked);
+        const double strength = ThemeStore::pictureTintStrength(flat, theme, tint, asked);
         if (strength > asked)
             out.insert("warnings", ThemeStore::withFirst(out.value("warnings").toStringList(), QStringLiteral(
                 "'pictures.background.tintStrength' raised from %1 to %2, so text reads on the picture")

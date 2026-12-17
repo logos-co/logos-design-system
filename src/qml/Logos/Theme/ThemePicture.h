@@ -26,6 +26,8 @@ constexpr int maxSide = 3840;
 // A progressive JPEG has about ten; each is a pass over the whole picture.
 // Every start-of-scan marker in the file counts.
 constexpr int maxJpegScans = 32;
+// A PNG's colour profile, compressed; the decoder inflates it.
+constexpr int maxProfileBytes = 64 * 1024;
 
 // The picture's file in an installed theme's folder.
 extern const QString fileName;
@@ -44,9 +46,10 @@ bool inspect(const QByteArray& bytes, const QByteArray& format, QSize* size, QSt
 
 // Decoded by `format`'s decoder only, after inspect(). With `cover` valid,
 // scaled down to the smallest size that still covers it. Null, with
-// `problem` set, if it can't be.
+// `problem` set, if it can't be. `upright` gets its size before scaling,
+// turned as it is shown.
 QImage decode(const QByteArray& bytes, const QByteArray& format, const QSize& cover,
-              QString* problem);
+              QString* problem, QSize* upright = nullptr);
 
 // The pixels alone, in sRGB, laid over `backing` where they're see-through:
 // no text, EXIF or colour profile comes along.
@@ -71,11 +74,11 @@ constexpr int mixed(int from, int to, int alpha)
 struct Info
 {
     QString path;
-    QByteArray sha256;      // hex; empty for a theme folder made by hand
+    QByteArray sha256;      // hex; for a folder made by hand, of the file as loaded
     QString key;            // for the URL: changes with the file, tint and colours
     QColor tint;            // invalid: the palette's background
     double strength = 0;
-    QVariantMap palette;    // the theme's own colours
+    QVariantMap theme;      // its palette, gradients and components, as read
 };
 // The pictures of the listed themes, by id, for the provider's threads.
 void publish(const QHash<QString, Info>& pictures);

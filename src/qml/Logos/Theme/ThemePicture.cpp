@@ -32,10 +32,11 @@ qsizetype jpegScans(const QByteArray& b)
 }
 
 // The chunks that draw the picture, in order; the rest (text, which the
-// decoder would inflate, EXIF, animation) never reach it. Empty if the
-// chunks can't be walked.
-QByteArray pngPicture(const QByteArray& b)
+// decoder would inflate, EXIF, animation) never reach it. Empty, with
+// `problem` set, if the chunks can't be walked or the profile is too big.
+QByteArray pngPicture(const QByteArray& b, QString* problem)
 {
+    *problem = QStringLiteral("can't be read");
     static const QList<QByteArray> kept = { "IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM",
                                             "sRGB", "iCCP" };
     QByteArray out = b.left(kPngMagic.size());
@@ -48,6 +49,11 @@ QByteArray pngPicture(const QByteArray& b)
         const QByteArray type = b.mid(i + 4, 4);
         if (out.size() == kPngMagic.size() && type != "IHDR")
             return {};
+        if (type == "iCCP" && length > quint32(Logos::ThemePicture::maxProfileBytes)) {
+            *problem = QStringLiteral("has a colour profile over %1 KiB")
+                           .arg(Logos::ThemePicture::maxProfileBytes / 1024);
+            return {};
+        }
         if (kept.contains(type))
             out += b.mid(i, 12 + length);
         i += 12 + length;
@@ -69,11 +75,9 @@ QByteArray checked(const QByteArray& bytes, const QByteArray& format, QSize* siz
     }
     QByteArray seen = bytes;
     if (png) {
-        seen = pngPicture(bytes);
-        if (seen.isEmpty()) {
-            *problem = QStringLiteral("can't be read");
+        seen = pngPicture(bytes, problem);
+        if (seen.isEmpty())
             return {};
-        }
     } else if (const qsizetype scans = jpegScans(bytes); scans > maxJpegScans) {
         *problem = QStringLiteral("has %1 scans; at most %2").arg(scans).arg(maxJpegScans);
         return {};
@@ -140,7 +144,7 @@ bool Logos::ThemePicture::inspect(const QByteArray& bytes, const QByteArray& for
 }
 
 QImage Logos::ThemePicture::decode(const QByteArray& bytes, const QByteArray& format,
-                                   const QSize& cover, QString* problem)
+                                   const QSize& cover, QString* problem, QSize* upright)
 {
     QSize size;
     QByteArray seen = checked(bytes, format, &size, problem);
@@ -153,11 +157,13 @@ QImage Logos::ThemePicture::decode(const QByteArray& bytes, const QByteArray& fo
     reader.setDecideFormatFromContent(false);
     // A phone's photo is turned as it was taken; the copy keeps no EXIF.
     reader.setAutoTransform(true);
+    const QSize turned = reader.transformation() & QImageIOHandler::TransformationRotate90
+                             ? size.transposed() : size;
+    if (upright)
+        *upright = turned;
     if (cover.isValid() && !cover.isEmpty()) {
-        const QSize upright = reader.transformation() & QImageIOHandler::TransformationRotate90
-                                  ? size.transposed() : size;
-        const double scale = std::max(double(cover.width()) / upright.width(),
-                                      double(cover.height()) / upright.height());
+        const double scale = std::max(double(cover.width()) / turned.width(),
+                                      double(cover.height()) / turned.height());
         if (scale < 1) {
             const QSize scaled(std::max(1, int(std::ceil(size.width() * scale))),
                                std::max(1, int(std::ceil(size.height() * scale))));
@@ -271,18 +277,20 @@ QImage Logos::ThemePicture::Provider::requestImage(const QString& id, QSize* siz
         return {};
     }
     QString why;
-    QImage image = decode(bytes, "jpeg", requestedSize, &why);
+    QSize upright;
+    QImage image = decode(bytes, "jpeg", requestedSize, &why, &upright);
     if (image.isNull()) {
         qCWarning(lcThemePicture, "skipping %s: %s", qPrintable(info.path), qPrintable(why));
         return {};
     }
     // The stored strength, or more if this picture needs it.
-    const double strength = ThemeStore::pictureTintStrength(image, info.palette, info.tint,
+    const double strength = ThemeStore::pictureTintStrength(image, info.theme, info.tint,
                                                             info.strength);
-    const QColor tint = info.tint.isValid() ? info.tint
-                                            : ThemeStore::pictureTint(info.palette);
+    const QColor tint = info.tint.isValid()
+        ? info.tint : ThemeStore::pictureTint(info.theme.value("palette").toMap());
     image = tinted(image, tint, strength);
+    // The picture's own size, as Qt asks; the image may be smaller.
     if (size)
-        *size = image.size();
+        *size = upright;
     return image;
 }

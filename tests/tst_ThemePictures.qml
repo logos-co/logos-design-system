@@ -47,8 +47,29 @@ TestCase {
         const d = Math.max(Math.abs(a.r - e.r), Math.abs(a.g - e.g), Math.abs(a.b - e.b)) * 255
         verify(d <= 4, (what || "") + ": " + actual + " is not near " + expected)
     }
+    // A palette, and the styles, with none of the see-through layers a
+    // style draws by default: a selected row's 'primary' at 18%, a hover's
+    // 'backgroundMuted'. For a test of one colour alone.
+    function withoutLayers(palette) {
+        return { palette: Object.assign({ backgroundMuted: "#00000000" }, palette),
+                 components: { listItem: { backgroundSelected: "#00000000" },
+                               table: { backgroundSelected: "#00000000" } } }
+    }
     function errorsOf(url) {
         return ThemeManager.check(url).errors.join("; ")
+    }
+    function storedStrength() {
+        return JSON.parse(ThemeTestHelper.readFile(installed("theme.json"))).pictures.background.tintStrength
+    }
+    // WCAG's contrast ratio of two opaque colours.
+    function contrastOf(a, b) {
+        const lum = c => {
+            const lin = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+            c = Qt.color(c)
+            return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+        }
+        const la = lum(a), lb = lum(b)
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
     }
 
     // ----- install -----
@@ -108,6 +129,18 @@ TestCase {
         verify(seen.indexOf("background.jpg") < 0 && seen.indexOf("logos-theme") < 0, seen)
         verify(String(ThemeManager.pictureOf("test.picture")).indexOf("image://logos-theme/test.picture/") === 0)
         compare(String(ThemeManager.pictureOf("dark")), "")
+    }
+
+    // Qt keeps one image cache per process and looks in it before an
+    // engine's providers. The host shows the picture uncached, so an engine
+    // without the provider, as an app's, gets nothing for its URL.
+    function test_an_engine_without_the_provider_gets_nothing() {
+        verify(ThemeManager.install(shared(grey())).ok)
+        const url = ThemeManager.pictureOf("test.picture")
+        compare(ThemeTestHelper.statusElsewhere(url, false, 32), "host ready, elsewhere error")
+        // Why: cached, it would reach any engine. At another size, as Qt
+        // keeps it cached for later.
+        compare(ThemeTestHelper.statusElsewhere(url, true, 48), "host ready, elsewhere ready")
     }
 
     // Its URL changes with whatever changes the picture as shown, so no
@@ -266,6 +299,25 @@ TestCase {
                 ["'pictures.background.image' can't be read"], "a chunk longer than the file")
     }
 
+    // A PNG's colour profile is kept, and inflated by the decoder: over
+    // 64 KiB compressed, it is refused unread.
+    function test_a_big_colour_profile_is_refused_unread() {
+        const png = ThemeTestHelper.pictureUrl("png", 16, 16, "#303030", "#303030")
+        compare(errorsOf(shared(ThemeTestHelper.pngWithProfile(png, 1024, 64 * 1024 + 1))),
+                "'pictures.background.image' has a colour profile over 64 KiB")
+        const atLimit = errorsOf(shared(ThemeTestHelper.pngWithProfile(png, 1024, 64 * 1024)))
+        verify(atLimit.indexOf("colour profile") < 0, atLimit)
+    }
+
+    // One within it that says it inflates to 32 MiB is the decoder's to
+    // refuse: it does, and the picture reads without it.
+    function test_a_profile_that_would_inflate_far_is_dropped() {
+        const png = ThemeTestHelper.pictureUrl("png", 16, 16, "#303030", "#303030")
+        const r = ThemeManager.install(shared(ThemeTestHelper.pngWithProfile(png, 32 * 1024 * 1024, 0)))
+        verify(r.ok, r.errors.join("; "))
+        near(ThemeTestHelper.imageInfo(installed("background.jpg")).top, "#303030")
+    }
+
     // A header that says it's fine over data that isn't is refused at decoding.
     function test_a_broken_picture_is_refused() {
         const r = ThemeManager.check(shared(ThemeTestHelper.pngHeaderUrl(16, 16)))
@@ -323,9 +375,10 @@ TestCase {
         const half = ThemeTestHelper.pictureUrl("png", 64, 64, "#FFFFFF", "#000000")
         const r = ThemeManager.install(shared(half, { tint: "#000000" }))
         verify(r.ok, r.errors.join("; "))
-        // 'text' reads at 0.54; 'error', a mid-tone red, needs 0.77 for 3:1.
-        compare(r.warnings, ["'pictures.background.tintStrength' raised from 0 to 0.77, so text reads on the picture"])
-        compare(JSON.parse(ThemeTestHelper.readFile(installed("theme.json"))).pictures.background.tintStrength, 0.77)
+        // 'text' reads at 0.54; 'error', a mid-tone red, needs 0.77 for 3:1,
+        // and 'textTertiary' on a selected row 0.78.
+        compare(r.warnings, ["'pictures.background.tintStrength' raised from 0 to 0.78, so text reads on the picture"])
+        compare(JSON.parse(ThemeTestHelper.readFile(installed("theme.json"))).pictures.background.tintStrength, 0.78)
         const strong = ThemeManager.install(shared(half, { tint: "#000000", tintStrength: 0.8 }), "test.picture")
         verify(strong.ok, strong.errors.join("; "))
         compare(strong.warnings, [])
@@ -335,9 +388,9 @@ TestCase {
     // Where the other colours read as well as `text`, `text` sets it: 4.5:1.
     function test_text_needs_more_than_the_rest() {
         const white = { text: "#FFFFFF", textSecondary: "#FFFFFF", textTertiary: "#FFFFFF", textSubtle: "#FFFFFF",
-                        error: "#FFFFFF", warning: "#FFFFFF", success: "#FFFFFF", info: "#FFFFFF" }
+                        error: "#FFFFFF", warning: "#FFFFFF", success: "#FFFFFF", info: "#FFFFFF", primary: "#FFFFFF" }
         const r = ThemeManager.install(shared(ThemeTestHelper.pictureUrl("png", 16, 16, "#FFFFFF", "#FFFFFF"),
-                                              { tint: "#000000" }, { palette: white }))
+                                              { tint: "#000000" }, withoutLayers(white)))
         verify(r.ok, r.errors.join("; "))
         compare(r.warnings, ["'pictures.background.tintStrength' raised from 0 to 0.54, so text reads on the picture"])
     }
@@ -357,13 +410,13 @@ TestCase {
         const r = ThemeManager.install(shared(ThemeTestHelper.checkerUrl("png", 256, 256, 1, "#FFFFFF", "#000000"),
                                               { tint: "#000000" }))
         verify(r.ok, r.errors.join("; "))
-        compare(r.warnings, ["'pictures.background.tintStrength' raised from 0 to 0.77, so text reads on the picture"])
+        compare(r.warnings, ["'pictures.background.tintStrength' raised from 0 to 0.78, so text reads on the picture"])
     }
 
     // The same under a light tint, for dark text: the dark squares count.
-    // White pages, black text.
+    // White pages, black text and primary.
     function lightPalette() {
-        const light = {}
+        const light = { primary: "#000000" }
         const surfaces = ["background", "backgroundSecondary", "backgroundTertiary", "backgroundElevated",
                           "backgroundInset", "backgroundButton", "surface", "surfaceRaised", "surfaceRecessed"]
         const texts = ["text", "textSecondary", "textTertiary", "textSubtle", "error", "warning", "success", "info"]
@@ -373,7 +426,7 @@ TestCase {
     }
     function test_a_fine_pattern_under_a_light_tint() {
         const r = ThemeManager.install(shared(ThemeTestHelper.checkerUrl("png", 256, 256, 1, "#FFFFFF", "#000000"),
-                                              { tint: "#FFFFFF" }, { palette: lightPalette() }))
+                                              { tint: "#FFFFFF" }, withoutLayers(lightPalette())))
         verify(r.ok, r.errors.join("; "))
         compare(r.warnings.filter(w => w.indexOf("tintStrength") >= 0),
                 ["'pictures.background.tintStrength' raised from 0 to 0.46, so text reads on the picture"])
@@ -404,6 +457,120 @@ TestCase {
         compare(r.warnings, [])
     }
 
+    // What a host shows on the page reads on the picture too, each needing
+    // more tint than the page alone: a style's label on the page, one on a
+    // see-through surface when hovered, the page's or an app's text on a
+    // see-through surface, a page bar under a gradient, and 'primary' at 2:1.
+    function onGrey() {
+        const palette = { background: "#000000", primary: "#FFFFFF" }
+        const texts = ["text", "textSecondary", "textTertiary", "textSubtle", "error", "warning", "success", "info"]
+        texts.forEach(t => palette[t] = "#FFFFFF")
+        return palette
+    }
+    function test_what_shows_on_the_page_reads_on_the_picture_data() {
+        // Only cards hover in this colour, over a page they let through.
+        const hoveredCards = { surface: "#00000000", surfaceRaised: "#00000000", surfaceInteractiveHover: "#FFFFFF66" }
+        return [
+            { tag: "a label on the page", strength: 0.51,
+              top: { components: { navigation: { sections: { text: "#C0C0C0" } } } } },
+            { tag: "a hovered label on a see-through surface", strength: 0.84,
+              top: { components: { toolButton: { backgroundHover: "#FFFFFF66" } } } },
+            { tag: "text on a see-through surface", strength: 0.84, palette: { surface: "#FFFFFF66" } },
+            { tag: "an app's text on a see-through card", strength: 0.84,
+              top: { components: { card: { background: "#FFFFFF66", text: "#000000", textSecondary: "#000000",
+                                           textTertiary: "#000000" } } } },
+            { tag: "an app's dim text on a see-through card", strength: 0.91, palette: { textSubtle: "#C8C8C8" },
+              top: { components: { card: { background: "#FFFFFF66", text: "#000000", textSecondary: "#000000",
+                                           textTertiary: "#000000" } } } },
+            { tag: "a see-through page bar under a gradient", strength: 0.84,
+              top: { gradients: { background: { type: "linear", angle: 0, stops: [[0, "#000000"], [1, "#101010"]] } },
+                     components: { navigation: { pageBar: { background: "#FFFFFF66" } } } } },
+            { tag: "primary", strength: 0.5, palette: { primary: "#808080" } },
+            { tag: "a hovered card in a style left alone", strength: 0.84, palette: hoveredCards },
+            { tag: "a hovered card in a style set otherwise", strength: 0.84, palette: hoveredCards,
+              top: { components: { card: { tile: { border: "#FF0000" }, statCard: { border: "#FF0000" } } } } },
+            { tag: "a see-through menu", strength: 0.57,
+              top: { components: { menu: { background: "#FFFFFF33" } } } },
+            { tag: "a hovered menu item, over the menu", strength: 0.75,
+              top: { components: { menu: { background: "#FFFFFF33", backgroundHover: "#FFFFFF33" } } } },
+        ]
+    }
+    function test_what_shows_on_the_page_reads_on_the_picture(data) {
+        // Lighter and darker pixel by pixel: a layer is read over both.
+        const picture = ThemeTestHelper.checkerUrl("png", 16, 16, 1, "#A0A0A0", "#808080")
+        const alone = ThemeManager.install(shared(picture, { tint: "#000000" }, { palette: onGrey() }))
+        verify(alone.ok, alone.errors.join("; "))
+        const text = storedStrength()
+        const r = ThemeManager.install(shared(picture, { tint: "#000000" },
+                                              Object.assign({ palette: Object.assign(onGrey(), data.palette || {}) },
+                                                            data.top || {})), "test.picture")
+        verify(r.ok, r.errors.join("; "))
+        verify(storedStrength() > text, storedStrength() + " over the page's " + text)
+        compare(storedStrength(), data.strength)
+    }
+
+    // A label left alone in a style a theme sets counts as the page's text
+    // in its colour: a segmented control's at 3:1, not the control's 4.5.
+    function test_a_label_left_alone_in_a_style_set_counts_as_page_text() {
+        const picture = ThemeTestHelper.checkerUrl("png", 16, 16, 1, "#A0A0A0", "#808080")
+        const palette = Object.assign(onGrey(), { textSubtle: "#A0A0A0", surfaceRecessed: "#00000000" })
+        const alone = ThemeManager.install(shared(picture, { tint: "#000000" }, { palette: palette }))
+        verify(alone.ok, alone.errors.join("; "))
+        const page = storedStrength()
+        const r = ThemeManager.install(shared(picture, { tint: "#000000" }, {
+            palette: palette, components: { segmented: { border: "#FF0000" } } }), "test.picture")
+        verify(r.ok, r.errors.join("; "))
+        compare([page, storedStrength()], [0.5, 0.5])
+    }
+
+    // A style left alone counts too: a selected row, 18% of a white
+    // 'primary' over the picture, needs 0.46. Of a dark one, it darkens the
+    // picture instead, and the page's text and a hover's grey set 0.27.
+    function test_a_style_left_alone_counts_on_its_see_through_surfaces() {
+        const picture = ThemeTestHelper.pictureUrl("png", 16, 16, "#A0A0A0", "#A0A0A0")
+        const dark = ThemeManager.check(shared(picture, { tint: "#000000" },
+                                               { palette: Object.assign(onGrey(), { primary: "#404040" }) }))
+        verify(dark.ok, dark.errors.join("; "))
+        const r = ThemeManager.install(shared(picture, { tint: "#000000" }, { palette: onGrey() }))
+        verify(r.ok, r.errors.join("; "))
+        compare([dark.warnings[0], storedStrength()], [
+            "'pictures.background.tintStrength' raised from 0 to 0.27, so text reads on the picture", 0.46])
+    }
+
+    // Each of them must show on the tint, as the page's text must: white on
+    // a half-white surface over a grey tint is 1.8:1 at any strength.
+    function test_what_sits_on_a_surface_must_show_on_the_tint() {
+        const r = ThemeManager.check(shared(grey(), { tint: "#808080" }, {
+            palette: Object.assign(onGrey(), { surface: "#FFFFFF80" }) }))
+        verify(!r.ok)
+        verify(r.errors.indexOf("'palette.text' can't be seen on 'palette.surface' over 'pictures.background.tint' (1.8:1)") >= 0,
+               r.errors.join("; "))
+    }
+
+    // Smooth scaling mixes neighbouring pixels: where black meets white, it
+    // shows a grey that #767676 can't be read on, though it reads on both.
+    // Each part is read with the pixels beside and below it.
+    function test_colours_mixed_at_an_edge_are_read_data() {
+        return [
+            { tag: "side by side", picture: ThemeTestHelper.checkerUrl("png", 64, 32, 32, "#000000", "#FFFFFF") },
+            { tag: "one above the other", picture: ThemeTestHelper.pictureUrl("png", 64, 64, "#000000", "#FFFFFF") },
+        ]
+    }
+    function test_colours_mixed_at_an_edge_are_read(data) {
+        const grey = "#767676"
+        compare(contrastOf(grey, "#000000").toFixed(2), "4.62")
+        compare(contrastOf(grey, "#FFFFFF").toFixed(2), "4.54")
+        const palette = { background: "#000000", primary: grey }
+        const texts = ["text", "textSecondary", "textTertiary", "textSubtle", "error", "warning", "success", "info"]
+        texts.forEach(t => palette[t] = grey)
+        const r = ThemeManager.install(shared(data.picture, { tint: "#000000" }, withoutLayers(palette)))
+        verify(r.ok, r.errors.join("; "))
+        compare(storedStrength(), 0.99)
+        const white = ThemeTestHelper.tintedPixel("#FFFFFF", "#000000", storedStrength())
+        const mixed = Qt.rgba(white.r / 2, white.g / 2, white.b / 2, 1)
+        verify(contrastOf(grey, mixed) >= 4.5, contrastOf(grey, mixed))
+    }
+
     // The raise comes first, and the list stays within 20.
     function test_the_raise_is_kept_within_the_cap() {
         const extra = {}
@@ -422,7 +589,7 @@ TestCase {
         const white = ThemeTestHelper.pictureUrl("jpeg", 32, 32, "#FFFFFF", "#FFFFFF")
         const r = ThemeManager.install(shared(white, {}, { palette: { background: "#000000" } }))
         verify(r.ok, r.errors.join("; "))
-        verify(r.warnings.join().indexOf("'pictures.background.tintStrength' raised from 0 to 0.77") === 0,
+        verify(r.warnings.join().indexOf("'pictures.background.tintStrength' raised from 0 to 0.78") === 0,
                r.warnings.join("; "))
     }
 
@@ -578,6 +745,50 @@ TestCase {
         compare(ThemeTestHelper.storedSize(noise, 100), 0)
     }
 
+    // The provider reads the styles too.
+    function test_the_provider_raises_a_tint_for_the_styles() {
+        const picture = ThemeTestHelper.pictureUrl("png", 16, 16, "#A0A0A0", "#A0A0A0")
+        verify(ThemeManager.install(shared(picture, { tint: "#000000" }, {
+            palette: onGrey(), components: { navigation: { sections: { text: "#C0C0C0" } } } })).ok)
+        const strength = storedStrength()
+        const path = installed("theme.json")
+        const doc = JSON.parse(ThemeTestHelper.readFile(path))
+        doc.pictures.background.tintStrength = 0
+        verify(ThemeTestHelper.writeFile(path, JSON.stringify(doc)))
+        ThemeTestHelper.startAgain()
+        const p = ThemeTestHelper.providerImage(ThemeManager.pictureOf("test.picture"), 16, 16)
+        verify(p.ok)
+        near(p.top, ThemeTestHelper.tintedPixel("#A0A0A0", "#000000", strength), "as installed")
+    }
+
+    // A picture swapped in by hand at the same size and time gets a new URL.
+    function test_a_picture_replaced_by_hand_gets_a_new_url() {
+        handMade("background.jpg")
+        const path = ThemeTestHelper.installed("test.hand/background.jpg")
+        verify(ThemeTestHelper.writePicture(path, ThemeTestHelper.pictureUrl("jpeg", 32, 32, "#101010", "#101010"), 4096))
+        ThemeTestHelper.startAgain()
+        const first = String(ThemeManager.pictureOf("test.hand"))
+        verify(ThemeTestHelper.replaceKeepingSizeAndTime(
+                   path, ThemeTestHelper.pictureUrl("jpeg", 32, 32, "#181818", "#181818")))
+        compare(ThemeTestHelper.providerImage(first, 32, 32).ok, false, "changed since themes were read")
+        ThemeTestHelper.startAgain()
+        const second = String(ThemeManager.pictureOf("test.hand"))
+        verify(second !== first, second)
+        near(ThemeTestHelper.providerImage(second, 32, 32).top, "#181818")
+    }
+
+    // Qt asks for the picture's own size, turned upright, not the size it got.
+    function test_the_provider_gives_the_pictures_own_size() {
+        handMade("background.jpg")
+        verify(ThemeTestHelper.writePicture(ThemeTestHelper.installed("test.hand/background.jpg"),
+                                            ThemeTestHelper.orientedJpegUrl(64, 32, 6)))
+        ThemeTestHelper.startAgain()
+        const p = ThemeTestHelper.providerImage(ThemeManager.pictureOf("test.hand"), 16, 8)
+        verify(p.ok)
+        compare([p.width, p.height], [16, 32])
+        compare([p.sourceWidth, p.sourceHeight], [32, 64])
+    }
+
     // A hand-edited file can't lower the tint below what the text needs.
     function test_the_provider_raises_a_lowered_tint() {
         const half = ThemeTestHelper.pictureUrl("png", 64, 64, "#FFFFFF", "#000000")
@@ -589,6 +800,6 @@ TestCase {
         ThemeTestHelper.startAgain()
         const p = ThemeTestHelper.providerImage(ThemeManager.pictureOf("test.picture"), 64, 64)
         verify(p.ok)
-        near(p.top, Qt.rgba(59 / 255, 59 / 255, 59 / 255, 1), "white under black at 0.77")
+        near(p.top, Qt.rgba(56 / 255, 56 / 255, 56 / 255, 1), "white under black at 0.78")
     }
 }

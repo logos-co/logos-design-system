@@ -66,7 +66,9 @@ public:
     // Lets `engine` show the URLs above: image://logos-theme/<id>/<key>, the
     // picture under its tint, scaled to cover the requested size, read and
     // checked again on each request off the GUI thread. Only on the host's
-    // own engines: never one that shows an app's views.
+    // own engines: never one that shows an app's views. Show it with
+    // `cache: false`: Qt's image cache is one per process and is looked in
+    // before an engine's providers, so a cached copy would reach any engine.
     static void addPictureProvider(QQmlEngine* engine);
 
     // Switch every view to `id` and save it. False for an unknown id.

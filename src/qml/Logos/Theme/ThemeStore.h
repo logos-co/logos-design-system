@@ -95,10 +95,11 @@ public:
 
     // A theme's background picture (docs/themes.md, "Pictures"): the colour
     // laid over it when it sets none, and how strongly, from `strength` up,
-    // so the palette's text reads on every part of `image`. Install stores
-    // it; the host's image provider checks it again.
+    // so what shows on the page reads on every part of `image`. `theme` as
+    // parseDocument() reads it: its palette, gradients and components.
+    // Install stores it; the host's image provider checks it again.
     static QColor pictureTint(const QVariantMap& palette);
-    static double pictureTintStrength(const QImage& image, const QVariantMap& palette,
+    static double pictureTintStrength(const QImage& image, const QVariantMap& theme,
                                       const QColor& tint, double strength);
     // `messages`, capped as parseDocument() caps them, with `message` first.
     static QStringList withFirst(QStringList messages, const QString& message);

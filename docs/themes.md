@@ -575,22 +575,32 @@ own pages. A shared file carries it inside, as a data URL:
   it: text, EXIF and animation chunks are dropped unread.
 - Limits: the file 6 MiB, the picture at most 3840 pixels a side, a JPEG at
   most 32 scans (every start-of-scan marker in the file counts, a
-  thumbnail's too). These are checked from the picture's headers, before
-  it is decoded.
+  thumbnail's too), a PNG's colour profile 64 KiB compressed. These are
+  checked from the picture's headers, before it is decoded.
 - Text must read on every pixel of the picture. Installing finds the lowest
   `tintStrength`, in steps of 0.01, at which `text` is at least 4.5:1, and
   `textSecondary`, `textTertiary`, `textSubtle`, `error`, `warning`,
   `success` and `info` at least 3:1, on the picture under its tint, and
-  raises it to that with a warning, listed first. The picture is read in
-  up to 64 × 64 parts, each by its darkest and lightest pixels, which must
-  both be on the same side of a colour: darker than it, or lighter. A
-  colour with alpha is read as drawn over both. Where a colour reads
-  less than its ratio on the tint alone, it is held to what it reads there.
-  On a bright picture, a mid-tone `error` red often needs more tint than
-  `text`.
-- On the tint alone, those colours must show: under 2:1 fails installing,
-  as on the page colours. An installed file whose tint fails this loads
-  with a warning, and the page's colour as its tint.
+  raises it to that with a warning, listed first. The same goes for them on
+  a see-through page surface over the picture and on a see-through surface
+  a style sets for apps' content (a card), for `primary` at 2:1 (a selected
+  tab's label), and for the labels of the styles a theme sets
+  (`components`) that sit on the page or a see-through surface, hovered and
+  pressed too, each at its ratio there. What a theme leaves alone, a whole
+  style or a state in one it sets, draws the page's text colours, and its
+  labels in them count on their see-through surfaces too (a selected row, a
+  hover), at that colour's ratio. The picture is read in up to 64 × 64
+  parts, each by its darkest and lightest pixels and those just right of
+  and below it (smooth scaling mixes each 2 × 2 block),
+  which must all be on the same side of a colour: darker than it, or
+  lighter. A colour with alpha is read as drawn over both. Where a colour
+  reads less than its ratio on the tint alone, it is held to what it reads
+  there. On a bright picture, the mid-tone colours often need more tint
+  than `text`.
+- When `tint` is set, all of those must show on it alone, each on what it
+  sits on: under 2:1 fails installing, as on the page colours. An installed
+  file whose tint fails this loads with a warning, and the page's colour as
+  its tint. Left out, the tint is the page's colour.
 - Installing decodes the picture once (a phone's photo is turned upright)
   and stores its pixels alone, in sRGB, as `<dir>/<id>/background.jpg`:
   no EXIF, location, text or colour profile comes along, and see-through
@@ -611,7 +621,9 @@ own pages. A shared file carries it inside, as a data URL:
   loaded: `background.jpg` only, not a link, a FIFO or a folder, at most 8
   MiB, else the theme loads without it. It isn't decoded until shown.
   `sha256` may be left out in a folder made by hand; when set, a file that
-  doesn't match isn't shown.
+  doesn't match isn't shown. Without it, the file is hashed when themes are
+  loaded, and that hash is used the same way: a picture changed after that
+  isn't shown until themes are loaded again.
 - Apps don't get the picture. `ThemeRegistry.themes` says whether a theme
   has one (`hasPicture`), nothing more; see [Hosting themes](#hosting-themes)
   for the host.
@@ -694,6 +706,7 @@ Image {
     source: themeManager.picture
     sourceSize: Qt.size(width, height)
     fillMode: Image.PreserveAspectCrop
+    cache: false
     visible: status === Image.Ready
 }
 ```
@@ -707,6 +720,11 @@ Image {
   preview.
 - `addPictureProvider(engine)` lets an engine show those URLs. Add it only
   to the host's own engines, never to one that shows an app's views.
+- `cache: false` is needed: Qt keeps one image cache per process and looks
+  there before it asks an engine's providers, so a cached picture would
+  reach an engine that never got the provider. Which engines get the
+  provider decides which views can ask for the picture; it isn't a security
+  boundary between code in one process.
 - Each request reads the file again, without following a link, checks its
   SHA-256, decodes it as JPEG only, scaled down to cover `sourceSize` (never
   up), and lays the tint over it, raising the strength again if a file

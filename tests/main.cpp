@@ -27,6 +27,7 @@
 #include <memory>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QTest>
 #include <QRandomGenerator>
 #include <ThemeFiles.h>
 #include <ThemeManager.h>
@@ -326,11 +327,13 @@ public:
                  { "bottom", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() - 1) },
                  { "texts", image.textKeys() }, { "profile", image.colorSpace().isValid() } };
     }
-    // The picture in a data URL, as a file.
-    Q_INVOKABLE bool writePicture(const QString& path, const QString& url) const
+    // The picture in a data URL, as a file; padded after its end to `padTo` bytes.
+    Q_INVOKABLE bool writePicture(const QString& path, const QString& url, int padTo = 0) const
     {
         QFile f(path);
-        const QByteArray bytes = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        QByteArray bytes = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        if (bytes.size() < padTo)
+            bytes.append(QByteArray(padTo - bytes.size(), '\0'));
         return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(bytes) == bytes.size();
     }
     Q_INVOKABLE QString sha256Of(const QString& path) const
@@ -349,8 +352,66 @@ public:
         QSize size;
         const QImage image = provider.requestImage(url.path().mid(1), &size, QSize(width, height));
         return { { "ok", !image.isNull() }, { "width", image.width() }, { "height", image.height() },
+                 { "sourceWidth", size.width() }, { "sourceHeight", size.height() },
                  { "top", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, 0) },
                  { "bottom", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() - 1) } };
+    }
+    // An Image's status for `url` at `side` × `side` in an engine without the
+    // picture provider, as an app's would be, while the host's engine shows
+    // it with `hostCaches`: "host <status>, elsewhere <status>".
+    Q_INVOKABLE QString statusElsewhere(const QUrl& url, bool hostCaches, int side) const
+    {
+        static const char* const names[] = { "null", "ready", "loading", "error" };
+        const auto show = [&](QQmlEngine& engine, bool cache, std::unique_ptr<QObject>& image) {
+            QQmlComponent c(&engine);
+            c.setData(QStringLiteral("import QtQuick\nImage { sourceSize: Qt.size(%1, %1); cache: %2 }")
+                          .arg(side).arg(cache ? "true" : "false").toUtf8(), QUrl());
+            image.reset(c.create());
+            if (!image)
+                return QStringLiteral("not made");
+            image->setProperty("source", url);
+            QTest::qWaitFor([&] { return image->property("status").toInt() != 2; }, 5000);
+            return QString::fromLatin1(names[image->property("status").toInt()]);
+        };
+        QQmlEngine host, app;
+        Logos::ThemeManager::addPictureProvider(&host);
+        std::unique_ptr<QObject> shown, asked;
+        const QString seen = show(host, hostCaches, shown);
+        return QStringLiteral("host %1, elsewhere %2").arg(seen, show(app, true, asked));
+    }
+    // A PNG with a colour profile `inflated` bytes long, saying so in its
+    // header; its chunk padded with zeros to `chunkBytes` where that is more.
+    Q_INVOKABLE QString pngWithProfile(const QString& url, int inflated, int chunkBytes) const
+    {
+        QByteArray profile;
+        QDataStream(&profile, QIODevice::WriteOnly) << quint32(inflated);
+        profile.append(QByteArray(inflated - 4, '\0'));
+        QByteArray data = QByteArray("p\0\0", 3) + qCompress(profile).mid(4);
+        if (data.size() < chunkBytes)
+            data.append(QByteArray(chunkBytes - data.size(), '\0'));
+        QByteArray b = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        // After the header: 8 bytes of magic, 25 of IHDR.
+        b.insert(33, pngChunk("iCCP", data));
+        return dataUrl(QStringLiteral("png"), b);
+    }
+    // The picture in `url` written over `path` at the same size and time,
+    // padded after its end: false if it can't be.
+    Q_INVOKABLE bool replaceKeepingSizeAndTime(const QString& path, const QString& url) const
+    {
+        const QFileInfo before(path);
+        QByteArray bytes = QByteArray::fromBase64(url.section(QLatin1Char(','), 1).toLatin1());
+        if (bytes.size() > before.size())
+            return false;
+        bytes.append(QByteArray(before.size() - bytes.size(), '\0'));
+        const QDateTime modified = before.lastModified();
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(bytes) != bytes.size() || !f.flush())
+            return false;
+        if (!f.setFileTime(modified, QFileDevice::FileModificationTime))
+            return false;
+        f.close();
+        const QFileInfo after(path);
+        return after.size() == before.size() && after.lastModified() == modified;
     }
     // What a theme's styles change, for a document as parse() reads it.
     Q_INVOKABLE QVariantMap componentsOf(const QString& json) const
