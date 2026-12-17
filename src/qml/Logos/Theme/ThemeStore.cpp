@@ -1875,8 +1875,11 @@ void Logos::ThemeStore::settle(const QString& shownBefore)
     m_palette = paletteNow;
     m_gradients = gradientsNow;
     m_components = componentsNow;
-    if (current() != shownBefore)
+    if (current() != shownBefore) {
+        // Another theme's picture isn't kept for views that no longer show it.
+        ThemePicture::keepOnly(current());
         emit currentChanged();
+    }
     if (paletteMoved)
         emit paletteChanged();
     if (gradientsMoved)
@@ -1905,6 +1908,7 @@ void Logos::ThemeStore::setChoiceFile(const QString& path)
     if (path == m_choiceFile)
         return;
     const QString shownBefore = current();
+    const QString savedBefore = m_saved;
     const QString densityBefore = density();
     const QString choiceBefore = densityChoice();
     m_choiceFile = path;
@@ -1920,6 +1924,8 @@ void Logos::ThemeStore::setChoiceFile(const QString& path)
         m_density = settings.value(kDensityKey).toString();
     }
     settle(shownBefore);
+    if (m_saved != savedBefore)
+        emit savedChanged();
     if (density() != densityBefore)
         emit densityChanged();
     if (densityChoice() != choiceBefore)
@@ -1959,6 +1965,8 @@ void Logos::ThemeStore::addDirectory(const QString& dir)
 
 QString Logos::ThemeStore::current() const
 {
+    if (!m_preview.isEmpty() && hasTheme(m_preview))
+        return m_preview;
     return hasTheme(m_saved) ? m_saved : QStringLiteral("dark");
 }
 
@@ -1982,6 +1990,8 @@ bool Logos::ThemeStore::setCurrent(const QString& id)
     if (!hasTheme(id))
         return false;
     const QString shownBefore = current();
+    const QString savedBefore = m_saved;
+    m_preview.clear();
     m_saved = id;
     if (!m_choiceFile.isEmpty() && choiceFileUsable(m_choiceFile)) {
         QSettings settings(m_choiceFile, QSettings::IniFormat);
@@ -1992,7 +2002,26 @@ bool Logos::ThemeStore::setCurrent(const QString& id)
             qCWarning(lcTheme, "couldn't save the theme choice to %s", qPrintable(m_choiceFile));
     }
     settle(shownBefore);
+    if (m_saved != savedBefore)
+        emit savedChanged();
     return true;
+}
+
+bool Logos::ThemeStore::preview(const QString& id)
+{
+    if (!hasTheme(id))
+        return false;
+    const QString shownBefore = current();
+    m_preview = id;
+    settle(shownBefore);
+    return true;
+}
+
+void Logos::ThemeStore::endPreview()
+{
+    const QString shownBefore = current();
+    m_preview.clear();
+    settle(shownBefore);
 }
 
 QStringList Logos::ThemeStore::densities()
@@ -2145,6 +2174,9 @@ void Logos::ThemeStore::rescan()
     ThemePicture::publish(pictures);
     m_themes = found;
     m_sources = sources;
+    // A preview ends with its theme, so it doesn't come back with it.
+    if (!hasTheme(m_preview))
+        m_preview.clear();
     emit themesChanged();
     settle(shownBefore);
 }

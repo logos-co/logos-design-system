@@ -81,18 +81,31 @@ struct Info
     QVariantMap theme;      // its palette, gradients and components, as read
 };
 // The pictures of the listed themes, by id, for the provider's threads.
+// What the provider kept of a theme gone, or of an older file or colours,
+// is dropped.
 void publish(const QHash<QString, Info>& pictures);
 bool lookup(const QString& id, Info* info);
+// Drop what the provider kept of every theme but `theme`, the one shown.
+void keepOnly(const QString& theme);
+// Tests only: called on the provider's thread once it has found a theme's
+// picture, before reading it. nullptr for none.
+void setFoundHookForTests(void (*hook)());
 
 // image://logos-theme/<id>/<key>: the theme's picture, tinted, scaled to
-// cover the requested size. Read and checked again on each request, off the
-// GUI thread.
+// cover the requested size, off the GUI thread. Read and checked once for
+// each size; every view asking for that size then gets the same image, so
+// it is in memory once. Kept until another theme is shown, or until the
+// themes are read again with its file, tint or colours changed: a file
+// swapped behind an unchanged theme.json shows as first read until then.
 constexpr const char* providerName = "logos-theme";
 class Provider : public QQuickImageProvider
 {
 public:
     Provider();
     QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override;
+
+private:
+    static QImage read(const Info& info, const QSize& requestedSize, QSize* size);
 };
 
 } // namespace Logos::ThemePicture

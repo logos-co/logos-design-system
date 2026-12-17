@@ -10,7 +10,9 @@ import LogosTests
 TestCase {
     name: "ThemePictures"
 
+    // Dark first, so a test stopped by a failure leaves no theme shown.
     function init() {
+        ThemeManager.select("dark")
         ThemeTestHelper.clearInstalled()
     }
     function cleanupTestCase() {
@@ -708,7 +710,54 @@ TestCase {
         verify(ThemeTestHelper.removeFile(installed("background.jpg")))
         if (!ThemeTestHelper.makeLink(installed("background.jpg"), copy))
             skip("no file links here")
-        compare(ThemeTestHelper.providerImage(url, 10, 10).ok, false)
+        // The size read before is the copy checked then; a new read isn't
+        // made through the link.
+        verify(ThemeTestHelper.providerImage(url, 10, 10).ok, "kept as checked")
+        compare(ThemeTestHelper.providerImage(url, 12, 12).ok, false)
+    }
+
+    // Every view asking for one size shares one image, read once, so it is
+    // in memory once. Another size, or the theme shown again after another,
+    // is read again.
+    function test_views_share_one_picture() {
+        verify(ThemeManager.install(shared(grey())).ok)
+        verify(ThemeManager.select("test.picture"))
+        const url = ThemeManager.pictureOf("test.picture")
+        const a = ThemeTestHelper.providerImage(url, 32, 16)
+        verify(a.ok)
+        compare(ThemeTestHelper.providerImage(url, 32, 16).cacheKey, a.cacheKey, "one copy")
+        verify(ThemeTestHelper.providerImage(url, 64, 48).cacheKey !== a.cacheKey, "another size")
+        verify(ThemeManager.select("dark"))
+        verify(ThemeManager.select("test.picture"))
+        verify(ThemeTestHelper.providerImage(url, 32, 16).cacheKey !== a.cacheKey, "another theme shown meanwhile")
+        compare(ThemeTestHelper.distinctImagesAtOnce(url, 20, 10, 6), 1, "asked at once: one read")
+        ThemeManager.select("dark")
+    }
+
+    // Another theme shown while a request was on its way: what it read is
+    // given, not kept.
+    function test_a_picture_read_across_a_switch_isnt_kept() {
+        verify(ThemeManager.install(shared(grey())).ok)
+        verify(ThemeManager.select("test.picture"))
+        const url = ThemeManager.pictureOf("test.picture")
+        const a = ThemeTestHelper.providerImageAcrossASwitch(url, 32, 16)
+        verify(a.ok, "given")
+        verify(ThemeTestHelper.providerImage(url, 32, 16).cacheKey !== a.cacheKey, "not kept")
+        ThemeManager.select("dark")
+    }
+
+    // The two sizes last asked for are kept, not the first two.
+    function test_the_sizes_last_asked_for_are_kept() {
+        verify(ThemeManager.install(shared(grey())).ok)
+        verify(ThemeManager.select("test.picture"))
+        const url = ThemeManager.pictureOf("test.picture")
+        const a = ThemeTestHelper.providerImage(url, 32, 16).cacheKey
+        const b = ThemeTestHelper.providerImage(url, 64, 48).cacheKey
+        compare(ThemeTestHelper.providerImage(url, 32, 16).cacheKey, a)
+        ThemeTestHelper.providerImage(url, 16, 8)
+        compare(ThemeTestHelper.providerImage(url, 32, 16).cacheKey, a, "asked for since")
+        verify(ThemeTestHelper.providerImage(url, 64, 48).cacheKey !== b, "the oldest went")
+        ThemeManager.select("dark")
     }
 
     // A photo by hand, taken sideways: scaled upright to cover the size asked.

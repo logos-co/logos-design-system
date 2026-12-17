@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
 
 import Logos.Theme
@@ -29,8 +30,20 @@ import Logos.Theme
 //                   without followsPage paints the page in this QML engine
 //                   (one per view in Basecamp), so a page that keeps its
 //                   solid colour keeps solid bars
-//     stateLayer    a colour (with alpha) laid over the gradient for hover or
-//                   press; a solid fill changes `color` instead
+//     stateLayer    a colour (with alpha) laid over the gradient or the
+//                   picture for hover or press; a solid fill changes `color`
+//                   instead
+//     picture       an image URL drawn over the fill or gradient, inside the
+//                   border and corners, covering the area the slot's gradient
+//                   spans (the window for "background", else the item),
+//                   cropped, never stretched; "" for none. Read at the
+//                   screen's pixels, never cached. Rounded corners need a
+//                   GPU: under Qt Quick's software renderer a rounded
+//                   surface shows no picture. A host sets it to its
+//                   theme's picture (ThemeManager::picture, which only the
+//                   host's engines can load). An app may set its own image;
+//                   keeping text over it readable is the app's job, as only
+//                   a theme's picture is checked
 //     hasGradient   read-only; the gradient is drawn instead of `color`
 //
 // Example:
@@ -53,6 +66,10 @@ Item {
     readonly property Border border: Border {}
     property bool followsPage: false
     property color stateLayer: "transparent"
+    property url picture: ""
+    // Internal: rounded corners are a MultiEffect mask, which Qt Quick's
+    // software renderer doesn't draw. Tests set it to check the mask.
+    property bool _masks: GraphicsInfo.api !== GraphicsInfo.Software
 
     readonly property bool hasGradient: d.spec !== null
                                         && (!followsPage || Theme._backgroundPages > 0)
@@ -60,6 +77,7 @@ Item {
     // Exposed for inspection (e.g., from tests). Read-only.
     readonly property alias fillItem: fill
     readonly property alias gradientItem: gradientLoader
+    readonly property Item pictureItem: pictureLoader.item ? pictureLoader.item.image : null
 
     Rectangle {
         id: fill
@@ -69,6 +87,16 @@ Item {
         radius: root.radius
         border.width: root.border.width
         border.color: root.border.color
+
+        // Over a picture not shown (loading, refused, or rounded without a
+        // mask), inside the border; a solid fill alone changes `color`.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: root.border.width
+            visible: root.stateLayer.a > 0 && d.hasPicture && !d.pictureShown
+            color: root.stateLayer
+            radius: d.innerRadius
+        }
     }
 
     Loader {
@@ -81,16 +109,7 @@ Item {
             // While a theme switch takes the gradient away, until unloaded.
             readonly property var spec: d.spec ? d.spec : d.noGradient
             readonly property bool radial: spec.type === "radial"
-            // The area the gradient spans, in this item's coordinates.
-            readonly property rect area: {
-                if (!d.spansWindow)
-                    return Qt.rect(0, 0, root.width, root.height)
-                const w = Theme.windowSize.width > 0 ? Theme.windowSize.width : root.Window.width
-                const h = Theme.windowSize.height > 0 ? Theme.windowSize.height : root.Window.height
-                return Qt.rect((-Theme.windowOffset.x - d.origin.x) / d.scale.x,
-                               (-Theme.windowOffset.y - d.origin.y) / d.scale.y,
-                               w > 0 ? w / d.scale.x : root.width, h > 0 ? h / d.scale.y : root.height)
-            }
+            readonly property rect area: d.area
             // 0° runs left to right, 90° top to bottom (not CSS's angles),
             // through the centre and far enough to reach the corners.
             readonly property real angle: radial ? 0 : spec.angle * Math.PI / 180
@@ -163,13 +182,79 @@ Item {
                 GradientStop { position: shape.stop(7).position; color: shape.stop(7).color }
             }
 
-            // Inside the border, which keeps its colour.
+            // Inside the border, which keeps its colour; over the picture instead
+            // while one shows.
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: root.border.width
-                visible: root.stateLayer.a > 0
+                visible: root.stateLayer.a > 0 && !d.pictureShown
                 color: root.stateLayer
                 radius: Math.max(0, root.radius - root.border.width)
+            }
+        }
+    }
+
+    // Over the fill or gradient, inside the border. Made only with a picture,
+    // so a surface without one costs nothing more.
+    Loader {
+        id: pictureLoader
+        anchors.fill: parent
+        active: d.showsPicture
+        sourceComponent: Item {
+            readonly property alias image: pictureImage
+            readonly property alias shown: pictureFrame.visible
+
+            // The corners masked as LogosArtwork's are.
+            Item {
+                id: pictureFrame
+                anchors.fill: parent
+                anchors.margins: root.border.width
+                visible: pictureImage.status === Image.Ready
+                clip: true
+                layer.enabled: visible && d.innerRadius > 0
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: pictureMask
+                }
+
+                Image {
+                    id: pictureImage
+                    x: d.area.x - pictureFrame.x
+                    y: d.area.y - pictureFrame.y
+                    width: d.area.width
+                    height: d.area.height
+                    source: root.picture
+                    // The screen's pixels: never read again as the area
+                    // resizes, and what a host painting the rest of the
+                    // window asks for too. Qt multiplies the size it asks a
+                    // provider, an SVG or a PDF for by the pixel ratio itself.
+                    sourceSize: d.scaledByQt
+                                ? Qt.size(Screen.width, Screen.height)
+                                : Qt.size(Screen.width * Screen.devicePixelRatio,
+                                          Screen.height * Screen.devicePixelRatio)
+                    fillMode: Image.PreserveAspectCrop
+                    // Qt's image cache is one per process: a host's picture
+                    // there would reach every engine, apps' too.
+                    cache: false
+                    asynchronous: true
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: root.stateLayer.a > 0
+                    color: root.stateLayer
+                }
+            }
+
+            Rectangle {
+                id: pictureMask
+                anchors.fill: pictureFrame
+                radius: d.innerRadius
+                visible: false
+                antialiasing: true
+                layer.enabled: pictureFrame.layer.enabled
+                layer.smooth: true
+                layer.samples: 4
             }
         }
     }
@@ -182,6 +267,29 @@ Item {
         readonly property var noGradient: ({ type: "linear", angle: 90, stops: [
             { position: 0, color: "transparent" }, { position: 1, color: "transparent" } ] })
         readonly property bool spansWindow: root.slot === "background"
+        readonly property bool hasPicture: root.picture.toString().length > 0
+        readonly property real innerRadius: Math.max(0, root.radius - root.border.width)
+        // Without a mask, a rounded surface shows its fill or gradient.
+        readonly property bool showsPicture: hasPicture && (innerRadius <= 0 || root._masks)
+        readonly property bool pictureShown: pictureLoader.item !== null && pictureLoader.item.shown
+        // QQuickPixmap::isScalableImageFormat: what Qt asks for at the pixel ratio.
+        readonly property bool scaledByQt: {
+            const url = root.picture.toString()
+            const path = url.split(/[?#]/)[0]
+            return url.startsWith("image:") || path.endsWith("svg") || path.endsWith("svgz")
+                || path.endsWith("pdf")
+        }
+
+        // The area the gradient and the picture span, in this item's coordinates.
+        readonly property rect area: {
+            if (!spansWindow)
+                return Qt.rect(0, 0, root.width, root.height)
+            const w = Theme.windowSize.width > 0 ? Theme.windowSize.width : root.Window.width
+            const h = Theme.windowSize.height > 0 ? Theme.windowSize.height : root.Window.height
+            return Qt.rect((-Theme.windowOffset.x - origin.x) / scale.x,
+                           (-Theme.windowOffset.y - origin.y) / scale.y,
+                           w > 0 ? w / scale.x : root.width, h > 0 ? h / scale.y : root.height)
+        }
 
         // The page this view paints, counted on Theme for followsPage.
         readonly property bool paintsPage: root.slot === "background" && !root.followsPage && root.visible
@@ -195,7 +303,7 @@ Item {
         }
 
         // Where the item is in its window, and its scale there, kept while a
-        // gradient spans the window: any ancestor moving, resizing or scaling,
+        // gradient or a picture spans the window: any ancestor moving, resizing or scaling,
         // a page sliding in, a popup growing, moves it. A rotation, or an
         // ancestor's `transform` list, isn't followed.
         property point origin: Qt.point(0, 0)
@@ -205,7 +313,7 @@ Item {
         // its centre, so its size moves what it holds too.
         readonly property var moves: ["xChanged", "yChanged", "widthChanged", "heightChanged",
                                       "scaleChanged", "rotationChanged", "transformOriginChanged"]
-        readonly property bool tracking: spansWindow && root.hasGradient
+        readonly property bool tracking: spansWindow && (root.hasGradient || showsPicture)
         onTrackingChanged: watch()
         function place() {
             const o = root.mapToItem(null, 0, 0)

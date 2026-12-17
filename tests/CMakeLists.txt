@@ -34,3 +34,11 @@ add_test(NAME LogosDesignSystemTests COMMAND LogosDesignSystemTests)
 set_tests_properties(LogosDesignSystemTests PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
 )
+
+# A picture's size again at a pixel ratio of 2, where Qt multiplies what an
+# Image asks a provider for.
+add_test(NAME LogosDesignSystemTestsPixelRatio2
+    COMMAND LogosDesignSystemTests -input ${CMAKE_CURRENT_SOURCE_DIR}/tst_ScreenPixels.qml)
+set_tests_properties(LogosDesignSystemTestsPixelRatio2 PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1;QT_SCALE_FACTOR=2;LOGOS_TESTS_PIXEL_RATIO=2"
+)
