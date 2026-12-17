@@ -268,6 +268,127 @@ TestCase {
         near(pixel(10, 20), primaryAt(10 / 200), "inside")
     }
 
+    // ----- picture -----
+    // 40 × 40: red over its top half, blue below; over the 400 × 400 window
+    // it covers, the top half red.
+    readonly property color pictureTop: "#C00000"
+    readonly property color pictureBottom: "#0000C0"
+    function picture() {
+        return ThemeTestHelper.pictureUrl("png", 40, 40, pictureTop, pictureBottom)
+    }
+    function shown(s) {
+        tryCompare(s.pictureItem, "status", Image.Ready)
+        return s
+    }
+
+    function test_no_picture_by_default() {
+        const s = make({ slot: "background", color: "#336699", width: 400, height: 400 })
+        compare(s.pictureItem.status, Image.Null)
+        near(pixel(200, 200), Qt.color("#336699"))
+    }
+
+    // A background picture spans the window, so each part shows its own piece.
+    function test_background_picture_spans_the_window() {
+        const top = shown(make({ slot: "background", picture: picture(), width: 400, height: 100 }))
+        const bottom = shown(make({ slot: "background", picture: picture(), y: 300, width: 400, height: 100 }))
+        near(pixel(200, 50), pictureTop, "top part")
+        near(pixel(200, 350), pictureBottom, "bottom part")
+        compare(bottom.pictureItem.fillMode, Image.PreserveAspectCrop)
+    }
+
+    // On any other slot it spans the item.
+    function test_picture_spans_the_item_elsewhere() {
+        shown(make({ slot: "primary", picture: picture(), y: 300, width: 400, height: 100 }))
+        near(pixel(200, 310), pictureTop, "item's top")
+        near(pixel(200, 390), pictureBottom, "item's bottom")
+    }
+
+    // Cropped to cover, never stretched: a wide item shows the middle rows.
+    function test_picture_is_cropped_not_stretched() {
+        const s = shown(make({ picture: ThemeTestHelper.checkerUrl("png", 40, 40, 20, "#C00000", "#0000C0"),
+                               width: 400, height: 100 }))
+        // Scaled to 400 × 400, rows 150–250 shown: 20 px squares become 200.
+        near(pixel(100, 10), Qt.color("#C00000"), "upper left square, lower part")
+        near(pixel(100, 90), Qt.color("#0000C0"), "lower left square, upper part")
+        near(pixel(300, 10), Qt.color("#0000C0"), "upper right square")
+    }
+
+    // Over the fill and the gradient both.
+    function test_picture_lies_over_the_gradient() {
+        verify(ThemeManager.select("test.gradient"))
+        const s = shown(make({ slot: "background", picture: picture(), width: 400, height: 400 }))
+        verify(s.hasGradient)
+        near(pixel(200, 0), pictureTop)
+        s.picture = ""
+        near(pixel(200, 0), backgroundTop, "the gradient again")
+    }
+
+    // A page sliding in keeps its piece of the picture, gradient or not.
+    function test_picture_follows_its_place_in_the_window() {
+        const box = createTemporaryObject(holder, root)
+        const s = shown(make({ slot: "background", picture: picture(), width: 400, height: 100 }, box))
+        verify(!s.hasGradient)
+        near(pixel(200, 50), pictureTop, "at the top")
+        box.anchors.fill = undefined
+        box.y = 300
+        near(pixel(200, 350), pictureBottom, "moved down")
+    }
+
+    // A host building one window from several views says where this one is.
+    function test_place_view_shifts_the_picture() {
+        shown(make({ slot: "background", picture: picture(), width: 400, height: 400 }))
+        ThemeTestHelper.placeView(root, 0, 400, 400, 800)
+        // 40 × 40 over 400 × 800: 800 × 800, the window's lower half blue.
+        near(pixel(200, 10), pictureBottom, "the view is the window's lower half")
+    }
+
+    function test_border_on_the_picture() {
+        const s = shown(make({ picture: picture(), width: 200, height: 40 }))
+        s.border.width = 4
+        s.border.color = "#00FF00"
+        near(pixel(100, 1), Qt.color("#00FF00"), "border")
+        near(pixel(100, 3), Qt.color("#00FF00"), "the picture stays inside it")
+        near(pixel(100, 10), pictureTop, "inside")
+        near(pixel(100, 30), pictureBottom, "inside, lower")
+    }
+
+    // Rounded corners are a MultiEffect mask, which an offscreen run doesn't
+    // draw, so only that it is set up is checked here.
+    function test_rounded_picture_is_masked() {
+        const s = shown(make({ picture: picture(), width: 200, height: 40 }))
+        const frame = s.pictureItem.parent
+        verify(!frame.layer.enabled, "square: drawn as it is")
+        s.radius = 20
+        verify(frame.layer.enabled, "rounded")
+        s.border.width = 20
+        verify(!frame.layer.enabled, "the border takes the whole corner")
+        s.border.width = 0
+        s.picture = ""
+        verify(!frame.layer.enabled, "no picture")
+    }
+
+    // Over the picture, and only there: under a see-through picture a second
+    // layer on the gradient would show.
+    function test_state_layer_lies_over_the_picture_once() {
+        verify(ThemeManager.select("test.gradient"))
+        const s = shown(make({ slot: "primary", width: 200, height: 40,
+                               picture: ThemeTestHelper.pictureUrl("png", 40, 40, "#80C00000", "#800000C0") }))
+        const before = pixel(100, 5)
+        s.stateLayer = "#80000000"
+        const after = pixel(100, 5)
+        near(after, Qt.rgba(before.r / 2, before.g / 2, before.b / 2, 1), "half black over it, once")
+    }
+
+    // Read at the screen's size, as a host painting the rest of the window
+    // asks, so a resize reads nothing again; and kept out of Qt's image
+    // cache, which every engine in the process shares.
+    function test_picture_is_read_at_the_screens_size_and_not_cached() {
+        const s = shown(make({ slot: "background", picture: picture(), width: 400, height: 400 }))
+        compare(s.pictureItem.sourceSize, Qt.size(Screen.width * Screen.devicePixelRatio,
+                                                   Screen.height * Screen.devicePixelRatio))
+        verify(!s.pictureItem.cache)
+    }
+
     function test_switching_theme_swaps_fill_and_gradient() {
         failOnWarning(/./)
         const s = make({ slot: "primary", color: "#336699", width: 200, height: 40 })

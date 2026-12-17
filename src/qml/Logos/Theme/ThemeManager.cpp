@@ -55,6 +55,7 @@ Logos::ThemeManager::ThemeManager(const QString& dir, QObject* parent)
     connect(ThemeStore::instance(), &ThemeStore::densityChoiceChanged,
             this, &ThemeManager::densityChoiceChanged);
     connect(ThemeStore::instance(), &ThemeStore::currentChanged, this, &ThemeManager::pictureChanged);
+    connect(ThemeStore::instance(), &ThemeStore::savedChanged, this, &ThemeManager::savedChanged);
     connect(ThemeStore::instance(), &ThemeStore::themesChanged, this, &ThemeManager::pictureChanged);
 }
 
@@ -271,9 +272,24 @@ bool Logos::ThemeManager::select(const QString& id) const
     return ThemeStore::instance()->setCurrent(id);
 }
 
+bool Logos::ThemeManager::preview(const QString& id) const
+{
+    return ThemeStore::instance()->preview(id);
+}
+
+void Logos::ThemeManager::endPreview() const
+{
+    ThemeStore::instance()->endPreview();
+}
+
 bool Logos::ThemeManager::setDensity(const QString& density) const
 {
     return ThemeStore::instance()->setDensity(density);
+}
+
+QString Logos::ThemeManager::saved() const
+{
+    return ThemeStore::instance()->saved();
 }
 
 QString Logos::ThemeManager::densityChoice() const
@@ -353,7 +369,8 @@ QVariantMap Logos::ThemeManager::remove(const QString& id) const
     if (ThemeFiles::isLink(QFileInfo(dir)) || !ThemeFiles::remove(dir))
         return fail(tr("Can't remove %1").arg(dir));
 
-    if (store->current() == id)
+    // The saved choice goes back to Dark; a preview of it just ends (rescan).
+    if (store->saved() == id)
         store->setCurrent(QStringLiteral("dark"));
     store->rescan();
     out.insert("ok", true);

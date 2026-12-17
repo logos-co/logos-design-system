@@ -337,6 +337,7 @@ TestCase {
     }
 
     SignalSpy { id: paletteSpy; target: ThemeRegistry; signalName: "paletteChanged" }
+    SignalSpy { id: savedSpy; target: ThemeManager; signalName: "savedChanged" }
 
     // Reinstalling the current theme changes its colours without a switch.
     function test_palette_changed_on_switch_and_reinstall() {
@@ -408,6 +409,96 @@ TestCase {
         ThemeManager.select("dark")
         compare(ThemeTestHelper.savedTheme(), "dark")
         verify(!ThemeTestHelper.appSettingsHaveTheme())
+    }
+
+    // ----- preview -----
+
+    // Tried, not kept: every view shows it, and a restart (which reads the
+    // saved choice) goes back.
+    function test_a_preview_shows_without_saving() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        verify(ThemeManager.preview("test.installed"))
+        compare(ThemeRegistry.current, "test.installed")
+        compare(Theme.currentTheme, "test.installed")
+        compare(ThemeTestHelper.fromOtherEngine("current"), "test.installed")
+        compare(ThemeTestHelper.savedTheme(), "dark")
+        ThemeManager.endPreview()
+        compare(Theme.currentTheme, "dark")
+        compare(ThemeTestHelper.fromOtherEngine("current"), "dark")
+        compare(ThemeTestHelper.savedTheme(), "dark")
+        ThemeTestHelper.closeOtherEngine()
+    }
+
+    function test_select_keeps_a_preview() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        ThemeManager.preview("test.installed")
+        verify(ThemeManager.select("test.installed"))
+        compare(ThemeTestHelper.savedTheme(), "test.installed")
+        ThemeManager.endPreview()
+        compare(Theme.currentTheme, "test.installed")
+        ThemeManager.select("dark")
+    }
+
+    function test_selecting_another_theme_ends_a_preview() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        ThemeManager.preview("test.installed")
+        ThemeManager.select("test.partial")
+        ThemeManager.endPreview()
+        compare(Theme.currentTheme, "test.partial")
+        ThemeManager.select("dark")
+    }
+
+    function test_an_unknown_theme_is_not_previewed() {
+        verify(!ThemeManager.preview("test.nowhere"))
+        compare(Theme.currentTheme, "dark")
+    }
+
+    // Removed or gone from the folder, a previewed theme leaves the saved
+    // choice alone, and doesn't come back when it is installed again.
+    function test_a_previewed_theme_that_goes_ends_the_preview_data() {
+        return [ { tag: "removed", byHand: false }, { tag: "deleted by hand", byHand: true } ]
+    }
+    function test_a_previewed_theme_that_goes_ends_the_preview(data) {
+        ThemeManager.select("test.partial")
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        ThemeManager.preview("test.installed")
+        if (data.byHand)
+            ThemeTestHelper.clearInstalled()
+        else
+            verify(ThemeManager.remove("test.installed").ok)
+        compare(Theme.currentTheme, "test.partial")
+        compare(ThemeTestHelper.savedTheme(), "test.partial")
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        compare(Theme.currentTheme, "test.partial")
+        ThemeManager.select("dark")
+    }
+
+    function test_removing_the_saved_theme_while_previewing_goes_to_dark() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        ThemeManager.select("test.installed")
+        ThemeManager.preview("test.partial")
+        verify(ThemeManager.remove("test.installed").ok)
+        compare(Theme.currentTheme, "dark")
+        compare(ThemeTestHelper.savedTheme(), "dark")
+        compare(ThemeManager.saved, "dark")
+    }
+
+    // What a host's Settings reads to know which theme is kept.
+    function test_saved_is_the_kept_theme_whatever_is_previewed() {
+        verify(ThemeManager.install(installPath("good.theme.json")).ok)
+        savedSpy.clear()
+        compare(ThemeManager.saved, "dark")
+        verify(ThemeManager.preview("test.installed"))
+        compare(ThemeManager.saved, "dark")
+        compare(savedSpy.count, 0, "a preview saves nothing")
+        verify(ThemeManager.select("test.installed"))
+        compare(ThemeManager.saved, "test.installed")
+        compare(savedSpy.count, 1)
+        verify(ThemeManager.select("test.installed"))
+        compare(savedSpy.count, 1, "the same again changes nothing")
+        verify(ThemeManager.select("dark"))
+        compare(ThemeManager.saved, "dark")
+        compare(savedSpy.count, 2)
     }
 
     // Basecamp has one QML engine per view; all of them must follow a switch.

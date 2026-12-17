@@ -30,9 +30,17 @@ public:
     void rescan();
     // Where the choice is saved, an ini file the host picks; unset, it isn't saved.
     void setChoiceFile(const QString& path);
-    // The saved choice, or "dark" while that theme isn't installed.
+    // The theme shown: one being previewed, else the saved choice, or "dark"
+    // while that theme isn't installed.
     QString current() const;
+    // The saved choice, shown unless a preview is.
+    QString saved() const { return m_saved; }
+    // Show and save `id`, ending a preview.
     bool setCurrent(const QString& id);
+    // Show `id` without saving it, until setCurrent() or endPreview(), or
+    // until it is no longer installed. A restart shows the saved one.
+    bool preview(const QString& id);
+    void endPreview();
     bool hasTheme(const QString& id) const;
     QString directoryOf(const QString& id) const;
     QVariantMap palette(const QString& id) const;
@@ -117,6 +125,7 @@ signals:
     void componentsChanged();
     void densityChanged();
     void densityChoiceChanged();
+    void savedChanged();
 
 private:
     ThemeStore();
@@ -127,6 +136,7 @@ private:
     QHash<QString, QString> m_sources;   // id -> directory
     QString m_choiceFile;
     QString m_saved;
+    QString m_preview;   // "" = none
     QString m_density;   // "" = the platform's default
     QVariantMap m_palette;
     QVariantMap m_gradients;

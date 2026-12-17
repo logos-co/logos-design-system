@@ -146,6 +146,12 @@ LogosSurface {
 - `stateLayer` is a colour laid over the gradient for hover or press, as
   `LogosButton` does: its label's colour at 8% on hover, black at 20% on
   press.
+- `picture` is an image URL drawn over the fill or gradient, inside the
+  border and corners, spanning what the gradient spans (the window for
+  `background`, else the item), cropped, never stretched. A host sets it to
+  its theme's picture ([Showing the picture](#showing-the-picture)). An app
+  may set its own image; keeping text over it readable is then the app's
+  job, since only a theme's picture is checked.
 - `Theme.gradients` is the current theme's gradients by slot, for drawing
   them some other way; `ThemeRegistry.gradientsOf(id)` any theme's.
 
@@ -665,10 +671,12 @@ view->rootContext()->setContextProperty("themeManager", themes);
   theme being replaced is set aside under a hidden name until the new
   folder is in.
 - `themes->remove(id)` deletes a theme installed in `<dir>`; themes from other
-  directories and Dark can't be removed. Removing the current theme switches
-  to Dark. The folder is renamed aside first, so the theme is gone at once,
-  then the files in it are deleted: a link is removed, never followed, and
-  a folder inside it is left alone. On Linux and macOS this goes through the
+  directories and Dark can't be removed. Removing the saved theme switches
+  to Dark, ending any preview; removing one being previewed ends the
+  preview. The folder is
+  renamed aside first, so the theme is gone at once, then the files in it
+  are deleted: a link is removed, never followed, and a folder inside it is
+  left alone. On Linux and macOS this goes through the
   folder as opened, so a link swapped in for it can't redirect it.
 - Theme files are read without following a link (an installed one; on
   Windows a junction counts as one) or, on Linux and macOS, waiting on a
@@ -680,6 +688,11 @@ view->rootContext()->setContextProperty("themeManager", themes);
   until restart), so an isolated instance with its own directory
   keeps its own choice. A `theme.ini` that is a link, a FIFO or a folder, or
   a folder at `theme.ini.lock`, isn't read or written.
+- `themes->preview(id)` switches every QML engine without saving, so the
+  user can try a theme: `select(id)` keeps it, and `endPreview()` goes back
+  to the saved theme, as do a restart and the theme being removed. Selecting
+  another theme ends a preview too. `themes->saved()` (`saved` in QML,
+  with `savedChanged()`) is the saved theme, whatever is previewed.
 - `themes->setDensity(density)` sizes every view's controls for `compact`,
   `comfortable` or `touch` and saves it in the same file; `""` goes back to
   the platform's default (comfortable, or touch on Android and iOS). Apps read
@@ -701,15 +714,24 @@ Logos::ThemeManager::addPictureProvider(shellView->engine());
 ```
 
 ```qml
-Image {
+LogosSurface {
     anchors.fill: parent
-    source: themeManager.picture
-    sourceSize: Qt.size(width, height)
-    fillMode: Image.PreserveAspectCrop
-    cache: false
-    visible: status === Image.Ready
+    slot: "background"
+    color: Theme.palette.background
+    picture: themeManager.picture
 }
 ```
+
+- `LogosSurface` draws it over the page's colour or gradient, spanning the
+  window as the gradient does, so each view of a window built from several
+  shows its own part of one picture (`placeView`). It is read at the
+  screen's size, so resizing the window reads nothing again, and never
+  cached (below). Rounded corners are masked with `MultiEffect`, which a
+  run without a GPU (`QT_QPA_PLATFORM=offscreen`) doesn't draw: there a
+  rounded surface shows no picture. A C++ host painting the rest of the
+  window asks the provider for the screen's size too.
+- Only the host shows the theme's picture: an app's views never get its
+  URL, and their engines have no provider to load it.
 
 - `themes->picture()` (`picture` in QML) is the current theme's, as
   `image://logos-theme/<id>/<key>`; empty when it has none. The key changes

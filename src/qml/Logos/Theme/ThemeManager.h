@@ -23,6 +23,8 @@ class ThemeManager : public QObject
     // the platform's default, which is defaultDensity.
     Q_PROPERTY(QString densityChoice READ densityChoice NOTIFY densityChoiceChanged)
     Q_PROPERTY(QString defaultDensity READ defaultDensity CONSTANT)
+    // The saved theme, shown unless a preview is (preview()).
+    Q_PROPERTY(QString saved READ saved NOTIFY savedChanged)
     // The current theme's background picture, for the host's own surfaces
     // only (docs/themes.md, "Pictures"); empty when it has none. Needs
     // addPictureProvider() on the engine that shows it.
@@ -54,7 +56,8 @@ public:
     Q_INVOKABLE QVariantMap install(const QUrl& file, const QString& replacing = QString()) const;
 
     // Delete a theme installed in <dir>. Dark and themes from other
-    // directories can't be removed. Removing the current theme switches to Dark.
+    // directories can't be removed. Removing the saved theme switches to
+    // Dark, ending any preview; removing one being previewed ends the preview.
     //
     // Returns { ok, id, name, errors: [string] }.
     Q_INVOKABLE QVariantMap remove(const QString& id) const;
@@ -73,6 +76,13 @@ public:
 
     // Switch every view to `id` and save it. False for an unknown id.
     Q_INVOKABLE bool select(const QString& id) const;
+
+    // Switch every view to `id` without saving it, so the user can try it:
+    // select() keeps it, endPreview() goes back to the saved theme, and so do
+    // a restart and removing it. False for an unknown id.
+    Q_INVOKABLE bool preview(const QString& id) const;
+    Q_INVOKABLE void endPreview() const;
+    QString saved() const;
 
     // Size every view's controls for `density` ("compact", "comfortable" or
     // "touch") and save it; "" goes back to the platform's default (touch on
@@ -99,6 +109,7 @@ public:
 signals:
     void densityChoiceChanged();
     void pictureChanged();
+    void savedChanged();
 
 private:
     // `data` is what to install as theme.json, and `picture` its picture;
