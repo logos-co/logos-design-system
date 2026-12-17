@@ -4,6 +4,7 @@
 #include "ThemeStore.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -14,6 +15,7 @@
 #include <QQuickWindow>
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 // In the themes directory, beside the themes.
@@ -43,6 +45,7 @@ Logos::ThemeManager::ThemeManager(const QString& dir, QObject* parent)
     : QObject(parent)
     , m_dir(QDir::isAbsolutePath(dir) ? QDir::cleanPath(dir) : QString())
 {
+    m_pool.setMaxThreadCount(1);
     if (m_dir.isEmpty())
         qWarning("ThemeManager: themes directory must be absolute: %s", qPrintable(dir));
     else {
@@ -59,7 +62,21 @@ Logos::ThemeManager::ThemeManager(const QString& dir, QObject* parent)
     connect(ThemeStore::instance(), &ThemeStore::themesChanged, this, &ThemeManager::pictureChanged);
 }
 
+Logos::ThemeManager::~ThemeManager()
+{
+    // A check under way finishes; one not started yet is dropped.
+    m_pool.clear();
+    m_pool.waitForDone();
+}
+
 QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data, QByteArray* picture) const
+{
+    return settle(prepare(file, m_dir, data, picture));
+}
+
+// Everything but what the store knows, so on any thread.
+QVariantMap Logos::ThemeManager::prepare(const QUrl& file, const QString& dir, QByteArray* data,
+                                         QByteArray* picture)
 {
     QVariantMap out{ { "ok", false }, { "id", QString() }, { "name", QString() },
                      { "author", QString() }, { "replaces", QString() },
@@ -99,17 +116,12 @@ QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data, QByteA
     out.insert("name", theme.value("name"));
     out.insert("author", theme.value("author"));
 
-    if (m_dir.isEmpty())
+    if (dir.isEmpty())
         return fail(tr("No themes directory."));
     // Its folder would sit where the choice is saved, or where QSettings
     // locks it (theme.ini.lock), which would hang every later save.
     if (id == kChoiceFile || id.startsWith(kChoiceFile + QLatin1Char('.')))
         return fail(tr("The id \u201c%1\u201d is reserved.").arg(id));
-    // A copy in another directory would keep being shown instead of this one.
-    auto* store = ThemeStore::instance();
-    const QString owner = store->directoryOf(id);
-    if (!owner.isEmpty() && owner != m_dir)
-        return fail(tr("Another theme folder already provides the id \u201c%1\u201d.").arg(id));
 
     // The picture is decoded once, here, and kept as its pixels alone; the
     // file installed names it instead of carrying it.
@@ -159,15 +171,57 @@ QVariantMap Logos::ThemeManager::read(const QUrl& file, QByteArray* data, QByteA
     if (data->size() > ThemeStore::maxDocumentBytes)
         return fail(shown.isEmpty() ? tr("The file is larger than 64 KiB.")
                                     : tr("The theme is larger than 64 KiB without its picture."));
+    out.insert("ok", true);
+    return out;
+}
 
+// What the store knows, so on the GUI thread, again at each use.
+QVariantMap Logos::ThemeManager::settle(QVariantMap out) const
+{
+    if (!out.value("ok").toBool())
+        return out;
+    const QString id = out.value("id").toString();
+    // A copy in another directory would keep being shown instead of this one.
+    auto* store = ThemeStore::instance();
+    const QString owner = store->directoryOf(id);
+    if (!owner.isEmpty() && owner != m_dir) {
+        out.insert("ok", false);
+        out.insert("errors", QStringList{
+            tr("Another theme folder already provides the id \u201c%1\u201d.").arg(id) });
+        return out;
+    }
     QString replaces;
     if (owner == m_dir)
         for (const QVariant& t : store->themes())
             if (t.toMap().value("id").toString() == id)
                 replaces = t.toMap().value("name").toString();
     out.insert("replaces", replaces);
-    out.insert("ok", true);
     return out;
+}
+
+void Logos::ThemeManager::startCheck(const QUrl& file)
+{
+    const int check = ++m_checks;
+    m_checked = {};
+    // A check asked for earlier and not started isn't wanted now.
+    m_pool.clear();
+    const QString dir = m_dir;
+    m_pool.start([this, file, dir, check] {
+        Checked done;
+        done.file = file;
+        // Before it is read: a change while it is read shows.
+        const QFileInfo before(file.toLocalFile());
+        done.size = before.size();
+        done.modified = before.lastModified();
+        done.prepared = prepare(file, dir, &done.data, &done.picture);
+        QMetaObject::invokeMethod(this, [this, check, done] {
+            if (check != m_checks)
+                return;
+            if (done.prepared.value("ok").toBool())
+                m_checked = done;
+            emit checked(done.file, settle(done.prepared));
+        }, Qt::QueuedConnection);
+    });
 }
 
 QVariantMap Logos::ThemeManager::check(const QUrl& file) const
@@ -179,7 +233,22 @@ QVariantMap Logos::ThemeManager::check(const QUrl& file) const
 QVariantMap Logos::ThemeManager::install(const QUrl& file, const QString& replacing) const
 {
     QByteArray data, picture;
-    QVariantMap out = read(file, &data, &picture);
+    QVariantMap out;
+    // This file's check, if startCheck() kept one: what it read is written if
+    // the file is unchanged since, else the file is read again.
+    Checked kept;
+    if (!m_checked.file.isEmpty() && m_checked.file == file)
+        kept = std::exchange(m_checked, Checked{});
+    const QFileInfo now(file.toLocalFile());
+    const bool checked = !kept.file.isEmpty() && now.size() == kept.size
+        && now.lastModified() == kept.modified;
+    if (checked) {
+        data = kept.data;
+        picture = kept.picture;
+        out = settle(kept.prepared);
+    } else {
+        out = read(file, &data, &picture);
+    }
     const QString replaces = out.take("replaces").toString();
     out.remove("author");
     if (!out.value("ok").toBool())
@@ -190,8 +259,12 @@ QVariantMap Logos::ThemeManager::install(const QUrl& file, const QString& replac
         return out;
     };
     const QString id = out.value("id").toString();
-    if (!replaces.isEmpty() && replacing != id)
+    if (!replaces.isEmpty() && replacing != id) {
+        // Kept for the install that replaces it, once the user agrees.
+        if (checked)
+            m_checked = kept;
         return fail(tr("\u201c%1\u201d is already installed.").arg(replaces));
+    }
 
     // Built beside the others under a hidden name, then renamed into place,
     // so the folder holds only what was written here: the bytes validated,

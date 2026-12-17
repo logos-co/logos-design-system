@@ -1,10 +1,12 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QObject>
 #include <QPointF>
 #include <QSizeF>
 #include <QString>
+#include <QThreadPool>
 #include <QUrl>
 #include <QVariantMap>
 
@@ -34,6 +36,7 @@ public:
     // `dir` must be absolute. ThemeStore reads themes from it, and the choice
     // of theme and density is saved in <dir>/theme.ini.
     explicit ThemeManager(const QString& dir, QObject* parent = nullptr);
+    ~ThemeManager() override;
 
     // Read and validate the local file as install() does, writing nothing,
     // so a host can show it and ask before installing. `replaces` is the
@@ -44,6 +47,14 @@ public:
     //
     // Returns { ok, id, name, author, replaces, errors: [string], warnings: [string] }.
     Q_INVOKABLE QVariantMap check(const QUrl& file) const;
+
+    // check(), off the GUI thread, for a host's own "add a theme": a picture
+    // can take a large part of a second to decode. `checked` brings the
+    // result, with check()'s keys; a later call drops an earlier one's. The
+    // picture is also stored as install() stores it, so one that won't fit is
+    // refused here, and install() of the same file, unchanged since (its size
+    // and time), writes what was checked without reading it again.
+    Q_INVOKABLE void startCheck(const QUrl& file);
 
     // Validate the local file strictly and copy it to <dir>/<id>/theme.json,
     // with its picture, if it has one, as background.jpg beside it.
@@ -108,6 +119,7 @@ public:
     static void placeView(QQuickItem* viewRoot, const QPointF& offset, const QSizeF& windowSize);
 
 signals:
+    void checked(const QUrl& file, const QVariantMap& result);
     void densityChoiceChanged();
     void pictureChanged();
     void savedChanged();
@@ -116,8 +128,25 @@ private:
     // `data` is what to install as theme.json, and `picture` its picture;
     // with `picture` null, as for check(), the picture isn't encoded.
     QVariantMap read(const QUrl& file, QByteArray* data, QByteArray* picture) const;
+    static QVariantMap prepare(const QUrl& file, const QString& dir, QByteArray* data,
+                               QByteArray* picture);
+    QVariantMap settle(QVariantMap out) const;
+
+    // The last startCheck()'s that passed, until install() writes it.
+    struct Checked
+    {
+        QUrl file;
+        qint64 size = -1;
+        QDateTime modified;
+        QVariantMap prepared;
+        QByteArray data;
+        QByteArray picture;
+    };
 
     QString m_dir;
+    QThreadPool m_pool;
+    int m_checks = 0;
+    mutable Checked m_checked;
 };
 
 } // namespace Logos
