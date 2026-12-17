@@ -360,6 +360,9 @@ TestCase {
         verify(!frame.layer.enabled, "square: drawn as it is")
         s.radius = 20
         verify(frame.layer.enabled, "rounded")
+        const mask = Array.from(s.children).find(c => c !== frame && c.anchors.fill === frame)
+        verify(mask.layer.enabled)
+        compare(mask.layer.samples, 4, "smooth corners, as LogosArtwork's")
         s.border.width = 20
         verify(!frame.layer.enabled, "the border takes the whole corner")
         s.border.width = 0

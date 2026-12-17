@@ -226,6 +226,7 @@ Item {
         antialiasing: true
         layer.enabled: pictureFrame.layer.enabled
         layer.smooth: true
+        layer.samples: 4
     }
 
     QtObject {
