@@ -68,7 +68,8 @@ public:
     QUrl picture() const;
     // Lets `engine` show the URLs above: image://logos-theme/<id>/<key>, the
     // picture under its tint, scaled to cover the requested size, read and
-    // checked again on each request off the GUI thread. Only on the host's
+    // checked off the GUI thread once for each size while its theme is
+    // shown, and shared by every view asking for that size. Only on the host's
     // own engines: never one that shows an app's views. Show it with
     // `cache: false`: Qt's image cache is one per process and is looked in
     // before an engine's providers, so a cached copy would reach any engine.

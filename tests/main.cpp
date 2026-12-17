@@ -33,6 +33,12 @@
 #include <ThemeManager.h>
 #include <ThemePicture.h>
 #include <ThemeStore.h>
+#include <QSet>
+
+#include <algorithm>
+#include <atomic>
+#include <thread>
+#include <vector>
 
 #ifndef Q_OS_WIN
 #include <sys/stat.h>
@@ -354,7 +360,34 @@ public:
         return { { "ok", !image.isNull() }, { "width", image.width() }, { "height", image.height() },
                  { "sourceWidth", size.width() }, { "sourceHeight", size.height() },
                  { "top", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, 0) },
-                 { "bottom", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() - 1) } };
+                 { "bottom", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() - 1) },
+                 // The same for copies of one image.
+                 { "cacheKey", QString::number(image.cacheKey()) } };
+    }
+    // How many images `count` views asking for `url` at once get, each on
+    // its own thread with its own provider, as Qt asks. All start together,
+    // so each would read for itself unless the later ones wait.
+    Q_INVOKABLE int distinctImagesAtOnce(const QUrl& url, int width, int height, int count) const
+    {
+        std::vector<std::unique_ptr<Logos::ThemePicture::Provider>> providers;
+        for (int i = 0; i < count; ++i)
+            providers.push_back(std::make_unique<Logos::ThemePicture::Provider>());
+        std::vector<qint64> keys(count, 0);
+        std::vector<std::thread> threads;
+        std::atomic<int> waiting(count);
+        for (int i = 0; i < count; ++i)
+            threads.emplace_back([&, i] {
+                waiting.fetch_sub(1);
+                while (waiting.load() > 0)
+                    std::this_thread::yield();
+                QSize size;
+                keys[i] = providers[i]->requestImage(url.path().mid(1), &size, QSize(width, height)).cacheKey();
+            });
+        for (std::thread& t : threads)
+            t.join();
+        if (std::count(keys.begin(), keys.end(), 0) > 0)
+            return 0;
+        return int(QSet<qint64>(keys.begin(), keys.end()).size());
     }
     // An Image's status for `url` at `side` × `side` in an engine without the
     // picture provider, as an app's would be, while the host's engine shows

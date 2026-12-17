@@ -1875,8 +1875,11 @@ void Logos::ThemeStore::settle(const QString& shownBefore)
     m_palette = paletteNow;
     m_gradients = gradientsNow;
     m_components = componentsNow;
-    if (current() != shownBefore)
+    if (current() != shownBefore) {
+        // Another theme's picture isn't kept for views that no longer show it.
+        ThemePicture::keepOnly(current());
         emit currentChanged();
+    }
     if (paletteMoved)
         emit paletteChanged();
     if (gradientsMoved)

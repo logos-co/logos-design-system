@@ -11,6 +11,8 @@
 #include <QMutex>
 #include <QPainter>
 #include <QRegularExpression>
+#include <QSet>
+#include <QWaitCondition>
 
 #include <cmath>
 
@@ -104,6 +106,40 @@ QMutex& infoLock()
 {
     static QMutex lock;
     return lock;
+}
+
+// The pictures the provider made, shared by every view that asks for one at
+// that size: decoded once, one copy in memory. A read under way is waited
+// for, not started again.
+struct Kept
+{
+    QString theme;
+    QString id;          // <theme>/<key>
+    QSize requested;
+    QImage image;
+    QSize upright;
+};
+struct Memo
+{
+    QMutex lock;
+    QWaitCondition done;
+    QList<Kept> kept;    // last asked for first; a window per screen at most asks two sizes
+    QSet<QString> reading;
+    // Moves when themes are read again or another is shown: a read started
+    // before isn't kept.
+    quint64 generation = 0;
+};
+Memo& memo()
+{
+    static Memo m;
+    return m;
+}
+constexpr int keptAtMost = 2;
+
+QString memoKey(const QString& id, const QSize& requested)
+{
+    return id + QLatin1Char('@') + QString::number(requested.width()) + QLatin1Char('x')
+        + QString::number(requested.height());
 }
 
 QHash<QString, Logos::ThemePicture::Info>& infos()
@@ -226,8 +262,25 @@ QImage Logos::ThemePicture::tinted(QImage image, const QColor& tint, double stre
 
 void Logos::ThemePicture::publish(const QHash<QString, Info>& pictures)
 {
-    const QMutexLocker locker(&infoLock());
-    infos() = pictures;
+    {
+        const QMutexLocker locker(&infoLock());
+        infos() = pictures;
+    }
+    // A kept picture goes with its theme, or with the file or colours it was
+    // made from (its key).
+    const QMutexLocker locker(&memo().lock);
+    ++memo().generation;
+    memo().kept.removeIf([&](const Kept& k) {
+        const auto it = pictures.constFind(k.theme);
+        return it == pictures.cend() || k.id != k.theme + QLatin1Char('/') + it->key;
+    });
+}
+
+void Logos::ThemePicture::keepOnly(const QString& theme)
+{
+    const QMutexLocker locker(&memo().lock);
+    ++memo().generation;
+    memo().kept.removeIf([&](const Kept& k) { return k.theme != theme; });
 }
 
 bool Logos::ThemePicture::lookup(const QString& id, Info* info)
@@ -261,6 +314,48 @@ QImage Logos::ThemePicture::Provider::requestImage(const QString& id, QSize* siz
         qCWarning(lcThemePicture, "skipping an old URL of theme '%s'", qPrintable(theme));
         return {};
     }
+    Memo& m = memo();
+    const QString key = memoKey(id, requestedSize);
+    quint64 generation = 0;
+    {
+        QMutexLocker locker(&m.lock);
+        for (;;) {
+            for (qsizetype i = 0; i < m.kept.size(); ++i) {
+                if (m.kept.at(i).id == id && m.kept.at(i).requested == requestedSize) {
+                    m.kept.move(i, 0);
+                    if (size)
+                        *size = m.kept.first().upright;
+                    return m.kept.first().image;
+                }
+            }
+            if (!m.reading.contains(key))
+                break;
+            m.done.wait(&m.lock);
+        }
+        m.reading.insert(key);
+        generation = m.generation;
+    }
+    QSize upright;
+    const QImage image = read(info, requestedSize, &upright);
+    {
+        const QMutexLocker locker(&m.lock);
+        m.reading.remove(key);
+        // Unless themes were read again or another shown meanwhile.
+        if (!image.isNull() && generation == m.generation) {
+            m.kept.prepend({ theme, id, requestedSize, image, upright });
+            while (m.kept.size() > keptAtMost)
+                m.kept.removeLast();
+        }
+        m.done.wakeAll();
+    }
+    if (size)
+        *size = upright;
+    return image;
+}
+
+QImage Logos::ThemePicture::Provider::read(const Info& info, const QSize& requestedSize,
+                                           QSize* size)
+{
     // Read again, as install read it: it may have changed since.
     ThemeFiles::Problem problem;
     const QByteArray bytes = ThemeFiles::read(info.path, maxFileBytes, false, &problem);
@@ -290,7 +385,6 @@ QImage Logos::ThemePicture::Provider::requestImage(const QString& id, QSize* siz
         ? info.tint : ThemeStore::pictureTint(info.theme.value("palette").toMap());
     image = tinted(image, tint, strength);
     // The picture's own size, as Qt asks; the image may be smaller.
-    if (size)
-        *size = upright;
+    *size = upright;
     return image;
 }

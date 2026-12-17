@@ -747,12 +747,20 @@ LogosSurface {
   reach an engine that never got the provider. Which engines get the
   provider decides which views can ask for the picture; it isn't a security
   boundary between code in one process.
-- Each request reads the file again, without following a link, checks its
-  SHA-256, decodes it as JPEG only, scaled down to cover `sourceSize` (never
-  up), and lays the tint over it, raising the strength again if a file
-  edited by hand lowered it. It runs off the GUI thread. A refused picture
-  logs a `logos.theme.picture` warning and shows nothing: draw the page's
-  `background` under it.
+- The first request for a size reads the file again, without following a
+  link, checks its SHA-256, decodes it as JPEG only, scaled down to cover
+  `sourceSize` (never up), and lays the tint over it, raising the strength
+  again if a file edited by hand lowered it. It runs off the GUI thread.
+  Every later request for that picture at that size gets the same image, so
+  it is in memory once however many views show it; views asking at once
+  wait for the one read. The provider keeps the two sizes last asked for,
+  until another theme is shown, or the themes are read again with its file,
+  tint or colours changed. A file swapped behind an unchanged `theme.json`
+  shows as first read until then; only a size not kept reads it, and
+  refuses it. Ask every view for the
+  same size (the screen's, as `LogosSurface` does) to share it. A refused
+  picture logs a `logos.theme.picture` warning, isn't kept, and shows
+  nothing: draw the page's `background` under it.
 
 `Logos::ThemeStore` holds the themes and the current one once per process.
 More directories can be added with `ThemeStore::instance()->addDirectory()`;
