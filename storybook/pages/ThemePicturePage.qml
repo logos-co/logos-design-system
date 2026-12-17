@@ -34,7 +34,7 @@ LogosSurface {
             color: Theme.palette.textSecondary
             text: String(themeManager.picture) === ""
                   ? "This theme has no picture. Drop a theme file with one on this window to install it."
-                  : page.pictureItem.status === Image.Error
+                  : page.pictureItem && page.pictureItem.status === Image.Error
                     ? "The picture was refused when shown; the log says why."
                     : "Under its tint, as Basecamp will show it. Each colour below must read on all of it."
         }

@@ -10,7 +10,9 @@ import LogosTests
 TestCase {
     name: "ThemePictures"
 
+    // Dark first, so a test stopped by a failure leaves no theme shown.
     function init() {
+        ThemeManager.select("dark")
         ThemeTestHelper.clearInstalled()
     }
     function cleanupTestCase() {
@@ -729,6 +731,18 @@ TestCase {
         verify(ThemeManager.select("test.picture"))
         verify(ThemeTestHelper.providerImage(url, 32, 16).cacheKey !== a.cacheKey, "another theme shown meanwhile")
         compare(ThemeTestHelper.distinctImagesAtOnce(url, 20, 10, 6), 1, "asked at once: one read")
+        ThemeManager.select("dark")
+    }
+
+    // Another theme shown while a request was on its way: what it read is
+    // given, not kept.
+    function test_a_picture_read_across_a_switch_isnt_kept() {
+        verify(ThemeManager.install(shared(grey())).ok)
+        verify(ThemeManager.select("test.picture"))
+        const url = ThemeManager.pictureOf("test.picture")
+        const a = ThemeTestHelper.providerImageAcrossASwitch(url, 32, 16)
+        verify(a.ok, "given")
+        verify(ThemeTestHelper.providerImage(url, 32, 16).cacheKey !== a.cacheKey, "not kept")
         ThemeManager.select("dark")
     }
 

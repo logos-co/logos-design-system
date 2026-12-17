@@ -14,6 +14,7 @@
 #include <QSet>
 #include <QWaitCondition>
 
+#include <atomic>
 #include <cmath>
 
 Q_LOGGING_CATEGORY(lcThemePicture, "logos.theme.picture")
@@ -276,6 +277,15 @@ void Logos::ThemePicture::publish(const QHash<QString, Info>& pictures)
     });
 }
 
+namespace {
+std::atomic<void (*)()> foundHook { nullptr };
+}
+
+void Logos::ThemePicture::setFoundHookForTests(void (*hook)())
+{
+    foundHook = hook;
+}
+
 void Logos::ThemePicture::keepOnly(const QString& theme)
 {
     const QMutexLocker locker(&memo().lock);
@@ -302,6 +312,14 @@ Logos::ThemePicture::Provider::Provider()
 QImage Logos::ThemePicture::Provider::requestImage(const QString& id, QSize* size,
                                                    const QSize& requestedSize)
 {
+    Memo& m = memo();
+    // Before the lookup: themes read again or another shown after it, and
+    // what it found may be outdated, so the picture read with it isn't kept.
+    quint64 generation = 0;
+    {
+        const QMutexLocker locker(&m.lock);
+        generation = m.generation;
+    }
     const QString theme = id.section(QLatin1Char('/'), 0, 0);
     Info info;
     if (!lookup(theme, &info)) {
@@ -314,9 +332,9 @@ QImage Logos::ThemePicture::Provider::requestImage(const QString& id, QSize* siz
         qCWarning(lcThemePicture, "skipping an old URL of theme '%s'", qPrintable(theme));
         return {};
     }
-    Memo& m = memo();
+    if (const auto hook = foundHook.load())
+        hook();
     const QString key = memoKey(id, requestedSize);
-    quint64 generation = 0;
     {
         QMutexLocker locker(&m.lock);
         for (;;) {
@@ -333,7 +351,6 @@ QImage Logos::ThemePicture::Provider::requestImage(const QString& id, QSize* siz
             m.done.wait(&m.lock);
         }
         m.reading.insert(key);
-        generation = m.generation;
     }
     QSize upright;
     const QImage image = read(info, requestedSize, &upright);

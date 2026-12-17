@@ -725,11 +725,17 @@ LogosSurface {
 - `LogosSurface` draws it over the page's colour or gradient, spanning the
   window as the gradient does, so each view of a window built from several
   shows its own part of one picture (`placeView`). It is read at the
-  screen's size, so resizing the window reads nothing again, and never
-  cached (below). Rounded corners are masked with `MultiEffect`, which a
-  run without a GPU (`QT_QPA_PLATFORM=offscreen`) doesn't draw: there a
-  rounded surface shows no picture. A C++ host painting the rest of the
-  window asks the provider for the screen's size too.
+  screen's pixels, so resizing the window reads nothing again, and never
+  cached (below). Qt multiplies the size an `Image` asks a provider for by
+  the pixel ratio itself, so for these URLs `LogosSurface` asks for the
+  screen's size and Qt makes it its pixels. A C++ host painting the rest of
+  the window asks the provider for the screen's pixels too (its size times
+  its pixel ratio), and both get the same read.
+- Rounded corners are masked with `MultiEffect`, which Qt Quick's software
+  renderer doesn't draw (the offscreen platform may use it without a GPU,
+  as the Linux test runs do): there a rounded surface shows its colour or
+  gradient and its state layer instead of the picture.
+- A surface without a picture makes nothing for one.
 - Only the host shows the theme's picture: an app's views never get its
   URL, and their engines have no provider to load it.
 
@@ -752,13 +758,18 @@ LogosSurface {
   `sourceSize` (never up), and lays the tint over it, raising the strength
   again if a file edited by hand lowered it. It runs off the GUI thread.
   Every later request for that picture at that size gets the same image, so
-  it is in memory once however many views show it; views asking at once
-  wait for the one read. The provider keeps the two sizes last asked for,
+  its pixels are in memory once however many views show it; views asking
+  at once wait for the one read. Each `Image` showing it still makes its
+  own GPU texture of it, the screen's pixels: Qt shares a texture only
+  through its image cache, which the picture stays out of, and a texture
+  belongs to one window anyway. The provider keeps the two sizes last asked for,
   until another theme is shown, or the themes are read again with its file,
   tint or colours changed. A file swapped behind an unchanged `theme.json`
   shows as first read until then; only a size not kept reads it, and
-  refuses it. Ask every view for the
-  same size (the screen's, as `LogosSurface` does) to share it. A refused
+  refuses it. Ask for the screen's pixels
+  everywhere to share it: an `Image` sets `sourceSize` to the screen's size,
+  which Qt makes pixels for these URLs (as `LogosSurface` does); a direct
+  `requestImage` asks for the pixels. A refused
   picture logs a `logos.theme.picture` warning, isn't kept, and shows
   nothing: draw the page's `background` under it.
 

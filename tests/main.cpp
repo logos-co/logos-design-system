@@ -26,7 +26,9 @@
 #include <QDebug>
 #include <memory>
 #include <QQmlComponent>
+#include <QMutex>
 #include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QTest>
 #include <QRandomGenerator>
 #include <ThemeFiles.h>
@@ -58,6 +60,35 @@ public:
     {
         return url.scheme() == QLatin1String("qrc") && QFile::exists(QLatin1Char(':') + url.path());
     }
+};
+
+// image://recording/…: notes the size it is asked for, for
+// tst_ScreenPixels.qml, and gives a grey picture of that size.
+class RecordingProvider : public QQuickImageProvider
+{
+public:
+    RecordingProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+    QImage requestImage(const QString&, QSize* size, const QSize& requestedSize) override
+    {
+        {
+            const QMutexLocker locker(&lock());
+            asked() = requestedSize;
+        }
+        QImage image(requestedSize.isValid() ? requestedSize : QSize(40, 40), QImage::Format_RGB32);
+        image.fill(Qt::gray);
+        if (size)
+            *size = image.size();
+        return image;
+    }
+    static QSize lastAsked()
+    {
+        const QMutexLocker locker(&lock());
+        return asked();
+    }
+
+private:
+    static QMutex& lock() { static QMutex m; return m; }
+    static QSize& asked() { static QSize s; return s; }
 };
 
 // C++-only theme API for tst_ThemeRegistry.qml.
@@ -363,6 +394,29 @@ public:
                  { "bottom", image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() - 1) },
                  // The same for copies of one image.
                  { "cacheKey", QString::number(image.cacheKey()) } };
+    }
+    // providerImage(), with another theme shown just as the provider has
+    // found the picture, before it reads it.
+    Q_INVOKABLE QVariantMap providerImageAcrossASwitch(const QUrl& url, int width, int height) const
+    {
+        Logos::ThemePicture::setFoundHookForTests([] {
+            Logos::ThemePicture::keepOnly(QStringLiteral("dark"));
+        });
+        const QVariantMap result = providerImage(url, width, height);
+        Logos::ThemePicture::setFoundHookForTests(nullptr);
+        return result;
+    }
+    // image://recording/… in `item`'s engine, and the size it was last asked for.
+    Q_INVOKABLE void addRecordingProvider(QObject* item) const
+    {
+        QQmlEngine* engine = qmlEngine(item);
+        if (engine && !engine->imageProvider(QStringLiteral("recording")))
+            engine->addImageProvider(QStringLiteral("recording"), new RecordingProvider);
+    }
+    Q_INVOKABLE QSize recordedSize() const { return RecordingProvider::lastAsked(); }
+    Q_INVOKABLE QString environment(const QString& name) const
+    {
+        return qEnvironmentVariable(name.toUtf8().constData());
     }
     // How many images `count` views asking for `url` at once get, each on
     // its own thread with its own provider, as Qt asks. All start together,

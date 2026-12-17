@@ -87,6 +87,9 @@ void publish(const QHash<QString, Info>& pictures);
 bool lookup(const QString& id, Info* info);
 // Drop what the provider kept of every theme but `theme`, the one shown.
 void keepOnly(const QString& theme);
+// Tests only: called on the provider's thread once it has found a theme's
+// picture, before reading it. nullptr for none.
+void setFoundHookForTests(void (*hook)());
 
 // image://logos-theme/<id>/<key>: the theme's picture, tinted, scaled to
 // cover the requested size, off the GUI thread. Read and checked once for

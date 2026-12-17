@@ -281,10 +281,15 @@ TestCase {
         return s
     }
 
+    // Nothing is made for a picture until there is one.
     function test_no_picture_by_default() {
         const s = make({ slot: "background", color: "#336699", width: 400, height: 400 })
-        compare(s.pictureItem.status, Image.Null)
+        compare(s.pictureItem, null)
         near(pixel(200, 200), Qt.color("#336699"))
+        s.picture = picture()
+        shown(s)
+        s.picture = ""
+        compare(s.pictureItem, null, "gone with it")
     }
 
     // A background picture spans the window, so each part shows its own piece.
@@ -352,22 +357,51 @@ TestCase {
         near(pixel(100, 30), pictureBottom, "inside, lower")
     }
 
-    // Rounded corners are a MultiEffect mask, which an offscreen run doesn't
-    // draw, so only that it is set up is checked here.
+    // Rounded corners are a MultiEffect mask, which an offscreen run (Qt
+    // Quick's software renderer) doesn't draw, so only that it is set up is
+    // checked here, as on a GPU.
     function test_rounded_picture_is_masked() {
-        const s = shown(make({ picture: picture(), width: 200, height: 40 }))
+        const s = shown(make({ picture: picture(), width: 200, height: 40, _masks: true }))
         const frame = s.pictureItem.parent
         verify(!frame.layer.enabled, "square: drawn as it is")
         s.radius = 20
         verify(frame.layer.enabled, "rounded")
-        const mask = Array.from(s.children).find(c => c !== frame && c.anchors.fill === frame)
+        const mask = Array.from(frame.parent.children).find(c => c !== frame && c.anchors.fill === frame)
         verify(mask.layer.enabled)
         compare(mask.layer.samples, 4, "smooth corners, as LogosArtwork's")
         s.border.width = 20
         verify(!frame.layer.enabled, "the border takes the whole corner")
-        s.border.width = 0
+    }
+
+    // Without a mask to round it, a rounded surface shows its gradient and
+    // state layer, not a picture vanished with them; a square one shows it.
+    function test_rounded_picture_without_a_mask_shows_the_gradient() {
+        verify(ThemeManager.select("test.gradient"))
+        const s = make({ slot: "primary", picture: picture(), width: 200, height: 40, radius: 10 })
+        if (s.GraphicsInfo.api !== GraphicsInfo.Software)
+            skip("drawn on a GPU here")
+        verify(!s._masks)
+        compare(s.pictureItem, null)
+        near(pixel(100, 20), primaryAt(0.5), "the gradient")
+        s.stateLayer = "#80000000"
+        const p = primaryAt(0.5)
+        near(pixel(100, 20), Qt.rgba(p.r / 2, p.g / 2, p.b / 2, 1), "its state layer")
+        s.radius = 0
+        shown(s)
+        near(pixel(100, 5), Qt.rgba(pictureTop.r / 2, pictureTop.g / 2, pictureTop.b / 2, 1), "square: the picture")
+    }
+
+    // On a plain fill, a picture not shown still gets its state layer; a
+    // fill without a picture changes its colour instead, as before.
+    function test_state_layer_on_the_fill_without_the_picture() {
+        const s = make({ color: "#C0C0C0", picture: picture(), width: 200, height: 40, radius: 10,
+                         _masks: false })
+        compare(s.pictureItem, null)
+        near(pixel(100, 20), Qt.color("#C0C0C0"))
+        s.stateLayer = "#80000000"
+        near(pixel(100, 20), Qt.color("#606060"), "half black over the fill")
         s.picture = ""
-        verify(!frame.layer.enabled, "no picture")
+        near(pixel(100, 20), Qt.color("#C0C0C0"), "no picture: no layer")
     }
 
     // Over the picture, and only there: under a see-through picture a second

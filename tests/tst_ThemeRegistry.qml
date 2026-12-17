@@ -807,9 +807,13 @@ TestCase {
 
         var outsideFile = ThemeTestHelper.outside("choice.ini")
         verify(ThemeTestHelper.writeFile(outsideFile, "keep me"))
-        verify(ThemeTestHelper.removeFile(ini))
-        if (!ThemeTestHelper.makeLink(ini, outsideFile))
+        // Skipped before the choice is touched: the tests after it read it.
+        var probe = ThemeTestHelper.outside("link-probe")
+        if (!ThemeTestHelper.makeLink(probe, outsideFile))
             skip("no file links here")
+        verify(ThemeTestHelper.removeFile(probe))
+        verify(ThemeTestHelper.removeFile(ini))
+        verify(ThemeTestHelper.makeLink(ini, outsideFile))
         verify(ThemeManager.select("test.partial"))
         compare(Theme.currentTheme, "test.partial")
         verify(ThemeManager.setDensity("touch"))
