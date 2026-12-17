@@ -39,6 +39,7 @@ ApplicationWindow {
         { section: "Tokens",   title: "Icons",          file: "LogosIconsPage.qml" },
         { section: "Tokens",   title: "Spacing",        file: "SpacingPage.qml" },
         { section: "Tokens",   title: "Typography",     file: "TypographyPage.qml" },
+        { section: "Tokens",   title: "Theme picture",  file: "ThemePicturePage.qml" },
         { section: "Controls", title: "LogosBadge",     file: "LogosBadgePage.qml" },
         { section: "Controls", title: "LogosButton",    file: "LogosButtonPage.qml" },
         { section: "Controls", title: "LogosIcon",       file: "LogosIconPage.qml" },
@@ -403,6 +404,44 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // Drop a theme file on the window to install it and switch to it; a
+    // theme with the same id is replaced. What install said shows below.
+    property var installResult: null
+
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: drop => {
+            if (!drop.hasUrls)
+                return
+            const url = drop.urls[0]
+            const checked = themeManager.check(url)
+            const r = checked.ok ? themeManager.install(url, checked.replaces ? checked.id : "") : checked
+            if (r.ok)
+                themeManager.select(r.id)
+            window.installResult = r
+            drop.accept()
+        }
+    }
+
+    LogosNotice {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.spacing.large
+        shown: window.installResult !== null
+        closable: true
+        severity: !window.installResult ? LogosNotice.Info
+                  : !window.installResult.ok ? LogosNotice.Error
+                  : window.installResult.warnings.length ? LogosNotice.Warning : LogosNotice.Success
+        title: !window.installResult ? ""
+               : window.installResult.ok ? "Installed \u201c" + window.installResult.name + "\u201d"
+               : "Not installed"
+        message: !window.installResult ? ""
+                 : window.installResult.errors.concat(window.installResult.warnings).join("\n")
+        onDismissed: window.installResult = null
     }
 
     Connections {

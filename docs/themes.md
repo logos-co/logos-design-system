@@ -615,6 +615,9 @@ own pages. A shared file carries it inside, as a data URL:
 - Apps don't get the picture. `ThemeRegistry.themes` says whether a theme
   has one (`hasPicture`), nothing more; see [Hosting themes](#hosting-themes)
   for the host.
+- To see it as a host shows it, run the storybook (`nix run .#storybook`),
+  drop the theme file on its window, and open Tokens → Theme picture: the
+  picture under its tint, with every page text colour over it.
 
 ## Hosting themes
 
