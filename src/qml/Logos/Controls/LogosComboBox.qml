@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Effects
 import QtQuick.Window
 
@@ -145,20 +146,51 @@ ComboBox {
     focusPolicy: Qt.StrongFocus
     activeFocusOnTab: true
 
-    contentItem: LogosText {
-        id: contentText
+    contentItem: T.TextField {
+        id: contentField
 
+        implicitWidth: Math.max(contentText.implicitWidth, contentWidth + leftPadding + rightPadding)
+        implicitHeight: Math.max(contentText.implicitHeight, contentHeight + topPadding + bottomPadding)
         leftPadding: Theme.controls.combo.paddingX
         rightPadding: (root.indicator ? root.indicator.width : Theme.controls.combo.indicatorSize) + Theme.controls.combo.paddingX
-        text: root.displayText.length > 0 ? root.displayText : root.placeholderText
+        text: root.editable ? root.editText : root.displayText
+        font.family: Theme.typography.publicSans
         font.pixelSize: Theme.typography.secondaryText
-        color: !root.enabled
-               ? Theme.palette.textMuted
-               : (root.displayText.length > 0
-                  ? root.textColor
-                  : Theme.controls.combo.placeholder)
+        color: root.editable
+               ? (!root.enabled ? Theme.palette.textMuted : root.textColor)
+               : "transparent"
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+        enabled: root.editable
+        autoScroll: root.editable
+        readOnly: root.down || !root.editable
+        inputMethodHints: root.inputMethodHints
+        validator: root.validator
+        selectByMouse: true
+        background: null
+
+        ContextMenu.menu: LogosTextContextMenu {
+            editor: contentField
+        }
+
+        LogosText {
+            id: contentText
+
+            visible: !root.editable || (contentField.text.length === 0 && root.placeholderText.length > 0)
+            anchors.fill: parent
+            leftPadding: contentField.leftPadding
+            rightPadding: contentField.rightPadding
+            text: root.editable
+                  ? root.placeholderText
+                  : (root.displayText.length > 0 ? root.displayText : root.placeholderText)
+            font.pixelSize: Theme.typography.secondaryText
+            color: !root.enabled
+                   ? Theme.palette.textMuted
+                   : (!root.editable && root.displayText.length > 0
+                      ? root.textColor
+                      : Theme.controls.combo.placeholder)
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
     }
 
     indicator: Item {
@@ -195,11 +227,12 @@ ComboBox {
                ? (root.pressed ? Theme.controls.combo.backgroundPressed : Theme.controls.combo.background)
                : Theme.palette.backgroundSecondary
         radius: Theme.controls.combo.radius
-        border.color: root.visualFocus ? Theme.controls.combo.borderFocus
+        border.color: root.visualFocus || contentField.activeFocus ? Theme.controls.combo.borderFocus
                      : (root.enabled ? Theme.controls.combo.border : Theme.palette.borderSubtle)
         // A theme without outlines still shows focus.
-        border.width: root.visualFocus ? Math.max(Theme.controls.combo.borderWidth, Theme.size.borderWidth)
-                                       : Theme.controls.combo.borderWidth
+        border.width: root.visualFocus || contentField.activeFocus
+                      ? Math.max(Theme.controls.combo.borderWidth, Theme.size.borderWidth)
+                      : Theme.controls.combo.borderWidth
     }
 
     popup: Popup {

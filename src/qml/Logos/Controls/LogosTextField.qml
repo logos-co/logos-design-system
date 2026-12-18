@@ -125,8 +125,13 @@ Control {
             color: input.validator && input.text.length > 0 && !input.acceptableInput ? Theme.palette.error : root.textColor
             echoMode: root.echoMode
             enabled: root.enabled
+            selectByMouse: true
             activeFocusOnTab: true
             Accessible.description: root.suffix
+
+            ContextMenu.menu: LogosTextContextMenu {
+                editor: input
+            }
         }
 
         LogosText {

@@ -57,6 +57,7 @@ qt_add_qml_module(logos_controls_qml
         LogosSlider.qml
         LogosMenu.qml
         LogosMenuItem.qml
+        LogosTextContextMenu.qml
         LogosDialog.qml
         LogosWarningDialog.qml
         LogosToolBar.qml

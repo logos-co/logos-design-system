@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 import Logos.Theme
+import Logos.Controls
 
 // For fixed-height regions (modal dialogs, sidebars) where you don't want the
 // area to expand, wrap it in a ScrollView so overflow scrolls instead of clips:
@@ -34,6 +35,10 @@ TextArea {
     rightPadding: Theme.spacing.medium
     topPadding: Theme.spacing.small
     bottomPadding: Theme.spacing.small
+
+    ContextMenu.menu: LogosTextContextMenu {
+        editor: root
+    }
 
     background: Rectangle {
         id: bg

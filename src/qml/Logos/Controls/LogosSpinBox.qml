@@ -48,6 +48,10 @@ SpinBox {
         inputMethodHints: Qt.ImhFormattedNumbersOnly
         selectByMouse: true
         activeFocusOnTab: true
+
+        ContextMenu.menu: LogosTextContextMenu {
+            editor: input
+        }
     }
 
     up.indicator: Rectangle {
