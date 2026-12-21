@@ -235,6 +235,9 @@ TestCase {
         refused(square(' stroke="var(--x)"'), "has a 'stroke' that isn't a colour")
         refused(square(' fill="rgb(1, 2)"'), "has a 'fill' that isn't a colour")
         refused(square(' fill="#12345"'), "has a 'fill' that isn't a colour")
+        for (const bad of ["rgb(., ., .)", "rgb(1, 2, -)", "hsl(+, 50%, 50%)", "rgba(1, 2, %, 1)"])
+            refused(square(' stroke="' + bad + '"'), "has a 'stroke' that isn't a colour")
+        verify(kept(square(' fill="rgb(10%, 20.5%, 30%)"')).ok)
     }
 
     // The colour written has no alpha: a paint's goes into its opacity.
@@ -316,6 +319,8 @@ TestCase {
     function test_root_transform_refused() {
         refused(svg('<rect width="4" height="4"/>', ' transform="scale(0.5)"'),
                 "has a 'transform' on its <svg>; put it on a <g> inside")
+        refused(svg('<rect width="4" height="4"/>', ' style="transform: scale(0.5)"'),
+                "<svg> has a 'transform' in 'style'; use the attribute")
         const r = kept(svg('<g transform="scale(0.5)"><rect width="4" height="4"/></g>'))
         verify(r.svg.indexOf('<g transform="matrix(0.5 0 0 0.5 0 0)"><rect width="4" height="4"/></g>') >= 0, r.svg)
     }
@@ -329,6 +334,14 @@ TestCase {
         }
         verify(kept('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e-30 1e-30"><path d="M0 0H1e-30V1e-30z"/></svg>')
                .svg.indexOf('width="24" height="24"') >= 0)
+    }
+
+    // CSS's transform has its own syntax and origin: refused, not dropped.
+    function test_style_transform_refused() {
+        refused(svg('<g style="fill: red; transform: scale(0.5)"><rect width="4" height="4"/></g>'),
+                "<g> has a 'transform' in 'style'; use the attribute")
+        refused(svg('<rect width="4" height="4" style="TRANSFORM:rotate(45deg)"/>'),
+                "<rect> has a 'transform' in 'style'; use the attribute")
     }
 
     // Each is limited, and so are they all together.

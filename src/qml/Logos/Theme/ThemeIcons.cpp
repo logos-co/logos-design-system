@@ -159,6 +159,16 @@ std::optional<double> fractionOf(QStringView v)
     return std::clamp(percent ? out / 100 : out, 0.0, 1.0);
 }
 
+// A number, with or without a % after it.
+bool isComponent(QStringView v)
+{
+    if (v.endsWith(u'%'))
+        v.chop(1);
+    qsizetype i = 0;
+    double n = 0;
+    return readNumber(v, i, &n) && i == v.size();
+}
+
 // Where a shape reaches: a box around every point it draws through.
 struct Extent
 {
@@ -476,6 +486,8 @@ PaintValue paintOf(const QString& value)
     }
     if (const QRegularExpressionMatch m = function.match(v); m.hasMatch()) {
         const QStringList args = m.captured(1).split(separators, Qt::SkipEmptyParts);
+        if (args.size() < 3 || !std::all_of(args.cbegin(), args.cbegin() + 3, [](const QString& a) { return isComponent(a); }))
+            return { Paint::Refused };
         if (args.size() == 3)
             return { Paint::Colour };
         if (const std::optional<double> alpha = args.size() == 4 ? fractionOf(args[3]) : std::nullopt)
@@ -584,6 +596,8 @@ Reader::Read Reader::declarations(const QString& element, const QXmlStreamAttrib
         if (colon < 0)
             continue;
         const QString key = part.left(colon).trimmed().toLower();
+        if (key == u"transform")
+            return refuse(QStringLiteral("<%1> has a 'transform' in 'style'; use the attribute").arg(element));
         QString value = part.mid(colon + 1).trimmed();
         static const QRegularExpression important(QStringLiteral("\\s*!\\s*important$"),
                                                   QRegularExpression::CaseInsensitiveOption);

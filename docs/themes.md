@@ -672,12 +672,14 @@ Each is an SVG, inside the file as a string:
   `<line>`, `<polyline>`, `<polygon>` and `<rect>`, with their geometry,
   `transform`, `fill`, `stroke`, `stroke-width`, `stroke-linecap`,
   `stroke-linejoin`, `stroke-miterlimit`, `fill-rule`, `opacity`,
-  `fill-opacity` and `stroke-opacity`, as attributes or in `style`.
-  Lengths are plain numbers or `px`, and words may be in any case.
+  `fill-opacity` and `stroke-opacity`, as attributes or in `style`
+  (`transform` as an attribute only). Lengths are plain numbers or `px`,
+  and words may be in any case.
 - Refused: any other element (`<script>`, `<image>`, `<use>`, `<style>`,
   `<text>`, `<a>`, animation, gradients, masks, filters, nested `<svg>`),
-  a paint with `url(…)`, `visibility`, a `transform` on the `<svg>` itself
-  (renderers place it differently; put it on a `<g>`), a DOCTYPE, an
+  a paint with `url(…)`, `visibility`, a `transform` in `style` or on the
+  `<svg>` itself (renderers place it differently; put it on a `<g>`), a
+  colour with a part that isn't a number, a DOCTYPE, an
   entity or a processing instruction, and XML that isn't well-formed.
 - Left out unread: `<defs>`, `<title>`, `<desc>`, `<metadata>`, elements of
   other namespaces (an editor's), parts with `display: none`, whatever
@@ -690,8 +692,9 @@ Each is an SVG, inside the file as a string:
   ±100000, a `viewBox` (or `width` and `height`) of at most 4096 a side,
   drawn at least a pixel a side at the size of the icon it replaces,
   `transform`s scaling at most 1000 times, each and all together. Every
-  shape stays within twice the `viewBox`'s longest side of it, as drawn:
-  curves by their control points, arcs along their path.
+  shape's outline stays within twice the `viewBox`'s longest side of it,
+  after its transforms: curves by their control points, arcs along their
+  path. A stroke may reach further; nothing outside the icon is drawn.
 - The whole theme, its icons as written again, stays within 64 KiB (a
   picture aside).
 - Installing draws each icon once at 48 × 48: one that draws nothing that
