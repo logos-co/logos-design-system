@@ -578,6 +578,29 @@ public:
                  { "sourceWidth", size.width() }, { "sourceHeight", size.height() },
                  { "shown", shown }, { "colour", colour } };
     }
+    // An Image in a fresh engine, as an app's view has its own: `source` is a
+    // QML expression, with Logos.Icons imported when `usesIcons`. Uncached, as
+    // engines share Qt's image cache: only this engine's provider can draw it.
+    // Its status once loaded or failed, the URL it shows and its width.
+    Q_INVOKABLE QVariantMap imageInAnotherEngine(const QString& source, bool usesIcons, int side) const
+    {
+        static const char* const names[] = { "null", "ready", "loading", "error" };
+        QQmlEngine engine;
+        QQmlComponent c(&engine);
+        c.setData(QStringLiteral("import QtQuick\n%1Image { cache: false; sourceSize: Qt.size(%2, %2); source: %3 }")
+                      .arg(usesIcons ? QStringLiteral("import Logos.Icons\n") : QString())
+                      .arg(side)
+                      .arg(source)
+                      .toUtf8(),
+                  QUrl());
+        std::unique_ptr<QObject> image(c.create());
+        if (!image)
+            return { { "status", c.errorString() } };
+        (void)QTest::qWaitFor([&] { return image->property("status").toInt() != 2; }, 5000);
+        return { { "status", QString::fromLatin1(names[image->property("status").toInt()]) },
+                 { "source", image->property("source").toUrl().toString() },
+                 { "width", image->property("implicitWidth") } };
+    }
     Q_INVOKABLE QVariantList componentDefaults() const { return Logos::ThemeStore::componentDefaults(); }
     Q_INVOKABLE QStringList componentTableProblems() const { return Logos::ThemeStore::componentTableProblems(); }
     // "kind.variant.key" for each d.style() call in ControlTokens.qml, as
