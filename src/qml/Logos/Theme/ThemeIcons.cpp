@@ -1070,7 +1070,8 @@ Logos::ThemeIcons::Provider::Provider()
 
 QImage Logos::ThemeIcons::Provider::requestImage(const QString& id, QSize* size, const QSize& requestedSize)
 {
-    static const QRegularExpression key(QStringLiteral("^[0-9a-f]{32}$"));
+    // The whole id: a plain `$` also matches before a final newline.
+    static const QRegularExpression key(QRegularExpression::anchoredPattern(QStringLiteral("[0-9a-f]{32}")));
     QByteArray svg;
     if (key.match(id).hasMatch()) {
         Published& p = published();

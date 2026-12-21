@@ -514,6 +514,20 @@ TestCase {
         compare(image.implicitWidth, 47)
     }
 
+    // An app's view is an engine of its own: using LogosIcons there brings
+    // the provider with it, and an engine without the design system has none.
+    function test_apps_engines_show_the_pack() {
+        verify(ThemeManager.install(shared({ check: tick })).ok)
+        verify(ThemeManager.select("test.icons"))
+        const shown = ThemeTestHelper.imageInAnotherEngine("LogosIcons.check", true, 47)
+        compare(shown.status, "ready")
+        verify(packUrl(shown.source), shown.source)
+        compare(shown.source, String(LogosIcons.check))
+        compare(shown.width, 47)
+        ignoreWarning(/Invalid image provider: image:\/\/logos-icons\//)
+        compare(ThemeTestHelper.imageInAnotherEngine(JSON.stringify(shown.source), false, 47).status, "error")
+    }
+
     SignalSpy { id: iconsSpy; target: ThemeRegistry; signalName: "iconsChanged" }
 
     function test_icons_follow_preview_and_removal() {
@@ -555,7 +569,8 @@ TestCase {
         verify(ThemeManager.select("test.icons"))
         const key = String(LogosIcons.check).split("/").pop()
         verify(ThemeTestHelper.iconImage("image://logos-icons/" + key, 24, 24).ok)
-        for (const id of [key.toUpperCase(), key + "0", key.slice(1), "../" + key, "check", ""])
+        // %0A: a newline once decoded.
+        for (const id of [key.toUpperCase(), key + "0", key + "%0A", key.slice(1), "../" + key, "check", ""])
             verify(!ThemeTestHelper.iconImage("image://logos-icons/" + id, 24, 24).ok, id)
         // Drawn within bounds, in its own proportions.
         let image = ThemeTestHelper.iconImage("image://logos-icons/" + key, 100000, 100000)
