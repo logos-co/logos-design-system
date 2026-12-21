@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import QtTest
 
 import Logos.Theme
@@ -84,6 +85,26 @@ TestCase {
         // Moving it moves the gradient with it.
         s.x = 150
         near(pixel(150, 20), primaryLeft, "moved")
+    }
+
+    // Square corners have hard edges, as a Rectangle's. The curve renderer's
+    // antialiasing let what is under a surface show along each edge: round a
+    // page, a line of its view's backing. The pixels show it at a pixel ratio
+    // of 2 on a GPU (here Xvfb with Mesa), not on the software renderer.
+    function test_square_corners_have_hard_edges() {
+        verify(ThemeManager.select("test.gradient"))
+        const white = createTemporaryObject(whiteBox, root)
+        const s = make({ slot: "background", color: Theme.palette.background,
+                         x: 100, y: 100, width: 200, height: 200 }, white)
+        compare(s.gradientItem.item.preferredRendererType, Shape.GeometryRenderer)
+        const image = grabImage(root)
+        const ratio = image.width / root.width
+        near(image.pixel(200 * ratio, 100 * ratio), backgroundAt(0.25), "top edge")
+        near(image.pixel(100 * ratio, 200 * ratio), backgroundAt(0.5), "left edge")
+        near(image.pixel(300 * ratio - 1, 200 * ratio), backgroundAt(0.5), "right edge")
+        near(image.pixel(200 * ratio, 300 * ratio - 1), backgroundAt(0.75), "bottom edge")
+        s.radius = 8
+        compare(s.gradientItem.item.preferredRendererType, Shape.CurveRenderer, "rounded corners prefer the curve renderer")
     }
 
     function test_no_slot_is_its_colour() {
@@ -266,6 +287,22 @@ TestCase {
         near(pixel(100, 1), Qt.color("#00FF00"), "border")
         near(pixel(1, 1), pixel(300, 300), "outside the rounded corner")
         near(pixel(10, 20), primaryAt(10 / 200), "inside")
+    }
+
+    // A border fills square corners, as a Rectangle's does: Qt's default
+    // bevel join cut each one off.
+    function test_border_fills_square_corners() {
+        verify(ThemeManager.select("test.gradient"))
+        const s = make({ slot: "primary", x: 100, y: 100, width: 200, height: 40 })
+        s.border.width = 4
+        s.border.color = "#00FF00"
+        const image = grabImage(root)
+        const ratio = image.width / root.width
+        const left = 100 * ratio, right = 300 * ratio - 1, top = 100 * ratio, bottom = 140 * ratio - 1
+        near(image.pixel(left, top), Qt.color("#00FF00"), "top left")
+        near(image.pixel(right, top), Qt.color("#00FF00"), "top right")
+        near(image.pixel(left, bottom), Qt.color("#00FF00"), "bottom left")
+        near(image.pixel(right, bottom), Qt.color("#00FF00"), "bottom right")
     }
 
     // ----- picture -----
