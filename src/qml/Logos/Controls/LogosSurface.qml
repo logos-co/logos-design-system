@@ -121,7 +121,10 @@ Item {
                 return stops[Math.min(i, stops.length - 1)]
             }
 
-            preferredRendererType: Shape.CurveRenderer
+            // Square corners get hard edges, as a Rectangle's. The curve
+            // renderer antialiases every edge, and what is under the surface
+            // showed through along each: a line round a page.
+            preferredRendererType: path.r > 0 ? Shape.CurveRenderer : Shape.GeometryRenderer
 
             ShapePath {
                 id: path
@@ -135,6 +138,8 @@ Item {
 
                 strokeWidth: root.border.width > 0 ? root.border.width : -1
                 strokeColor: root.border.width > 0 ? root.border.color : "transparent"
+                // Fills square corners; the default bevel cuts them off.
+                joinStyle: ShapePath.MiterJoin
                 fillGradient: shape.radial ? radialGradient : linearGradient
 
                 startX: left + r
