@@ -10,7 +10,7 @@
 # and `import Logos.Theme` / .Controls / .Icons / .Layouts resolves from embedded qrc.
 
 include(CMakeFindDependencyMacro)
-find_dependency(Qt6 REQUIRED COMPONENTS Core Qml Quick QuickControls2)
+find_dependency(Qt6 REQUIRED COMPONENTS Core Qml Quick QuickControls2 Svg)
 
 include("${CMAKE_CURRENT_LIST_DIR}/LogosDesignSystemTargets.cmake")
 

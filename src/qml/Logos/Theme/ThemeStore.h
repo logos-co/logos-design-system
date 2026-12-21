@@ -84,6 +84,11 @@ public:
     // Mistakes in that table, for the tests: none.
     static QStringList componentTableProblems();
 
+    // A theme's icons by LogosIcons name, as image://logos-icons/… URLs: only
+    // those its pack replaces (docs/themes.md, "Icons").
+    QVariantMap icons(const QString& id) const { return m_icons.value(id); }
+    QVariantMap icons() const { return m_currentIcons; }
+
     // Theme's sizes for C++ (QSS, widgets): "spacing.small", "size.controlLarge",
     // "typography.primaryText". Only those the same in every view: a phone's
     // titles and touch's badge text are QML's. 0 for an unknown token.
@@ -123,6 +128,7 @@ signals:
     void paletteChanged();
     void gradientsChanged();
     void componentsChanged();
+    void iconsChanged();
     void densityChanged();
     void densityChoiceChanged();
     void savedChanged();
@@ -141,6 +147,8 @@ private:
     QVariantMap m_palette;
     QVariantMap m_gradients;
     QVariantMap m_components;
+    QHash<QString, QVariantMap> m_icons;   // id -> name -> URL
+    QVariantMap m_currentIcons;
 };
 
 } // namespace Logos

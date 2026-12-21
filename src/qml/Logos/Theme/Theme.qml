@@ -174,6 +174,11 @@ QtObject {
     // while there is one. LogosSurface keeps it.
     property int _backgroundPages: 0
 
+    // ===== ICONS =====
+    // The current theme's icon pack by LogosIcons name, only the icons it
+    // replaces; LogosIcons gives the rest. Empty under the built-in themes.
+    readonly property var icons: _hasRegistry ? ThemeRegistry.icons : ({})
+
     // ===== CONVENIENCE PROPERTIES =====
     readonly property bool isDark: themeInfo[currentTheme].mode === "dark"
     readonly property var themeNames: Object.keys(themeInfo)

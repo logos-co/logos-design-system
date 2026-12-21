@@ -11,6 +11,8 @@ qt_add_qml_module(logos_icons_qml
     STATIC
     RESOURCE_PREFIX /qt/qml
     OUTPUT_TARGETS logos_icons_extra_targets
+    # LogosIcons follows the theme's icon pack (Theme.icons).
+    DEPENDENCIES Logos.Theme
     QML_FILES
         LogosIcons.qml
     RESOURCES
@@ -37,6 +39,10 @@ qt_add_qml_module(logos_icons_qml
         icons/info.svg
         icons/logos-storage.svg
         icons/github.svg
+        icons/dashboard.svg
+        icons/modules.svg
+        icons/settings.svg
+        icons/workspace.svg
         icons/onboarding-tents.jpg
 )
 

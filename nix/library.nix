@@ -12,6 +12,10 @@ pkgs.stdenv.mkDerivation rec {
 
   inherit (common) src nativeBuildInputs buildInputs preConfigure;
 
+  # A theme's icons are drawn with Qt SVG, so the package config asks for it:
+  # every app that links the design system gets it with it.
+  propagatedBuildInputs = [ pkgs.qt6.qtsvg ];
+
   cmakeFlags = common.baseCmakeFlags;
 
   # Required wherever the Qt wrapper hooks are absent (see nix/common.nix).

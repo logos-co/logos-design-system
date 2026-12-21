@@ -1,8 +1,10 @@
 #include "ThemeRegistry.h"
+#include "ThemeIcons.h"
 #include "ThemeStore.h"
 
-ThemeRegistry::ThemeRegistry(QObject* parent)
-    : QObject(parent)
+#include <QQmlEngine>
+
+ThemeRegistry::ThemeRegistry()
 {
     auto* store = Logos::ThemeStore::instance();
     connect(store, &Logos::ThemeStore::themesChanged, this, &ThemeRegistry::themesChanged);
@@ -10,7 +12,16 @@ ThemeRegistry::ThemeRegistry(QObject* parent)
     connect(store, &Logos::ThemeStore::paletteChanged, this, &ThemeRegistry::paletteChanged);
     connect(store, &Logos::ThemeStore::gradientsChanged, this, &ThemeRegistry::gradientsChanged);
     connect(store, &Logos::ThemeStore::componentsChanged, this, &ThemeRegistry::componentsChanged);
+    connect(store, &Logos::ThemeStore::iconsChanged, this, &ThemeRegistry::iconsChanged);
     connect(store, &Logos::ThemeStore::densityChanged, this, &ThemeRegistry::densityChanged);
+}
+
+ThemeRegistry* ThemeRegistry::create(QQmlEngine* qmlEngine, QJSEngine*)
+{
+    const QString provider = QLatin1String(Logos::ThemeIcons::providerName);
+    if (qmlEngine && !qmlEngine->imageProvider(provider))
+        qmlEngine->addImageProvider(provider, new Logos::ThemeIcons::Provider);
+    return new ThemeRegistry;
 }
 
 QVariantList ThemeRegistry::themes() const
@@ -46,6 +57,11 @@ QStringList ThemeRegistry::gradientSlots() const
 QVariantMap ThemeRegistry::components() const
 {
     return Logos::ThemeStore::instance()->components();
+}
+
+QVariantMap ThemeRegistry::icons() const
+{
+    return Logos::ThemeStore::instance()->icons();
 }
 
 QString ThemeRegistry::density() const

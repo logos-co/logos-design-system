@@ -34,7 +34,8 @@ Rectangle {
                     color: Theme.palette.text
                 }
                 LogosText {
-                    text: "Curated icon set shipped with Logos.Icons. Use as LogosIcons.<name>."
+                    text: "Curated icon set shipped with Logos.Icons. Use as LogosIcons.<name>. "
+                          + "A theme's icon pack replaces any but the download sources."
                     font.pixelSize: Theme.typography.secondaryText
                     color: Theme.palette.textSecondary
                 }
@@ -80,7 +81,18 @@ Rectangle {
             Section {
                 title: "Status"
                 items: [
-                    { name: "warning", value: LogosIcons.warning }
+                    { name: "warning", value: LogosIcons.warning },
+                    { name: "info",    value: LogosIcons.info }
+                ]
+            }
+
+            Section {
+                title: "Navigation"
+                items: [
+                    { name: "dashboard", value: LogosIcons.dashboard },
+                    { name: "modules",   value: LogosIcons.modules },
+                    { name: "settings",  value: LogosIcons.settings },
+                    { name: "workspace", value: LogosIcons.workspace }
                 ]
             }
 

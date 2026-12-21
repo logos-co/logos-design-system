@@ -161,16 +161,30 @@ QVariantMap Logos::ThemeManager::prepare(const QUrl& file, const QString& dir, Q
     }
     // Only what was read: no other slot or key comes along.
     QJsonObject doc = QJsonDocument::fromJson(*data).object();
+    const bool rewrite = doc.contains("pictures") || doc.contains("icons");
     if (doc.contains("pictures")) {
         if (pictures.isEmpty())
             doc.remove("pictures");
         else
             doc.insert("pictures", pictures);
-        *data = QJsonDocument(doc).toJson(QJsonDocument::Compact);
     }
+    // Each icon as written again, not as shared.
+    if (doc.contains("icons")) {
+        const QVariantMap read = theme.value("icons").toMap();
+        QJsonObject icons;
+        for (auto it = read.cbegin(); it != read.cend(); ++it)
+            icons.insert(it.key(), QString::fromUtf8(it.value().toByteArray()));
+        if (icons.isEmpty())
+            doc.remove("icons");
+        else
+            doc.insert("icons", icons);
+    }
+    if (rewrite)
+        *data = QJsonDocument(doc).toJson(QJsonDocument::Compact);
     if (data->size() > ThemeStore::maxDocumentBytes)
-        return fail(shown.isEmpty() ? tr("The file is larger than 64 KiB.")
-                                    : tr("The theme is larger than 64 KiB without its picture."));
+        return fail(doc.contains("icons") ? tr("The theme is larger than 64 KiB once its icons are written again.")
+                    : shown.isEmpty()     ? tr("The file is larger than 64 KiB.")
+                                          : tr("The theme is larger than 64 KiB without its picture."));
     out.insert("ok", true);
     return out;
 }
