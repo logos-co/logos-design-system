@@ -25,6 +25,8 @@ qt_add_qml_module(logos_theme_qml
         ThemeFiles.cpp
         ThemePicture.h
         ThemePicture.cpp
+        ThemeIcons.h
+        ThemeIcons.cpp
         ThemeRegistry.h
         ThemeRegistry.cpp
         ThemeManager.h
@@ -45,8 +47,10 @@ qt_add_qml_module(logos_theme_qml
 )
 
 # ThemeStore parses theme.json with QJsonDocument and hands QColor values
-# to QML; ThemeManager follows a view's root QQuickItem.
-target_link_libraries(logos_theme_qml PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+# to QML; ThemeManager follows a view's root QQuickItem; a theme's icons are
+# drawn with Qt SVG.
+find_package(Qt6 REQUIRED COMPONENTS Svg)
+target_link_libraries(logos_theme_qml PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg)
 
 # Logos::ThemeStore and Logos::ThemeManager are public C++ API for hosts.
 include(GNUInstallDirs)

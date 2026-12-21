@@ -29,6 +29,7 @@ whitelist, and nothing in it is ever evaluated as QML or JavaScript.
 | `gradients` | Optional. See [Gradients](#gradients). |
 | `components` | Optional. See [Component styles](#component-styles). |
 | `pictures` | Optional. See [Pictures](#pictures). |
+| `icons` | Optional. See [Icons](#icons). |
 
 - A dark theme may set only some colours; the rest come from Dark.
 - A light theme must set every colour, since Dark's would not fit it.
@@ -636,6 +637,81 @@ own pages. A shared file carries it inside, as a data URL:
 - To see it as a host shows it, run the storybook (`nix run .#storybook`),
   drop the theme file on its window, and open Tokens → Theme picture: the
   picture under its tint, with every page text colour over it.
+
+## Icons
+
+A theme may replace the design system's icons, `LogosIcons.*`, by name.
+Each is an SVG, inside the file as a string:
+
+```json
+"icons": {
+  "check": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M20 6 9 17l-5-5\"/></svg>",
+  "warning": "<svg …>"
+}
+```
+
+- Every view that uses `LogosIcons` gets them: the host's, the design
+  system's own controls, and apps'. The rest stay the design system's.
+- Any `LogosIcons` name may be replaced but `github`, `logosStorage` and
+  `localFile`, which say where a package comes from, and the artwork
+  (`onboardingBackdrop`). Those are ignored with a warning, and so is an
+  unknown name.
+- For app authors: a pack may draw any replaceable icon as any shape, even
+  as words. Where an icon alone tells the user something that matters (a
+  trust verdict, where a package comes from, a message's delivery, which
+  of two buttons confirms), draw it with your own asset or put words
+  beside it.
+- An icon is one colour: whatever it is painted with, it is drawn in the
+  colour of the icon it replaces, so a view's tint or brightness does to it
+  what it does to the default. `fill` and `stroke` may be `none`, a colour
+  or `currentColor`; left out, a shape is filled, as SVG does. A colour's
+  alpha (`rgba(…)`, `#rrggbbaa`) is kept as its opacity.
+- It is as large as the icon it replaces (`workspace` is 58 × 50, most
+  are 20 or 24 square), in its own proportions.
+- Only plain shapes: `<svg>`, `<g>`, `<path>`, `<circle>`, `<ellipse>`,
+  `<line>`, `<polyline>`, `<polygon>` and `<rect>`, with their geometry,
+  `transform`, `fill`, `stroke`, `stroke-width`, `stroke-linecap`,
+  `stroke-linejoin`, `stroke-miterlimit`, `fill-rule`, `opacity`,
+  `fill-opacity` and `stroke-opacity`, as attributes or in `style`.
+  Lengths are plain numbers or `px`, and words may be in any case.
+- Refused: any other element (`<script>`, `<image>`, `<use>`, `<style>`,
+  `<text>`, `<a>`, animation, gradients, masks, filters, nested `<svg>`),
+  a paint with `url(…)`, `visibility`, a `transform` on the `<svg>` itself
+  (renderers place it differently; put it on a `<g>`), a DOCTYPE, an
+  entity or a processing instruction, and XML that isn't well-formed.
+- Left out unread: `<defs>`, `<title>`, `<desc>`, `<metadata>`, elements of
+  other namespaces (an editor's), parts with `display: none`, whatever
+  those hold, even a `<script>`, and every other attribute (`id`, `class`,
+  event handlers, links). `clip-path`, `mask`, `filter`, markers, dashes,
+  `paint-order` and `vector-effect` are left out with a warning, since the
+  icon draws differently without them.
+- Limits, for each icon: 16 KiB, both as shared and as written again; 256
+  elements, 16 levels deep, 2048 path segments and points, numbers within
+  ±100000, a `viewBox` (or `width` and `height`) of at most 4096 a side,
+  drawn at least a pixel a side at the size of the icon it replaces,
+  `transform`s scaling at most 1000 times, each and all together. Every
+  shape stays within twice the `viewBox`'s longest side of it, as drawn:
+  curves by their control points, arcs along their path.
+- The whole theme, its icons as written again, stays within 64 KiB (a
+  picture aside).
+- Installing draws each icon once at 48 × 48: one that draws nothing that
+  shows (less than 1% of the square) fails it.
+- The design system reads each SVG itself and writes it again from what it
+  kept, numbers and words only, so none of the shared text reaches Qt SVG,
+  which draws it with SVG Tiny 1.2's features only (Qt 6.7 or later). The
+  installed `theme.json` holds the icons as written again. A file installed
+  or made by hand is read the same way each time themes are loaded, without
+  the drawing; an icon it can't use is left out with a warning.
+- Apps get a URL for each icon, `image://logos-icons/<key>`, not its SVG:
+  `ThemeRegistry.icons` (`Theme.icons`) lists the current theme's by name.
+  The key is a hash of what it draws, so a changed icon gets a new URL past
+  every image cache. Each engine that imports `Logos.Theme` can show them:
+  the design system adds the image provider when it makes that engine's
+  `ThemeRegistry`. A host that limits which URLs its views load must let
+  `image://logos-icons/` followed by 32 lowercase hex digits through.
+- An icon is drawn to fit the size asked for, in its own proportions, at
+  most 1024 pixels a side; asked for none, at its own size. It is drawn off
+  the GUI thread, so an `Image` shows it a moment after it loads.
 
 ## Hosting themes
 

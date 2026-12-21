@@ -32,6 +32,7 @@
 #include <QTest>
 #include <QRandomGenerator>
 #include <ThemeFiles.h>
+#include <ThemeIcons.h>
 #include <ThemeManager.h>
 #include <ThemePicture.h>
 #include <ThemeStore.h>
@@ -515,6 +516,67 @@ public:
     Q_INVOKABLE QVariantMap componentsOf(const QString& json) const
     {
         return Logos::ThemeStore::componentsOf(parse(json).value("theme").toMap());
+    }
+    // A theme's icons (ThemeIcons): `svg` as kept for `name`, or why not.
+    Q_INVOKABLE QVariantMap iconSanitized(const QString& svg, const QString& name) const
+    {
+        QString problem;
+        QStringList ignored;
+        const QByteArray out = Logos::ThemeIcons::sanitized(svg, name, &problem, &ignored);
+        return { { "ok", !out.isEmpty() }, { "svg", QString::fromUtf8(out) }, { "problem", problem },
+                 { "ignored", ignored }, { "draws", !out.isEmpty() && Logos::ThemeIcons::drawsSomething(out) } };
+    }
+    Q_INVOKABLE QStringList iconNames() const { return Logos::ThemeIcons::names(); }
+    Q_INVOKABLE QStringList fixedIconNames() const { return Logos::ThemeIcons::fixedNames(); }
+    Q_INVOKABLE QColor iconColour(const QString& name) const { return Logos::ThemeIcons::colourOf(name); }
+    Q_INVOKABLE QSizeF iconSize(const QString& name) const { return Logos::ThemeIcons::sizeOf(name); }
+    // A shipped icon's file's own width and height.
+    Q_INVOKABLE QSizeF iconFileSize(const QUrl& url) const
+    {
+        QFile f(QLatin1Char(':') + url.path());
+        if (!f.open(QIODevice::ReadOnly))
+            return {};
+        static const QRegularExpression tag(QStringLiteral("<svg[^>]*>"));
+        static const QRegularExpression width(QStringLiteral("\\swidth=\"([0-9.]+)\""));
+        static const QRegularExpression height(QStringLiteral("\\sheight=\"([0-9.]+)\""));
+        const QString svg = tag.match(QString::fromUtf8(f.readAll())).captured(0);
+        return { width.match(svg).captured(1).toDouble(), height.match(svg).captured(1).toDouble() };
+    }
+    // The paints of a shipped icon's file other than "none".
+    Q_INVOKABLE QStringList iconFilePaints(const QUrl& url) const
+    {
+        QFile f(QLatin1Char(':') + url.path());
+        if (!f.open(QIODevice::ReadOnly))
+            return {};
+        static const QRegularExpression paint(QStringLiteral("(?:fill|stroke)=\"([^\"]+)\""));
+        QStringList out;
+        for (auto it = paint.globalMatch(QString::fromUtf8(f.readAll())); it.hasNext();) {
+            const QString v = it.next().captured(1);
+            const QString colour = QColor(v).isValid() ? QColor(v).name() : v;
+            if (v != QLatin1String("none") && !out.contains(colour))
+                out << colour;
+        }
+        return out;
+    }
+    // What image://logos-icons/<key> draws at `width` × `height`.
+    Q_INVOKABLE QVariantMap iconImage(const QUrl& url, int width, int height) const
+    {
+        Logos::ThemeIcons::Provider provider;
+        QSize size;
+        const QImage image = provider.requestImage(url.path().mid(1), &size, QSize(width, height));
+        int shown = 0;
+        QColor colour;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor c = image.pixelColor(x, y);
+                if (c.alpha() == 255 && !colour.isValid())
+                    colour = c;
+                if (c.alpha() >= 64)
+                    ++shown;
+            }
+        return { { "ok", !image.isNull() }, { "width", image.width() }, { "height", image.height() },
+                 { "sourceWidth", size.width() }, { "sourceHeight", size.height() },
+                 { "shown", shown }, { "colour", colour } };
     }
     Q_INVOKABLE QVariantList componentDefaults() const { return Logos::ThemeStore::componentDefaults(); }
     Q_INVOKABLE QStringList componentTableProblems() const { return Logos::ThemeStore::componentTableProblems(); }

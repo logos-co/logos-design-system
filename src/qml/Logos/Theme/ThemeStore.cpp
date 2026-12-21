@@ -1,5 +1,6 @@
 #include "ThemeStore.h"
 #include "ThemeFiles.h"
+#include "ThemeIcons.h"
 #include "ThemePicture.h"
 
 #include <QColor>
@@ -19,6 +20,7 @@
 #include <QLinearGradient>
 #include <QRadialGradient>
 #include <QSettings>
+#include <QUrl>
 #include <QtMath>
 
 #include <algorithm>
@@ -610,6 +612,62 @@ QVariantMap readPictures(const QJsonObject& doc, bool strict, QStringList& error
         pictures.insert(it.key(), out);
     }
     return pictures;
+}
+
+// The icon pack (docs/themes.md, "Icons"): each SVG kept as plain shapes in
+// the colour of the icon it replaces, written again. Strict, a shared file:
+// an icon that can't be used, or draws nothing, is an error. Else it is
+// dropped with a warning; an installed file is read again as if shared by
+// hand, with no drawing.
+QVariantMap readIcons(const QJsonObject& doc, bool strict, QStringList& errors,
+                      QStringList& warnings)
+{
+    namespace Icons = Logos::ThemeIcons;
+    QVariantMap icons;
+    const auto refuse = [&](const QString& msg) {
+        if (strict)
+            errors << msg;
+        else
+            warnings << msg + QStringLiteral("; ignored");
+    };
+    const QJsonValue iv = doc.value("icons");
+    if (iv.isUndefined())
+        return icons;
+    if (!iv.isObject()) {
+        refuse(QStringLiteral("'icons' is not an object"));
+        return icons;
+    }
+    const QJsonObject iobj = iv.toObject();
+    for (auto it = iobj.begin(); it != iobj.end(); ++it) {
+        const QString at = QStringLiteral("icons.%1").arg(shownKey(it.key()));
+        if (Icons::fixedNames().contains(it.key())) {
+            warnings << QStringLiteral("'%1' can't be replaced; ignored").arg(at);
+            continue;
+        }
+        if (!Icons::names().contains(it.key())) {
+            warnings << QStringLiteral("unknown icon '%1' ignored").arg(at);
+            continue;
+        }
+        if (!it.value().isString()) {
+            refuse(QStringLiteral("'%1' must be an SVG as a string").arg(at));
+            continue;
+        }
+        QString problem;
+        QStringList ignored;
+        const QByteArray svg = Icons::sanitized(it.value().toString(), it.key(), &problem, &ignored);
+        if (svg.isEmpty()) {
+            refuse(QStringLiteral("'%1' %2").arg(at, problem));
+            continue;
+        }
+        if (strict && !Icons::drawsSomething(svg)) {
+            errors << QStringLiteral("'%1' draws nothing").arg(at);
+            continue;
+        }
+        if (!ignored.isEmpty())
+            warnings << QStringLiteral("'%1' isn't drawn with %2").arg(at, ignored.join(QStringLiteral(", ")));
+        icons.insert(it.key(), svg);
+    }
+    return icons;
 }
 
 QColor resolved(const QVariantMap& palette, const QString& token)
@@ -1633,7 +1691,7 @@ void warnUnknownKeys(const QJsonObject& doc, QStringList& warnings)
 {
     static const QSet<QString> known = {
         "$schema", "formatVersion", "id", "name", "author", "mode", "palette", "gradients",
-        "components", "pictures",
+        "components", "pictures", "icons",
     };
     static const QSet<QString> notApplied = { "spacing", "radius", "typography" };
     for (const QString& key : doc.keys()) {
@@ -1868,13 +1926,16 @@ void Logos::ThemeStore::settle(const QString& shownBefore)
     const QVariantMap paletteNow = palette(current());
     const QVariantMap gradientsNow = gradients(current());
     const QVariantMap componentsNow = components(current());
+    const QVariantMap iconsNow = icons(current());
     const bool paletteMoved = paletteNow != m_palette;
     const bool gradientsMoved = gradientsNow != m_gradients;
     const bool componentsMoved = componentsNow != m_components;
+    const bool iconsMoved = iconsNow != m_currentIcons;
     // All new before any signal, so a slot for one reads the others' new state.
     m_palette = paletteNow;
     m_gradients = gradientsNow;
     m_components = componentsNow;
+    m_currentIcons = iconsNow;
     if (current() != shownBefore) {
         // Another theme's picture isn't kept for views that no longer show it.
         ThemePicture::keepOnly(current());
@@ -1886,6 +1947,8 @@ void Logos::ThemeStore::settle(const QString& shownBefore)
         emit gradientsChanged();
     if (componentsMoved)
         emit componentsChanged();
+    if (iconsMoved)
+        emit iconsChanged();
 }
 
 QVariantMap Logos::ThemeStore::palette(const QString& id) const
@@ -2080,6 +2143,8 @@ void Logos::ThemeStore::rescan()
     QVariantList found;
     QHash<QString, QString> sources;
     QHash<QString, ThemePicture::Info> pictures;
+    QHash<QString, QByteArray> published;
+    QHash<QString, QVariantMap> icons;
     for (const QString& root : std::as_const(m_dirs)) {
         const QDir dir(root);
         if (!dir.exists())
@@ -2166,12 +2231,26 @@ void Logos::ThemeStore::rescan()
                 }
             }
             theme.insert("hasPicture", pictures.contains(id));
+            // Apps get each icon's URL, not its SVG.
+            const QVariantMap svgs = theme.take("icons").toMap();
+            QVariantMap urls;
+            for (auto it = svgs.cbegin(); it != svgs.cend(); ++it) {
+                const QByteArray svg = it.value().toByteArray();
+                const QString key = ThemeIcons::keyOf(svg);
+                published.insert(key, svg);
+                urls.insert(it.key(), QUrl(QStringLiteral("image://%1/%2")
+                                               .arg(QLatin1String(ThemeIcons::providerName), key)));
+            }
+            if (!urls.isEmpty())
+                icons.insert(id, urls);
             sources.insert(id, root);
             found << theme;
         }
     }
 
     ThemePicture::publish(pictures);
+    ThemeIcons::publish(published);
+    m_icons = icons;
     m_themes = found;
     m_sources = sources;
     // A preview ends with its theme, so it doesn't come back with it.
@@ -2370,6 +2449,7 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
     const QVariantMap gradients = readGradients(doc, strict, errors, warnings);
     const QVariantMap components = readComponents(doc, strict, errors, warnings);
     QVariantMap pictures = readPictures(doc, strict, errors, warnings);
+    const QVariantMap icons = readIcons(doc, strict, errors, warnings);
     // Dark's white would be unreadable on a light primary, or a light end of
     // its gradient.
     if (!palette.contains("primaryForeground")) {
@@ -2425,5 +2505,6 @@ QVariantMap Logos::ThemeStore::parseDocument(const QByteArray& data, Validation 
     theme.insert("gradients", gradients);
     theme.insert("components", components);
     theme.insert("pictures", pictures);
+    theme.insert("icons", icons);
     return result(theme);
 }
