@@ -652,15 +652,16 @@ Each is an SVG, inside the file as a string:
 
 - Every view that uses `LogosIcons` gets them: the host's, the design
   system's own controls, and apps'. The rest stay the design system's.
-- Any `LogosIcons` name may be replaced but `github`, `logosStorage` and
-  `localFile`, which say where a package comes from, and the artwork
-  (`onboardingBackdrop`). Those are ignored with a warning, and so is an
-  unknown name.
+- Any `LogosIcons` name may be replaced but the brand marks `github` and
+  `logosStorage`, and the artwork (`onboardingBackdrop`). Those are ignored
+  with a warning, and so is an unknown name.
+- `LogosIcons.unthemed.<name>` is the design system's own icon, whatever
+  the theme.
 - For app authors: a pack may draw any replaceable icon as any shape, even
   as words. Where an icon alone tells the user something that matters (a
   trust verdict, where a package comes from, a message's delivery, which
-  of two buttons confirms), draw it with your own asset or put words
-  beside it.
+  of two buttons confirms), use `LogosIcons.unthemed` or put words beside
+  it.
 - An icon is one colour: whatever it is painted with, it is drawn in the
   colour of the icon it replaces, so a view's tint or brightness does to it
   what it does to the default. `fill` and `stroke` may be `none`, a colour

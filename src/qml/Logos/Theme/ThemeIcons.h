@@ -28,7 +28,7 @@ constexpr int maxDrawnSide = 1024;
 
 // The LogosIcons names a pack may replace, in LogosIcons' order.
 QStringList names();
-// Names a pack may not replace: the download sources.
+// Names a pack may not replace: brand marks.
 QStringList fixedNames();
 // The colour `name`'s own icon draws in, which its replacement is painted
 // in, so whatever a view does to the icon (a tint, a brightness) does the

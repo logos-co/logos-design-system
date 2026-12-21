@@ -969,7 +969,7 @@ QStringList Logos::ThemeIcons::names()
 
 QStringList Logos::ThemeIcons::fixedNames()
 {
-    return { QStringLiteral("logosStorage"), QStringLiteral("github"), QStringLiteral("localFile") };
+    return { QStringLiteral("logosStorage"), QStringLiteral("github") };
 }
 
 QColor Logos::ThemeIcons::colourOf(const QString& name)

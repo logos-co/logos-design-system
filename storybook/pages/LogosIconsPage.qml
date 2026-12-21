@@ -99,8 +99,7 @@ Rectangle {
             Section {
                 title: "Download Sources"
                 items: [
-                    { name: "github", value: LogosIcons.github },
-                    { name: "localFile", value: LogosIcons.localFile }
+                    { name: "github", value: LogosIcons.github }
                 ]
             }
 

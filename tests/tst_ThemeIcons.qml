@@ -84,6 +84,15 @@ TestCase {
         }
         const expected = ThemeTestHelper.iconNames().concat(ThemeTestHelper.fixedIconNames())
         compare(shown.slice().sort(), expected.slice().sort())
+        // `unthemed` has each one a pack may replace, as it is without one.
+        const unthemed = []
+        for (const key in LogosIcons.unthemed) {
+            if (/^qrc:/.test(String(LogosIcons.unthemed[key])))
+                unthemed.push(key)
+        }
+        compare(unthemed.slice().sort(), ThemeTestHelper.iconNames().slice().sort())
+        for (const name of ThemeTestHelper.iconNames())
+            compare(String(LogosIcons.unthemed[name]), String(LogosIcons[name]), name)
         for (const name of ThemeTestHelper.iconNames()) {
             const paints = ThemeTestHelper.iconFilePaints(LogosIcons[name])
             compare(paints.length, 1, name + ": " + paints)
@@ -105,23 +114,23 @@ TestCase {
         verify(!ThemeTestHelper.iconSanitized(tick, "github").ok)
     }
 
-    function test_download_sources_are_not_replaced() {
-        const r = parsed({ github: tick, logosStorage: tick, localFile: tick, check: tick }, true)
+    function test_brand_marks_are_not_replaced() {
+        const r = parsed({ github: tick, logosStorage: tick, check: tick }, true)
         verify(r.ok, r.errors)
         verify(contains(r.warnings, "'icons.github' can't be replaced"), r.warnings)
         verify(contains(r.warnings, "'icons.logosStorage' can't be replaced"), r.warnings)
-        verify(contains(r.warnings, "'icons.localFile' can't be replaced"), r.warnings)
         compare(Object.keys(r.theme.icons), ["check"])
-        verify(!ThemeTestHelper.iconSanitized(tick, "localFile").ok)
     }
 
-    // The local-file mark looks like the install icon, but a pack's
-    // install can't reach it: drawn as GitHub, a file would look downloaded.
-    function test_local_file_keeps_its_arrow() {
-        verify(ThemeManager.install(shared({ install: tick })).ok)
+    // For an icon whose meaning a theme mustn't change, such as a trust
+    // verdict: the design system's own, under any pack.
+    function test_unthemed_ignores_the_pack() {
+        verify(ThemeManager.install(shared({ check: tick, install: tick })).ok)
         verify(ThemeManager.select("test.icons"))
+        verify(packUrl(LogosIcons.check))
         verify(packUrl(LogosIcons.install))
-        verify(/^qrc:.*install\.svg$/.test(String(LogosIcons.localFile)), LogosIcons.localFile)
+        verify(/^qrc:.*check\.svg$/.test(String(LogosIcons.unthemed.check)), LogosIcons.unthemed.check)
+        verify(/^qrc:.*install\.svg$/.test(String(LogosIcons.unthemed.install)), LogosIcons.unthemed.install)
     }
 
     // Shared within 64 KiB, but larger with its icons written again.
