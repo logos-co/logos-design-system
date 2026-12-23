@@ -4,6 +4,7 @@ import QtTest
 import Logos.Theme
 import Logos.Icons
 import Logos.Controls
+import LogosTests
 
 TestCase {
     id: root
@@ -31,6 +32,23 @@ TestCase {
         LogosStateView { height: 300; title: "No packages yet" }
     }
 
+    function cleanup() {
+        ThemeManager.select("dark")
+        ThemeTestHelper.clearInstalled()
+    }
+
+    // A theme whose icon pack replaces info and warning.
+    function installIcons() {
+        const square = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/></svg>'
+        const path = ThemeTestHelper.outside("icons.theme.json")
+        verify(ThemeTestHelper.writeFile(path, JSON.stringify({
+            formatVersion: 1, id: "test.icons", name: "Icons", author: "tests", mode: "dark",
+            icons: { info: square, warning: square }
+        })))
+        const res = ThemeManager.install(ThemeTestHelper.url(path))
+        verify(res.ok, res.errors)
+    }
+
     function create(component, properties) {
         const v = createTemporaryObject(component, root, properties)
         waitForRendering(v)
@@ -55,6 +73,43 @@ TestCase {
             compare(v.iconItem.source, data.icon)
             compare(v.iconItem.color, data.colour)
         }
+    }
+
+    function test_icon_shows_in_its_colour_data() {
+        const rows = []
+        for (const theme of ["dark", "test.light", "test.icons"]) {
+            rows.push({ tag: theme + ", empty", theme: theme, kind: LogosStateView.Empty })
+            rows.push({ tag: theme + ", error", theme: theme, kind: LogosStateView.Error })
+        }
+        return rows
+    }
+
+    // info and warning are near black, and so is what a theme's icon pack puts
+    // in their place: only brightened do they take the tint. CI's software
+    // renderer doesn't draw the tint, so there only the brightness is checked.
+    function test_icon_shows_in_its_colour(data) {
+        if (data.theme === "test.icons")
+            installIcons()
+        verify(ThemeManager.select(data.theme))
+        const v = create(plain, { width: 700, kind: data.kind })
+        const icon = v.iconItem
+        compare(icon.brightness, 1.0)
+        if (icon.GraphicsInfo.api === GraphicsInfo.Software)
+            return
+        tryCompare(icon.imageItem, "status", Image.Ready)
+        // The stem of the "i" and of the "!" cross the icon's centre.
+        const at = icon.mapToItem(root, icon.width / 2, icon.height / 2)
+        const drawn = grabImage(root).pixel(at.x, at.y)
+        for (const channel of ["r", "g", "b"])
+            fuzzyCompare(drawn[channel], icon.color[channel], 0.1, channel + " of " + drawn + ", not " + icon.color)
+    }
+
+    // An icon of the app's own is tinted as LogosIcon does it.
+    function test_other_icons_are_not_brightened() {
+        const v = create(plain, { width: 700, iconSource: LogosIcons.install })
+        compare(v.iconItem.brightness, 0)
+        v.iconSource = LogosIcons.warning
+        compare(v.iconItem.brightness, 1.0)
     }
 
     function test_desktop_keeps_a_readable_width_and_a_centred_row() {

@@ -73,6 +73,10 @@ Control {
                 visible: root.kind !== LogosStateView.Loading && root.iconSource.toString() !== ""
                 source: root.iconSource
                 color: root.kind === LogosStateView.Error ? Theme.palette.error : Theme.palette.textSecondary
+                // These two are drawn near black, which the tint alone leaves
+                // near black. A lighter icon isn't brightened: it would come
+                // out paler than the tint.
+                brightness: [LogosIcons.info, LogosIcons.warning].some(dark => dark.toString() === source.toString()) ? 1.0 : 0
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: Theme.controls.stateView.iconSize
                 Layout.preferredHeight: Theme.controls.stateView.iconSize
