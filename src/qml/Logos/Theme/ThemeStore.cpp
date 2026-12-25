@@ -1715,6 +1715,13 @@ bool choiceFileUsable(const QString& path)
     return fileOk && lockOk;
 }
 
+// Light and High contrast ship inside the library, beside Dark (QML's own).
+// Added before any host directory, so a file there with the same id can't
+// replace one.
+const QString kBuiltinDir = QStringLiteral(":/qt/qml/Logos/Theme/builtin");
+// The order they are listed in, not by folder name; one missing here comes last.
+const QStringList kBuiltinOrder = { QStringLiteral("logos.light"), QStringLiteral("logos.high-contrast") };
+
 const QString kChoiceKey = QStringLiteral("theme");
 const QString kDensityKey = QStringLiteral("density");
 
@@ -1916,9 +1923,11 @@ Logos::ThemeStore* Logos::ThemeStore::instance()
 }
 
 Logos::ThemeStore::ThemeStore()
-    : m_saved(QStringLiteral("dark"))
+    : m_dirs{ kBuiltinDir }
+    , m_saved(QStringLiteral("dark"))
     , m_palette(darkPalette())
 {
+    rescan();
 }
 
 void Logos::ThemeStore::settle(const QString& shownBefore)
@@ -2149,8 +2158,17 @@ void Logos::ThemeStore::rescan()
         const QDir dir(root);
         if (!dir.exists())
             continue;
-        const auto entries = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-        for (const QFileInfo& sub : entries) {
+        auto entries = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        if (root == kBuiltinDir) {
+            const auto place = [](const QFileInfo& f) {
+                const qsizetype i = kBuiltinOrder.indexOf(f.fileName());
+                return i < 0 ? kBuiltinOrder.size() : i;
+            };
+            std::stable_sort(entries.begin(), entries.end(), [&](const QFileInfo& a, const QFileInfo& b) {
+                return place(a) < place(b);
+            });
+        }
+        for (const QFileInfo& sub : std::as_const(entries)) {
             const QFileInfo doc(sub.absoluteFilePath() + QStringLiteral("/theme.json"));
             // No links: a theme may only read the file inside its own folder.
             if (Logos::ThemeFiles::isLink(sub) || Logos::ThemeFiles::isLink(doc) || !doc.isFile())
@@ -2244,6 +2262,7 @@ void Logos::ThemeStore::rescan()
             if (!urls.isEmpty())
                 icons.insert(id, urls);
             sources.insert(id, root);
+            theme.insert("builtin", root == kBuiltinDir);
             found << theme;
         }
     }
