@@ -42,5 +42,14 @@
     "hover": "#333333",
     "disabled": "#A8A8A8",
     "focus": "#FEBC2E"
+  },
+  "components": {
+    "iconButton": {
+      "paginator": {
+        "backgroundCurrent": "text",
+        "borderActive": "#E0501A",
+        "textCurrent": "background"
+      }
+    }
   }
 }

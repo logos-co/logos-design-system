@@ -160,7 +160,8 @@ LogosSurface {
 
 A theme may restyle a kind of control with `components`: its corners, its
 outline and its colours. Sizes stay with density, and layout and behaviour
-with the design system. The built-in themes set none.
+with the design system. Of the built-in themes, Light and High contrast set
+only some of the paginator's colours.
 
 ```json
 "components": {

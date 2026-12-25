@@ -390,6 +390,40 @@ TestCase {
             verify(contrast(p[borders[j]], p.surfaceRecessed) >= 3, borders[j])
     }
 
+    // The paginator as it draws itself: the current page's number and the
+    // others' read, the current cell stands apart from the others, and the
+    // focus ring shows beside all it can be next to, on the current page's
+    // cell too.
+    function test_builtin_themes_paginator_data() {
+        return [
+            { tag: "light", id: "logos.light", min: 4.5 },
+            { tag: "high-contrast", id: "logos.high-contrast", min: 7 },
+        ]
+    }
+
+    function test_builtin_themes_paginator(data) {
+        verify(ThemeManager.select(data.id))
+        var c = Theme.controls.iconButton.paginator
+        var page = Theme.palette.background, surface = Theme.palette.surface
+        var pairs = [
+            ["current number", c.textCurrent, c.backgroundCurrent, data.min],
+            ["number", c.text, c.background, 4.5],
+            ["number, pressed", c.text, c.backgroundPressed, 4.5],
+            ["number on the page", c.text, page, 4.5],
+            ["current cell beside the others", c.backgroundCurrent, c.background, 3],
+            ["ring on the current cell", c.borderActive, c.backgroundCurrent, 3],
+            ["ring on a cell", c.borderActive, c.background, 3],
+            ["ring on the page", c.borderActive, page, 3],
+            ["ring on a surface", c.borderActive, surface, 3],
+        ]
+        // Measured before switching back: the colours follow the theme.
+        var ratios = pairs.map(function(p) { return contrast(composite(p[1], p[2]), p[2]) })
+        ThemeManager.select("dark")
+        for (var i = 0; i < pairs.length; ++i)
+            verify(ratios[i] >= pairs[i][3], pairs[i][0] + ": " + ratios[i].toFixed(2) + ":1, under "
+                   + pairs[i][3] + ":1")
+    }
+
     // `c` drawn over `ground`, for translucent colours.
     function composite(c, ground) {
         return { r: c.r * c.a + ground.r * (1 - c.a), g: c.g * c.a + ground.g * (1 - c.a),

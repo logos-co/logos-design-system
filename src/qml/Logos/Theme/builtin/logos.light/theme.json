@@ -66,5 +66,15 @@
     "overlayLight": "#FFFFFF99",
     "overlayOrange": "#C0430E24",
     "scrim": "#00000066"
+  },
+  "components": {
+    "iconButton": {
+      "paginator": {
+        "backgroundCurrent": "text",
+        "borderActive": "focus",
+        "text": "textSubtle",
+        "textCurrent": "background"
+      }
+    }
   }
 }
