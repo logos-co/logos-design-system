@@ -44,6 +44,8 @@ qt_add_qml_module(logos_theme_qml
         fonts/PublicSans-Bold.ttf
         fonts/PublicSans-Medium.ttf
         fonts/PublicSans-Regular.ttf
+        builtin/logos.light/theme.json
+        builtin/logos.high-contrast/theme.json
 )
 
 # ThemeStore parses theme.json with QJsonDocument and hands QColor values

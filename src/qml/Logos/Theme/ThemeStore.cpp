@@ -1715,6 +1715,11 @@ bool choiceFileUsable(const QString& path)
     return fileOk && lockOk;
 }
 
+// Light and High contrast ship inside the library, beside Dark (QML's own).
+// Added before any host directory, so a file there with the same id can't
+// replace one.
+const QString kBuiltinDir = QStringLiteral(":/qt/qml/Logos/Theme/builtin");
+
 const QString kChoiceKey = QStringLiteral("theme");
 const QString kDensityKey = QStringLiteral("density");
 
@@ -1916,9 +1921,11 @@ Logos::ThemeStore* Logos::ThemeStore::instance()
 }
 
 Logos::ThemeStore::ThemeStore()
-    : m_saved(QStringLiteral("dark"))
+    : m_dirs{ kBuiltinDir }
+    , m_saved(QStringLiteral("dark"))
     , m_palette(darkPalette())
 {
+    rescan();
 }
 
 void Logos::ThemeStore::settle(const QString& shownBefore)
@@ -2244,6 +2251,7 @@ void Logos::ThemeStore::rescan()
             if (!urls.isEmpty())
                 icons.insert(id, urls);
             sources.insert(id, root);
+            theme.insert("builtin", root == kBuiltinDir);
             found << theme;
         }
     }
