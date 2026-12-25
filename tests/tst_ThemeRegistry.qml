@@ -317,10 +317,9 @@ TestCase {
         compare(Theme.themeInfo["logos.high-contrast"].builtin, true)
         compare(Theme.themeInfo["test.partial"].builtin, false)
         var names = Theme.themeNames
-        compare(names[0], "dark")
-        for (var i = 0; i < builtinIds.length; ++i)
-            verify(names.indexOf(builtinIds[i]) > 0
-                   && names.indexOf(builtinIds[i]) < names.indexOf("test.partial"), builtinIds[i])
+        // In this order, not their folders' (high-contrast before light).
+        compare(names.slice(0, 3), ["dark"].concat(builtinIds))
+        verify(names.indexOf("test.partial") > 2)
     }
 
     // Loading is lenient: a typo in a shipped file would drop that colour
@@ -375,6 +374,20 @@ TestCase {
         verify(ThemeManager.select("logos.light"))
         verify(!Theme.isDark)
         ThemeManager.select("dark")
+    }
+
+    // Recessed is the darkest of the three surfaces, as in Dark; what the
+    // segmented control and the paginator draw on it still reads.
+    function test_high_contrast_recessed_surface() {
+        var p = ThemeRegistry.paletteOf("logos.high-contrast")
+        verify(p.surfaceRecessed.hslLightness < p.surface.hslLightness)
+        verify(p.surfaceRecessed.hslLightness < p.surfaceRaised.hslLightness)
+        var text = ["text", "textSubtle", "textMuted"]
+        for (var i = 0; i < text.length; ++i)
+            verify(contrast(p[text[i]], p.surfaceRecessed) >= 7, text[i])
+        var borders = ["border", "borderStrong", "focus"]
+        for (var j = 0; j < borders.length; ++j)
+            verify(contrast(p[borders[j]], p.surfaceRecessed) >= 3, borders[j])
     }
 
     // `c` drawn over `ground`, for translucent colours.

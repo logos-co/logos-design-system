@@ -13,6 +13,7 @@
     "surface": "#1A1A1A",
     "surfaceRaised": "#111111",
     "surfaceInteractiveHover": "#2E2E2E",
+    "surfaceRecessed": "#0A0A0A",
     "surfaceContrast": "#3A3A3A",
     "textSecondary": "#EDEDED",
     "textSubtle": "#E0E0E0",
