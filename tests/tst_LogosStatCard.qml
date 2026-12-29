@@ -411,6 +411,7 @@ TestCase {
         tryCompare(card.severityIconItem, "source", Qt.url(""))
         card.severity = LogosStatCard.Warning
         verify(card.severityIconItem.source.toString().length > 0)
+        compare(card.severityIconItem.brightness, 0)
     }
 
     function test_border_is_opt_in() {

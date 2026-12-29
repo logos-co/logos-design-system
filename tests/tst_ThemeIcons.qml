@@ -169,7 +169,9 @@ TestCase {
         compare(r.ignored, [])
         verify(r.draws)
         // In the colour of the icon it replaces, however it was painted.
-        verify(kept(tick, "warning").svg.indexOf('stroke="#0d1625"') >= 0)
+        verify(kept(tick, "warning").svg.indexOf('stroke="#ffffff"') >= 0)
+        verify(kept(tick, "info").svg.indexOf('stroke="#ffffff"') >= 0)
+        verify(kept(tick, "back").svg.indexOf('stroke="#5c5c5c"') >= 0)
         verify(kept(svg('<path d="M0 0h24v24z" fill="red"/>'), "list").svg.indexOf('fill="#727272"') >= 0)
     }
 
