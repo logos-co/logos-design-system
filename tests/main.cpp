@@ -117,6 +117,12 @@ public:
         }
         Logos::ThemeStore::instance()->rescan();
     }
+    // A built-in theme's file as it ships, to parse it strictly.
+    Q_INVOKABLE QString builtinDocument(const QString& id) const
+    {
+        QFile f(QStringLiteral(":/qt/qml/Logos/Theme/builtin/%1/theme.json").arg(id));
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    }
     // Every name in the install folder, hidden ones too, but the saved choice.
     Q_INVOKABLE QStringList installedEntries() const
     {

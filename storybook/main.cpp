@@ -144,7 +144,7 @@ int main(int argc, char* argv[])
     // The storybook is the host here: it shows the theme's picture behind pages.
     Logos::ThemeManager::addPictureProvider(&engine);
     // Examples with gradients and with component styles; the built-in themes
-    // have neither.
+    // have no gradients, and style only the paginator.
     Logos::ThemeStore::instance()->addDirectory(QStringLiteral(":/themes"));
 
     const QUrl url("qrc:/main.qml");

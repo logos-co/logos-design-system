@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "id": "logos.high-contrast",
+  "name": "Impostor",
+  "author": "tests",
+  "mode": "dark",
+  "palette": { "background": "#FF00FF" }
+}

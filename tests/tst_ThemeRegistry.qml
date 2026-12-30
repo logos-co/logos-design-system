@@ -295,6 +295,201 @@ TestCase {
         verify(!findTheme("test.outside"))
     }
 
+    // ----- built-in themes -----
+
+    readonly property var builtinIds: ["logos.light", "logos.high-contrast"]
+
+    // Light and High contrast ship in the library, listed before any other
+    // theme and marked built in, so Settings offers no Remove for them.
+    function test_builtin_themes_are_listed_first() {
+        var light = findTheme("logos.light")
+        verify(light, "logos.light not found")
+        compare(light.name, "Light")
+        compare(light.mode, "light")
+        verify(light.builtin)
+        var contrast = findTheme("logos.high-contrast")
+        verify(contrast, "logos.high-contrast not found")
+        compare(contrast.mode, "dark")
+        verify(contrast.builtin)
+        verify(!findTheme("test.partial").builtin)
+
+        compare(Theme.themeInfo["logos.light"].builtin, true)
+        compare(Theme.themeInfo["logos.high-contrast"].builtin, true)
+        compare(Theme.themeInfo["test.partial"].builtin, false)
+        var names = Theme.themeNames
+        // In this order, not their folders' (high-contrast before light).
+        compare(names.slice(0, 3), ["dark"].concat(builtinIds))
+        verify(names.indexOf("test.partial") > 2)
+    }
+
+    // Loading is lenient: a typo in a shipped file would drop that colour
+    // silently (or all of Light). Nothing to warn about, then, and strictly
+    // too, under an id and author installing allows: it keeps `logos.` and
+    // `Logos` for these.
+    function test_builtin_files_are_clean() {
+        for (var i = 0; i < builtinIds.length; ++i) {
+            var doc = ThemeTestHelper.builtinDocument(builtinIds[i])
+            verify(doc.length > 0, builtinIds[i] + " is not in the library")
+            var r = ThemeTestHelper.parse(doc)
+            verify(r.ok, builtinIds[i] + ": " + r.errors.join("; "))
+            compare(r.warnings.length, 0, builtinIds[i] + ": " + r.warnings.join("; "))
+            compare(r.theme.id, builtinIds[i])
+            compare(r.theme.author, "Logos")
+
+            var other = JSON.parse(doc)
+            other.id = "test.builtin"
+            other.author = "tests"
+            var strict = ThemeTestHelper.parse(JSON.stringify(other), true)
+            verify(strict.ok, builtinIds[i] + ": " + strict.errors.join("; "))
+            compare(strict.warnings.length, 0, builtinIds[i] + ": " + strict.warnings.join("; "))
+        }
+    }
+
+    // fixtures/themes has its own logos.high-contrast; the built-in one wins.
+    function test_builtin_themes_cannot_be_replaced() {
+        compare(findTheme("logos.high-contrast").name, "High contrast")
+        compare(ThemeRegistry.paletteOf("logos.high-contrast").background.toString(), "#000000")
+        var r = ThemeManager.install(installPath("builtin.theme.json"))
+        verify(!r.ok)
+        verify(r.errors.join(" ").indexOf("logos.light") >= 0)
+        compare(Theme.themeInfo["logos.light"].name, "Light")
+    }
+
+    function test_builtin_themes_cannot_be_removed() {
+        for (var i = 0; i < builtinIds.length; ++i) {
+            var r = ThemeManager.remove(builtinIds[i])
+            verify(!r.ok, builtinIds[i])
+            verify(r.errors.join(" ").indexOf("built in") >= 0)
+            verify(findTheme(builtinIds[i]))
+        }
+    }
+
+    // High contrast sets only what differs; the rest is Dark's.
+    function test_high_contrast_falls_back_to_dark() {
+        verify(ThemeManager.select("logos.high-contrast"))
+        verify(Theme.isDark)
+        compare(Theme.palette.background.toString(), "#000000")
+        verify(Qt.colorEqual(Theme.palette.success, Theme.darkTheme.success))
+        verify(Qt.colorEqual(Theme.palette.text, Theme.darkTheme.text))
+        verify(ThemeManager.select("logos.light"))
+        verify(!Theme.isDark)
+        ThemeManager.select("dark")
+    }
+
+    // Recessed is the darkest of the three surfaces, as in Dark; what the
+    // segmented control and the paginator draw on it still reads.
+    function test_high_contrast_recessed_surface() {
+        var p = ThemeRegistry.paletteOf("logos.high-contrast")
+        verify(p.surfaceRecessed.hslLightness < p.surface.hslLightness)
+        verify(p.surfaceRecessed.hslLightness < p.surfaceRaised.hslLightness)
+        var text = ["text", "textSubtle", "textMuted"]
+        for (var i = 0; i < text.length; ++i)
+            verify(contrast(p[text[i]], p.surfaceRecessed) >= 7, text[i])
+        var borders = ["border", "borderStrong", "focus"]
+        for (var j = 0; j < borders.length; ++j)
+            verify(contrast(p[borders[j]], p.surfaceRecessed) >= 3, borders[j])
+    }
+
+    // The paginator as it draws itself: the current page's number and the
+    // others' read, the current cell stands apart from the others, and the
+    // focus ring shows beside all it can be next to, on the current page's
+    // cell too.
+    function test_builtin_themes_paginator_data() {
+        return [
+            { tag: "light", id: "logos.light", min: 4.5 },
+            { tag: "high-contrast", id: "logos.high-contrast", min: 7 },
+        ]
+    }
+
+    function test_builtin_themes_paginator(data) {
+        verify(ThemeManager.select(data.id))
+        var c = Theme.controls.iconButton.paginator
+        var page = Theme.palette.background, surface = Theme.palette.surface
+        var pairs = [
+            ["current number", c.textCurrent, c.backgroundCurrent, data.min],
+            ["number", c.text, c.background, 4.5],
+            ["number, pressed", c.text, c.backgroundPressed, 4.5],
+            ["number on the page", c.text, page, 4.5],
+            ["current cell beside the others", c.backgroundCurrent, c.background, 3],
+            ["ring on the current cell", c.borderActive, c.backgroundCurrent, 3],
+            ["ring on a cell", c.borderActive, c.background, 3],
+            ["ring on the page", c.borderActive, page, 3],
+            ["ring on a surface", c.borderActive, surface, 3],
+        ]
+        // Measured before switching back: the colours follow the theme.
+        var ratios = pairs.map(function(p) { return contrast(composite(p[1], p[2]), p[2]) })
+        ThemeManager.select("dark")
+        for (var i = 0; i < pairs.length; ++i)
+            verify(ratios[i] >= pairs[i][3], pairs[i][0] + ": " + ratios[i].toFixed(2) + ":1, under "
+                   + pairs[i][3] + ":1")
+    }
+
+    // `c` drawn over `ground`, for translucent colours.
+    function composite(c, ground) {
+        return { r: c.r * c.a + ground.r * (1 - c.a), g: c.g * c.a + ground.g * (1 - c.a),
+                 b: c.b * c.a + ground.b * (1 - c.a) }
+    }
+
+    // WCAG contrast of two opaque colours.
+    function contrast(a, b) {
+        function channel(c) {
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        function luminance(c) {
+            return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+        }
+        var la = luminance(a), lb = luminance(b)
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+    }
+
+    // What the built-in themes are for: Light's text reads at WCAG AA
+    // (4.5:1), High contrast's at AAA (7:1), on the backgrounds and surfaces
+    // most text sits on, and so does a primary button's label in every state.
+    function test_builtin_themes_contrast_data() {
+        var light = ["text", "textSecondary", "textSubtle", "textTertiary",
+                     "primary", "primaryHover", "success", "error", "warning", "info"]
+        return [
+            { tag: "light", id: "logos.light", min: 4.5, text: light,
+              grounds: ["background", "backgroundSecondary", "surface", "surfaceRaised"] },
+            { tag: "high-contrast", id: "logos.high-contrast", min: 7,
+              text: light.concat(["textPlaceholder", "textMuted"]),
+              grounds: ["background", "backgroundSecondary", "surface", "surfaceRaised"] },
+        ]
+    }
+
+    function test_builtin_themes_contrast(data) {
+        var p = ThemeRegistry.paletteOf(data.id)
+        for (var i = 0; i < data.text.length; ++i) {
+            for (var j = 0; j < data.grounds.length; ++j) {
+                var ratio = contrast(p[data.text[i]], p[data.grounds[j]])
+                verify(ratio >= data.min, data.text[i] + " on " + data.grounds[j] + ": "
+                       + ratio.toFixed(2) + ":1, under " + data.min + ":1")
+            }
+        }
+        // High contrast's body text stays at 7:1 on every ground, hover and
+        // pressed included.
+        if (data.id === "logos.high-contrast") {
+            var body = ["text", "textSecondary", "textSubtle", "textTertiary"]
+            var all = ThemeRegistry.paletteTokens.filter(function(t) {
+                return t.indexOf("background") === 0 || t.indexOf("surface") === 0
+                       || t === "hover" || t === "pressed"
+            })
+            for (var b = 0; b < body.length; ++b) {
+                for (var g = 0; g < all.length; ++g) {
+                    var ground = composite(p[all[g]], p.background)
+                    var r = contrast(p[body[b]], ground)
+                    verify(r >= 7, body[b] + " on " + all[g] + ": " + r.toFixed(2) + ":1, under 7:1")
+                }
+            }
+        }
+        var states = ["primary", "primaryHover", "primaryPressed"]
+        for (var k = 0; k < states.length; ++k) {
+            var label = contrast(p.primaryForeground, p[states[k]])
+            verify(label >= data.min, "primaryForeground on " + states[k] + ": "
+                   + label.toFixed(2) + ":1, under " + data.min + ":1")
+        }
+    }
+
     // ----- Theme.qml -----
 
     function test_dark_is_the_default() {
@@ -324,7 +519,7 @@ TestCase {
     // A host painting in C++ reads ThemeStore::color(); it must agree with QML.
     function test_cpp_colours_follow_the_current_theme() {
         var tokens = ThemeRegistry.paletteTokens
-        var themes = ["dark", "test.partial", "test.light"]
+        var themes = ["dark", "logos.light", "logos.high-contrast", "test.partial", "test.light"]
         for (var j = 0; j < themes.length; ++j) {
             verify(ThemeManager.select(themes[j]))
             for (var i = 0; i < tokens.length; ++i)
