@@ -76,7 +76,6 @@ LogosDialog {
                 id: warningIcon
                 source: root.iconSource
                 color: root.accentColor
-                brightness: 1.0
                 Layout.preferredWidth: Theme.controls.warningDialog.iconSize
                 Layout.preferredHeight: Theme.controls.warningDialog.iconSize
                 Layout.alignment: Qt.AlignVCenter

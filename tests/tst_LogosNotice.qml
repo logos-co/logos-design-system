@@ -109,12 +109,14 @@ TestCase {
         verify(notice.backgroundItem.border.color.a < 1.0)
     }
 
-    // The severity icons are near-black silhouettes (#0d1625); MultiEffect
-    // colorization leaves those near-black unless brightness normalises them
-    // first, so the tint silently does nothing. Asserting the colour property
-    // alone passes while the icon renders black on screen.
-    function test_icon_brightness_normalised_for_tinting() {
-        compare(notice.iconItem.brightness, 1.0)
+    // All severity icons (check, warning, info) are white silhouettes, so
+    // MultiEffect colorization tints them cleanly at default brightness.
+    function test_severity_icons_tint_without_brightness_compensation() {
+        compare(notice.iconItem.brightness, 0)
+        for (const sev of [LogosNotice.Info, LogosNotice.Success, LogosNotice.Warning, LogosNotice.Error]) {
+            notice.severity = sev
+            compare(ThemeTestHelper.iconFilePaints(notice.iconItem.source), ["#ffffff"])
+        }
     }
 
     function test_title_is_neutral_not_severity_coloured() {

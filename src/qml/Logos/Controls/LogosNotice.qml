@@ -152,7 +152,6 @@ Control {
                 height: Theme.controls.notice.iconSize
                 source: d.iconSource
                 color: d.accent
-                brightness: 1.0
             }
         }
 

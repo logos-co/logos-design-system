@@ -104,8 +104,8 @@ TestCase {
         compare(dlg.iconSource.toString(), LogosIcons.warning.toString())
     }
 
-    function test_icon_brightness_is_one() {
-        compare(dlg.warningIconItem.brightness, 1.0)
+    function test_icon_uses_default_brightness() {
+        compare(dlg.warningIconItem.brightness, 0)
     }
 
     // ── message (inherited from LogosDialog) ──────────────────────────────
