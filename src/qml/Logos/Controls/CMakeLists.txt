@@ -12,6 +12,8 @@
 # Used by the controls themselves; not part of the module's API.
 set_source_files_properties(LongPressToolTips.qml PROPERTIES QT_QML_INTERNAL_TYPE TRUE)
 set_source_files_properties(CardShadow.qml PROPERTIES QT_QML_INTERNAL_TYPE TRUE)
+set_source_files_properties(BrowserTabRow.qml PROPERTIES QT_QML_INTERNAL_TYPE TRUE)
+set_source_files_properties(TabScrollArrow.qml PROPERTIES QT_QML_INTERNAL_TYPE TRUE)
 # LogosQrCode's encoder, imported by relative path; not a type of the module.
 set_source_files_properties(qrcodegen.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
 
@@ -41,6 +43,8 @@ qt_add_qml_module(logos_controls_qml
         LogosTextField.qml
         LogosTabButton.qml
         LogosTabBar.qml
+        LogosBrowserTab.qml
+        LogosBrowserTabBar.qml
         LogosCheckbox.qml
         LogosSearchBar.qml
         LogosComboBox.qml
@@ -75,6 +79,8 @@ qt_add_qml_module(logos_controls_qml
         LogosToolTip.qml
         LongPressToolTips.qml
         CardShadow.qml
+        BrowserTabRow.qml
+        TabScrollArrow.qml
         LogosItemDelegate.qml
         LogosDrawer.qml
         LogosStackView.qml

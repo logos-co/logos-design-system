@@ -232,6 +232,18 @@
    "track": "#CE3FA6",
    "borderFocus": "#D54CC3"
   },
+  "browserTab": {
+   "background": "#0E2B33",
+   "backgroundHover": "#123A44",
+   "backgroundCurrent": "#174A57",
+   "border": "#1C5A69",
+   "borderFocus": "#216A7C",
+   "indicator": "#8FE3A1",
+   "indicatorHeight": 4,
+   "text": "#B9E4EF",
+   "textHover": "#C9EDF6",
+   "textCurrent": "#D9F6FD"
+  },
   "table": {
    "headerBackground": "#DC59E0",
    "headerText": "#E366FD",

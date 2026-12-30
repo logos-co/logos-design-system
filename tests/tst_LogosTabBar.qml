@@ -276,6 +276,16 @@ TestCase {
         tryVerify(() => arrows.rightItem.visible, 1000, "› again after scrolling back")
     }
 
+    function test_a_mirrored_bar_keeps_each_arrow_at_its_own_end() {
+        const b = createTemporaryObject(crowdedTabs, root)
+        b.LayoutMirroring.enabled = true
+        b.LayoutMirroring.childrenInherit = true
+        waitForRendering(b)
+        const arrows = b.scrollArrowsItem
+        compare(arrows.leftItem.x, 0)
+        compare(arrows.rightItem.x + arrows.rightItem.width, b.width)
+    }
+
     // A bar whose tabs fit has nothing out of view, so no arrows.
     function test_a_bar_that_fits_shows_no_arrows() {
         const b = createTemporaryObject(crowdedTabs, root)

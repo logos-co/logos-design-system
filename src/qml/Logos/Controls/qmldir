@@ -13,6 +13,8 @@ LogosLink 1.0 LogosLink.qml
 LogosTextField 1.0 LogosTextField.qml
 LogosTabButton 1.0 LogosTabButton.qml
 LogosTabBar 1.0 LogosTabBar.qml
+LogosBrowserTab 1.0 LogosBrowserTab.qml
+LogosBrowserTabBar 1.0 LogosBrowserTabBar.qml
 LogosCheckbox 1.0 LogosCheckbox.qml
 LogosSearchBar 1.0 LogosSearchBar.qml
 LogosComboBox 1.0 LogosComboBox.qml
@@ -61,3 +63,5 @@ LogosAccountItem 1.0 LogosAccountItem.qml
 LogosSurface 1.0 LogosSurface.qml
 internal LongPressToolTips LongPressToolTips.qml
 internal CardShadow CardShadow.qml
+internal BrowserTabRow BrowserTabRow.qml
+internal TabScrollArrow TabScrollArrow.qml

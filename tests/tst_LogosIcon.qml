@@ -8,6 +8,7 @@ TestCase {
     name: "LogosIcon"
     width: 200
     height: 200
+    visible: true
     when: windowShown
 
     LogosIcon {
@@ -22,6 +23,7 @@ TestCase {
         icon.source = "qrc:/test-icon.png"
         icon.color = "#ff8800"
         icon.brightness = 0
+        icon.contrast = 0
         icon.width = 24
         icon.height = 24
     }
@@ -58,6 +60,33 @@ TestCase {
             tc, "defaultsBrightness")
         compare(defaults.brightness, 0)
         defaults.destroy()
+    }
+
+    function test_contrast_propagates_to_multieffect() {
+        icon.contrast = -1
+        tryCompare(icon.effectItem, "contrast", -1)
+    }
+
+    function test_default_contrast_is_zero() {
+        var defaults = Qt.createQmlObject(
+            'import Logos.Controls; LogosIcon { source: "qrc:/test-icon.png" }',
+            tc, "defaultsContrast")
+        compare(defaults.contrast, 0)
+        compare(defaults.effectItem.contrast, 0)
+        defaults.destroy()
+    }
+
+    // The file is red. CI's software renderer doesn't draw the tint.
+    function test_contrast_and_brightness_show_any_file_in_its_tint() {
+        icon.color = "#336699"
+        icon.contrast = -1
+        icon.brightness = 0.5
+        if (icon.GraphicsInfo.api === GraphicsInfo.Software)
+            skip("needs a GPU renderer")
+        tryCompare(icon.imageItem, "status", Image.Ready)
+        const drawn = grabImage(tc).pixel(tc.width / 2, tc.height / 2)
+        for (const channel of ["r", "g", "b"])
+            fuzzyCompare(drawn[channel], icon.color[channel], 0.01, channel + " of " + drawn)
     }
 
     function test_default_implicit_size_is_20() {

@@ -10,6 +10,7 @@
 #include <QImage>
 #include <QImageReader>
 #include <QImageWriter>
+#include <QKeyEvent>
 #include <QLinearGradient>
 #include <QLoggingCategory>
 #include <QRadialGradient>
@@ -60,6 +61,30 @@ public:
     Q_INVOKABLE bool exists(const QUrl& url) const
     {
         return url.scheme() == QLatin1String("qrc") && QFile::exists(QLatin1Char(':') + url.path());
+    }
+};
+
+// A key held down, which QtTest's keyPress can't do: every repeat is a release
+// and a press of its own, as X11 and Wayland send it.
+class HeldKey : public QObject
+{
+    Q_OBJECT
+public:
+    Q_INVOKABLE void hold(QObject* window, int key, int repeats) const
+    {
+        send(window, QEvent::KeyPress, key, false);
+        for (int i = 0; i < repeats; ++i) {
+            send(window, QEvent::KeyRelease, key, true);
+            send(window, QEvent::KeyPress, key, true);
+        }
+        send(window, QEvent::KeyRelease, key, false);
+    }
+
+private:
+    static void send(QObject* window, QEvent::Type type, int key, bool repeat)
+    {
+        QKeyEvent event(type, key, Qt::NoModifier, QString(), repeat);
+        QCoreApplication::sendEvent(window, &event);
     }
 };
 
@@ -836,6 +861,8 @@ int main(int argc, char* argv[])
     qmlRegisterSingletonInstance("LogosTests", 1, 0, "ThemeTestHelper", &themeTestHelper);
     static Resources resources;
     qmlRegisterSingletonInstance("LogosTests", 1, 0, "Resources", &resources);
+    static HeldKey heldKey;
+    qmlRegisterSingletonInstance("LogosTests", 1, 0, "HeldKey", &heldKey);
 
     const QByteArray sourceDirBytes = sourceDir.toUtf8();
     const char* sourceDirPtr = sourceDirBytes.isEmpty()

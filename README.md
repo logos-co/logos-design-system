@@ -31,7 +31,7 @@ Components are split into two groups. **Designed** controls have their final sty
 
 **Designed**: `LogosButton`, `LogosCheckbox`, `LogosComboBox`, `LogosIconButton`, `LogosPaginator`, `LogosSearchBar`, `LogosTabBar`, `LogosTabButton`, `LogosTable` + `LogosTableColumn`, `LogosText`, `LogosTextField`.
 
-**Placeholder**: `LogosAccountItem`, `LogosButtonRow`, `LogosDialog`, `LogosFrame`, `LogosGroupBox`, `LogosListRow`, `LogosMenu` + `LogosMenuItem`, `LogosProgressBar`, `LogosQrCode`, `LogosRadioButton`, `LogosScrollBar`, `LogosSearchToggle`, `LogosSegmentedControl`, `LogosSlider`, `LogosSpinBox`, `LogosSpinner`, `LogosStateView`, `LogosSwitch`, `LogosTextArea`, `LogosToolBar` + `LogosToolButton`.
+**Placeholder**: `LogosAccountItem`, `LogosBrowserTabBar` + `LogosBrowserTab`, `LogosButtonRow`, `LogosDialog`, `LogosFrame`, `LogosGroupBox`, `LogosListRow`, `LogosMenu` + `LogosMenuItem`, `LogosProgressBar`, `LogosQrCode`, `LogosRadioButton`, `LogosScrollBar`, `LogosSearchToggle`, `LogosSegmentedControl`, `LogosSlider`, `LogosSpinBox`, `LogosSpinner`, `LogosStateView`, `LogosSwitch`, `LogosTextArea`, `LogosToolBar` + `LogosToolButton`.
 
 `LogosSurface` is the rectangle the others paint a theme's gradients with; a view paints its page with one to take the theme's background gradient. See [docs/themes.md](docs/themes.md#gradients).
 

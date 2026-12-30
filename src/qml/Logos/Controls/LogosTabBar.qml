@@ -269,61 +269,21 @@ TabBar {
         readonly property alias leftItem: leftArrow
         readonly property alias rightItem: rightArrow
 
-        component Arrow: LogosIconButton {
-            id: arrow
-            // The end of the bar it sits at: true for the right one.
-            property bool atEnd: false
-            // How far in from its end of the bar it and its fade reach.
-            readonly property real cover: width + Theme.spacing.large
-
-            anchors.verticalCenter: parent.verticalCenter
-            flat: true
-            size: Math.min(Theme.controls.iconButton.size, root.height)
-            // The tab bar already moves between tabs from the keyboard.
-            focusPolicy: Qt.NoFocus
-            activeFocusOnTab: false
-
-            // Fades the tabs it covers into the bar's edge, so it reads as
-            // the edge rather than as one more tab.
-            Rectangle {
-                z: -1
-                anchors.verticalCenter: parent.verticalCenter
-                height: root.height
-                width: arrow.cover
-                x: arrow.atEnd ? arrow.width - width : 0
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop {
-                        position: 0.0
-                        color: arrow.atEnd ? Qt.rgba(root.edgeColor.r, root.edgeColor.g, root.edgeColor.b, 0)
-                                           : root.edgeColor
-                    }
-                    GradientStop {
-                        position: arrow.atEnd ? 0.4 : 0.6
-                        color: root.edgeColor
-                    }
-                    GradientStop {
-                        position: 1.0
-                        color: arrow.atEnd ? root.edgeColor
-                                           : Qt.rgba(root.edgeColor.r, root.edgeColor.g, root.edgeColor.b, 0)
-                    }
-                }
-            }
-        }
-
-        Arrow {
+        TabScrollArrow {
             id: leftArrow
             anchors.left: parent.left
+            edgeColor: root.edgeColor
             visible: d.hiddenLeft > 0.5
             iconSource: LogosIcons.arrowLeft
             Accessible.name: qsTr("Scroll tabs left")
             onClicked: d.scrollBy(-1)
         }
 
-        Arrow {
+        TabScrollArrow {
             id: rightArrow
             anchors.right: parent.right
             atEnd: true
+            edgeColor: root.edgeColor
             visible: d.hiddenRight > 0.5
             iconSource: LogosIcons.arrowRight
             Accessible.name: qsTr("Scroll tabs right")

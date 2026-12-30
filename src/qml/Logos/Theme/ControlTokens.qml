@@ -61,6 +61,49 @@ QtObject {
         readonly property real letterSpacing: 0.22
     }
 
+    readonly property QtObject browserTab: QtObject {
+        readonly property int height: d.tappable(34)
+        // A tab's width in a full bar and in one with room, the gap after it included.
+        readonly property int minWidth: tokens.touch ? 120 : 72
+        readonly property int maxWidth: 240
+        readonly property int gap: 2
+        readonly property int paddingX: d.padding(tokens.spacing.small)
+        readonly property int spacing: tokens.spacing.small
+        readonly property int iconSize: tokens.size.iconSmall
+        // Beside an icon; with less room there is only the icon.
+        readonly property int titleMinWidth: 24
+        // The ×, its hover fill as large, in the middle of what takes the click.
+        readonly property int closeSize: tokens.size.iconSmall
+        readonly property int closeTarget: tokens.touch ? tokens.size.touchTarget : 26
+        // The bar's.
+        readonly property color background: d.style("browserTab", "", "background", tokens.palette.backgroundSecondary)
+        readonly property color backgroundHover: d.style("browserTab", "", "backgroundHover", tokens.palette.backgroundTertiary)
+        // The current tab's: the page's, which it is part of.
+        readonly property color backgroundCurrent: d.style("browserTab", "", "backgroundCurrent", tokens.palette.background)
+        // The bar's lower line.
+        readonly property color border: d.style("browserTab", "", "border", tokens.palette.border)
+        // The ring in a focused tab.
+        readonly property color borderFocus: d.style("browserTab", "", "borderFocus", tokens.palette.focus)
+        // The line along the current tab's upper edge.
+        readonly property color indicator: d.style("browserTab", "", "indicator", tokens.palette.primary)
+        readonly property real indicatorHeight: d.style("browserTab", "", "indicatorHeight", 2)
+        // A title, the × and the +.
+        readonly property color text: d.style("browserTab", "", "text", tokens.palette.textSecondary)
+        // The × or + under the pointer.
+        readonly property color textHover: d.style("browserTab", "", "textHover", tokens.palette.text)
+        // The current tab's title.
+        readonly property color textCurrent: d.style("browserTab", "", "textCurrent", tokens.palette.text)
+    }
+
+    readonly property QtObject browserTabBar: QtObject {
+        // Over the tabs, which stand on the bar's lower edge.
+        readonly property int paddingTop: 6
+        readonly property int paddingX: tokens.spacing.small
+        readonly property int newTabWidth: d.tappable(tokens.size.controlMedium)
+        readonly property int newTabHeight: d.tappable(tokens.size.controlSmall)
+        readonly property int newTabFontSize: 22
+    }
+
     readonly property QtObject button: QtObject {
         readonly property int height: d.tappable(tokens.size.controlXLarge)
         readonly property int compactHeight: d.tappable(tokens.size.controlSmall)

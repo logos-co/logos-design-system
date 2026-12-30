@@ -139,10 +139,16 @@ TestCase {
             { tag: "menuItem.paddingX",          group: "menuItem",   key: "paddingX",             compact: 10, comfortable: 12, touch: 14 },
             { tag: "tab.height",                 group: "tab",        key: "height",               compact: 34, comfortable: 40, touch: 48 },
             { tag: "tab.paddingX",               group: "tab",        key: "paddingX",             compact: 7,  comfortable: 8,  touch: 10 },
+            { tag: "browserTab.height",          group: "browserTab", key: "height",               compact: 29, comfortable: 34, touch: 44 },
+            { tag: "browserTab.paddingX",        group: "browserTab", key: "paddingX",             compact: 7,  comfortable: 8,  touch: 10 },
+            { tag: "browserTabBar.newTabWidth",  group: "browserTabBar", key: "newTabWidth",       compact: 31, comfortable: 36, touch: 44 },
+            { tag: "browserTabBar.newTabHeight", group: "browserTabBar", key: "newTabHeight",      compact: 27, comfortable: 32, touch: 44 },
             { tag: "segmented.height",           group: "segmented",  key: "height",               compact: 34, comfortable: 40, touch: 48 },
             { tag: "toolButton.size",            group: "toolButton", key: "size",                 compact: 31, comfortable: 36, touch: 44 },
             { tag: "iconButton.size",            group: "iconButton", key: "size",                 compact: 34, comfortable: 40, touch: 48 },
             // Controls that only change at touch density.
+            { tag: "browserTab.minWidth",        group: "browserTab", key: "minWidth",             compact: 72, comfortable: 72, touch: 120 },
+            { tag: "browserTab.closeTarget",     group: "browserTab", key: "closeTarget",          compact: 26, comfortable: 26, touch: 44 },
             { tag: "spinBox.height",             group: "spinBox",    key: "height",               compact: 32, comfortable: 32, touch: 48 },
             { tag: "spinBox.buttonWidth",        group: "spinBox",    key: "buttonWidth",          compact: 28, comfortable: 28, touch: 44 },
             { tag: "paginator.buttonSize",       group: "paginator",  key: "buttonSize",           compact: 36, comfortable: 36, touch: 44 },
@@ -182,6 +188,7 @@ TestCase {
     Component { id: tile;            LogosTile { label: "AB" } }
     Component { id: smallTile;       LogosTile { label: "AB"; tileSize: 24 } }
     Component { id: tabButton;       LogosTabButton { text: "A" } }
+    Component { id: browserTab;      LogosBrowserTab { text: "A" } }
     Component { id: listItem;        LogosItemDelegate { text: "Row" } }
     Component { id: menuItem;        LogosMenuItem { text: "Item" } }
     Component { id: stageLane;       LogosStageLane { interactive: true } }
@@ -209,6 +216,7 @@ TestCase {
             { tag: "LogosTile",             component: tile },
             { tag: "LogosTile small",       component: smallTile },
             { tag: "LogosTabButton",        component: tabButton },
+            { tag: "LogosBrowserTab",       component: browserTab },
             { tag: "LogosItemDelegate",     component: listItem },
             { tag: "LogosMenuItem",         component: menuItem },
             { tag: "LogosStageLane",        component: stageLane },

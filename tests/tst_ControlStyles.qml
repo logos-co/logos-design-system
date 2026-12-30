@@ -440,6 +440,50 @@ TestCase {
         same(other.underlineItem.color, t.borderFocus, "focus underline")
     }
 
+    Component {
+        id: browserTabBarComp
+        LogosBrowserTabBar {
+            width: 700
+            LogosBrowserTab { text: "One"; current: true }
+            LogosBrowserTab { text: "Two" }
+        }
+    }
+
+    function test_browser_tabs() {
+        const t = Theme.controls.browserTab
+        const bar = make(browserTabBarComp)
+        same(bar.background.color, t.background, "bar")
+        same(bar.lineItem.color, t.border, "line")
+        const [current, other] = Array.from(bar.tabs).filter(item => item instanceof LogosBrowserTab)
+        same(current.backgroundItem.color, t.backgroundCurrent, "current")
+        same(current.indicatorItem.color, t.indicator, "the current tab's line")
+        compare(current.indicatorItem.height, t.indicatorHeight)
+        same(current.labelItem.color, t.textCurrent, "current title")
+        same(other.backgroundItem.color, "transparent", "at rest")
+        same(other.labelItem.color, t.text, "title")
+        same(other.closeItem.iconItem.color, t.text, "close")
+        same(bar.newTabItem.contentItem.color, t.text, "new tab")
+        other.forceActiveFocus(Qt.TabFocusReason)
+        verify(other.focusRingItem.visible)
+        same(other.focusRingItem.border.color, t.borderFocus, "focus ring")
+        mouseMove(other, 40, 15)
+        tryVerify(() => Qt.colorEqual(other.backgroundItem.color, t.backgroundHover), 1000, "hovered")
+        same(other.labelItem.color, t.text, "title of a hovered tab")
+        same(other.closeItem.iconItem.color, t.text, "close in a hovered tab")
+        // Over the ×, which takes the hover, the tab still shows its own.
+        mouseMove(current.closeItem, 13, 13)
+        tryVerify(() => Qt.colorEqual(current.closeItem.iconItem.color, t.textHover), 1000, "hovered close")
+        same(current.closeItem.fillItem.color, t.backgroundHover, "hovered close fill")
+        same(current.backgroundItem.color, t.backgroundCurrent, "current, hovered")
+        mouseMove(other.closeItem, 13, 13)
+        tryVerify(() => Qt.colorEqual(other.closeItem.iconItem.color, t.textHover), 1000, "the other's close")
+        same(other.backgroundItem.color, t.backgroundHover, "its tab")
+        mouseMove(bar.newTabItem, 13, 13)
+        tryVerify(() => Qt.colorEqual(bar.newTabItem.background.color, t.backgroundHover), 1000, "hovered +")
+        same(bar.newTabItem.contentItem.color, t.textHover, "hovered + glyph")
+        mouseMove(tc, tc.width - 1, tc.height - 1)
+    }
+
     Component { id: delegateComp; LogosItemDelegate { text: "Row"; width: 200 } }
     Component {
         id: listRowComp

@@ -57,6 +57,7 @@ ApplicationWindow {
         { section: "Controls", title: "LogosToolTip",   file: "LogosToolTipPage.qml" },
 
         { section: "Controls (not designed)", title: "LogosAccountItem",    file: "LogosAccountItemPage.qml" },
+        { section: "Controls (not designed)", title: "LogosBrowserTabBar",  file: "LogosBrowserTabBarPage.qml" },
         { section: "Controls (not designed)", title: "LogosButtonRow",      file: "LogosButtonRowPage.qml" },
         { section: "Controls (not designed)", title: "LogosCopyButton",     file: "LogosCopyButtonPage.qml" },
         { section: "Controls (not designed)", title: "LogosCopyableText",   file: "LogosCopyableTextPage.qml" },

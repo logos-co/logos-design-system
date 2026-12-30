@@ -420,6 +420,26 @@ the like) win, and a disabled control keeps the palette's.
 | `track` | `borderHairline`: the bar's line under every tab |
 | `borderFocus` | `overlayOrange`: a focused tab's underline |
 
+### `browserTab`
+
+`LogosBrowserTab` and `LogosBrowserTabBar`.
+
+| Key | Default |
+|---|---|
+| `background` | `backgroundSecondary`: the bar |
+| `backgroundHover` | `backgroundTertiary`: a hovered tab, × or + |
+| `backgroundCurrent` | `background`: the current tab, which is part of the page under it |
+| `border` | `border`: the bar's lower line |
+| `borderFocus` | `focus`: the ring in a focused tab or + |
+| `indicator` | `primary`: the line along the current tab's upper edge |
+| `indicatorHeight` | 2: how thick that line is, in pixels, 0–6 |
+| `text` | `textSecondary`: a tab's title, the × and the + |
+| `textHover` | `text`: a hovered ×'s or +'s |
+| `textCurrent` | `text`: the current tab's title |
+
+Where a view paints the theme's `background` gradient on its page, the
+current tab continues it, as the page bar does.
+
 ### `listItem`
 
 `LogosItemDelegate` and `LogosListRow`.
