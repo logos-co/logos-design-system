@@ -13,8 +13,11 @@ import Logos.Theme
 //     source     URL of the icon asset (PNG/SVG). Empty renders nothing.
 //     color      tint applied via MultiEffect colorization. Default = Theme.palette.text.
 //     brightness MultiEffect brightness before colorization. Default 0 (unchanged).
-//                Set to 1.0 to normalize black/grey third-party silhouettes before
-//                tinting
+//                It is added to the file's own: 1.0 makes a black silhouette
+//                white, but a grey one brighter than its tint
+//     contrast   MultiEffect contrast before brightness. Default 0 (unchanged).
+//                -1 with brightness 0.5 makes a silhouette of any colour white,
+//                so that it shows in exactly its tint
 //
 // Read-only inspection aliases:
 //     imageItem    the underlying Image (hidden; source of the effect)
@@ -36,7 +39,8 @@ import Logos.Theme
 //     LogosIcon {
 //         source: appData.iconUrl
 //         color: Theme.palette.text
-//         brightness: 1.0
+//         contrast: -1
+//         brightness: 0.5
 //         width: 40; height: 40
 //     }
 Item {
@@ -45,6 +49,7 @@ Item {
     property url   source: ""
     property color color: Theme.palette.text
     property real  brightness: 0
+    property real  contrast: 0
 
     readonly property alias imageItem: img
     readonly property alias effectItem: effect
@@ -67,6 +72,7 @@ Item {
         anchors.fill: img
         source: img
         brightness: root.brightness
+        contrast: root.contrast
         colorization: 1.0
         colorizationColor: root.color
     }

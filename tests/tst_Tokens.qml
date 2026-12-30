@@ -60,6 +60,8 @@ TestCase {
         return [
             { tag: "artwork",       group: "artwork",       values: { size: 40 } },
             { tag: "badge",         group: "badge",         values: { iconSize: 12, fontSize: 11, letterSpacing: 0.22 } },
+            { tag: "browserTab",    group: "browserTab",    values: { height: 34, minWidth: 72, maxWidth: 240, gap: 2, paddingX: 8, spacing: 8, iconSize: 16, titleMinWidth: 24, closeSize: 16, closeTarget: 26 } },
+            { tag: "browserTabBar", group: "browserTabBar", values: { paddingTop: 6, paddingX: 8, newTabWidth: 36, newTabHeight: 32, newTabFontSize: 22 } },
             { tag: "button",        group: "button",        values: { height: 44, compactHeight: 32, paddingX: 16, compactPaddingX: 12, paddingY: 12, compactPaddingY: 8, minWidth: 100, compactMinWidth: 72, iconSize: 20 } },
             { tag: "buttonRow",     group: "buttonRow",     values: { minButtonWidth: 140 } },
             { tag: "checkbox",      group: "checkbox",      values: { indicatorSize: 24 } },

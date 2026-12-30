@@ -341,6 +341,13 @@ TestCase {
                 LogosTabButton { text: "Assets" }
                 LogosTabButton { text: "Activity" }
             }
+            LogosBrowserTabBar {
+                Layout.fillWidth: true
+                LogosBrowserTab { text: "Pocket Wallet"; iconSource: LogosIcons.modules; current: true }
+                LogosBrowserTab { text: "Station Finder" }
+                LogosBrowserTab { text: "Notes about the next meeting" }
+                LogosBrowserTab { text: "Settings" }
+            }
             LogosLink { text: "Learn more" }
             LogosCopyableText { text: "0x1234…abcd" }
             LogosInfoButton { text: "Why?" }
