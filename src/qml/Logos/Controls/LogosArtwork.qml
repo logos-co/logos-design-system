@@ -59,7 +59,9 @@ Item {
         sourceSize: Qt.size(Math.max(1, parent.width * 2),
                             Math.max(1, parent.height * 2))
         fillMode: root.fillMode
-        visible: false
+        // Qt Quick's software renderer draws no effect: there the picture itself
+        // is shown, with square corners and no lift.
+        visible: GraphicsInfo.api === GraphicsInfo.Software
     }
 
     Rectangle {
@@ -77,6 +79,7 @@ Item {
     MultiEffect {
         id: effect
         anchors.fill: img
+        visible: !img.visible
         source: img
         brightness: root.brightness
         maskEnabled: root.radius > 0

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 
 import Logos.Theme
 
@@ -46,7 +45,7 @@ Control {
 
     readonly property bool pressed: mouseArea.containsPress || d.keyboardPressed
     readonly property bool isActive: enabled && (root.pressed || root.hovered || root.activeFocus)
-    readonly property alias iconImage: iconImg
+    readonly property alias iconImage: icon.imageItem
     readonly property alias backgroundItem: bg
     readonly property alias mouseAreaItem: mouseArea
     readonly property var _backgroundColor: d.backgroundColor
@@ -129,26 +128,13 @@ Control {
     }
 
     contentItem: Item {
-        Item {
-            id: iconHolder
+        LogosIcon {
+            id: icon
             anchors.centerIn: parent
             width: root.iconSize
             height: root.iconSize
-
-            Image {
-                id: iconImg
-                anchors.fill: parent
-                source: root.iconSource
-                sourceSize: Qt.size(parent.width * 2, parent.height * 2)
-                fillMode: Image.PreserveAspectFit
-                visible: false
-            }
-            MultiEffect {
-                anchors.fill: iconImg
-                source: iconImg
-                colorization: 1.0
-                colorizationColor: root.iconColor
-            }
+            source: root.iconSource
+            color: root.iconColor
         }
     }
 

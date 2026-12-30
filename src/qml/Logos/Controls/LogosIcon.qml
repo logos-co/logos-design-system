@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.impl
 import QtQuick.Effects
 
 import Logos.Theme
@@ -6,8 +7,13 @@ import Logos.Theme
 // LogosIcon — a colorized icon image.
 //
 // Wraps an Image + MultiEffect so the SVG/PNG silhouette is recolored at
-// render time without modifying the asset. Extracts the pattern previously
-// inlined in LogosIconButton / LogosComboBox / LogosSearchBar / LogosTabButton.
+// render time without modifying the asset. LogosIconButton, LogosComboBox,
+// LogosSearchBar and LogosTabButton have theirs from here.
+//
+// Qt Quick's software renderer draws no effect. There Qt's own IconImage paints
+// the silhouette in `color` itself, whatever its `brightness`: brighter than
+// the effect does it, which keeps how dark the file is, unless the file is
+// white. Basecamp and its apps always draw that way on Linux.
 //
 // Public API:
 //     source     URL of the icon asset (PNG/SVG). Empty renders nothing.
@@ -65,9 +71,22 @@ Item {
     MultiEffect {
         id: effect
         anchors.fill: img
+        visible: !painted.visible
         source: img
         brightness: root.brightness
         colorization: 1.0
         colorizationColor: root.color
+    }
+
+    IconImage {
+        id: painted
+        anchors.fill: img
+        // Only a picture that `img` could read: after one that it cannot, this
+        // item keeps the old one, or shows the next one in another size.
+        visible: GraphicsInfo.api === GraphicsInfo.Software && img.status === Image.Ready
+        source: visible ? root.source : ""
+        sourceSize: img.sourceSize
+        fillMode: img.fillMode
+        color: root.color
     }
 }

@@ -42,3 +42,10 @@ add_test(NAME LogosDesignSystemTestsPixelRatio2
 set_tests_properties(LogosDesignSystemTestsPixelRatio2 PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1;QT_SCALE_FACTOR=2;LOGOS_TESTS_PIXEL_RATIO=2"
 )
+
+# All of them again with Qt Quick's software renderer, which Basecamp and its
+# apps use on Linux. It draws no effect and says nothing.
+add_test(NAME LogosDesignSystemTestsSoftware COMMAND LogosDesignSystemTests)
+set_tests_properties(LogosDesignSystemTestsSoftware PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1;QT_QUICK_BACKEND=software"
+)

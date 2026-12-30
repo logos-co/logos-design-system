@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Templates as T
-import QtQuick.Effects
 import QtQuick.Window
 
 import Logos.Theme
@@ -193,31 +192,14 @@ ComboBox {
         }
     }
 
-    indicator: Item {
-        id: chevronHolder
-
+    indicator: LogosIcon {
         width: Theme.controls.combo.indicatorSize
         height: Theme.controls.combo.indicatorSize
         x: root.width - width - root.rightPadding
         y: root.topPadding + (root.availableHeight - height) / 2
         rotation: 90
-
-        Image {
-            id: chevronImg
-            anchors.fill: parent
-            source: LogosIcons.arrowRight
-            sourceSize: Qt.size(parent.width * 2, parent.height * 2)
-            fillMode: Image.PreserveAspectFit
-            visible: false
-        }
-        MultiEffect {
-            anchors.fill: chevronImg
-            source: chevronImg
-            colorization: 1.0
-            colorizationColor: root.enabled
-                               ? root.indicatorColor
-                               : Theme.palette.textMuted
-        }
+        source: LogosIcons.arrowRight
+        color: root.enabled ? root.indicatorColor : Theme.palette.textMuted
     }
 
     background: Rectangle {

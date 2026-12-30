@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 
 import Logos.Theme
 import Logos.Controls
@@ -68,29 +67,14 @@ TabButton {
             anchors.centerIn: parent
             spacing: root.spacing
 
-            Item {
+            LogosIcon {
                 id: iconHolder
-
                 visible: root.iconSource.toString().length > 0
                 width: root.icon.width
                 height: root.icon.height
                 anchors.verticalCenter: parent.verticalCenter
-
-                Image {
-                    id: iconImg
-                    anchors.fill: parent
-                    source: root.iconSource
-                    sourceSize: Qt.size(parent.width * 2, parent.height * 2)
-                    fillMode: Image.PreserveAspectFit
-                    visible: false
-                }
-
-                MultiEffect {
-                    anchors.fill: iconImg
-                    source: iconImg
-                    colorization: 1.0
-                    colorizationColor: root.checked ? root.activeColor : root.inactiveColor
-                }
+                source: root.iconSource
+                color: root.checked ? root.activeColor : root.inactiveColor
             }
 
             LogosText {

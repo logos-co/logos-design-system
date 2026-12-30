@@ -131,6 +131,8 @@ LogosAbstractButton {
     property color backgroundColor: Theme.controls.card.statCard.background
     property color borderColor: Theme.controls.card.statCard.border
     property real radius: Theme.controls.card.statCard.radius
+    // Internal, as LogosFrame's: no shadow where it isn't drawn.
+    property bool _shadows: GraphicsInfo.api !== GraphicsInfo.Software
     property real minimumHeight: Theme.controls.statCard.minHeight
 
     // Exposed for inspection (e.g., from tests). Read-only.
@@ -205,7 +207,7 @@ LogosAbstractButton {
         border.color: root.borderColor
         border.width: root.borderColor.a > 0 ? Theme.controls.card.borderWidth : 0
         radius: root.radius
-        layer.enabled: Theme.controls.card.statCard.shadow.a > 0
+        layer.enabled: root._shadows && Theme.controls.card.statCard.shadow.a > 0
         layer.effect: CardShadow { style: Theme.controls.card.statCard }
         Behavior on color {
             enabled: root.interactive

@@ -594,7 +594,10 @@ TestCase {
     Component { id: statCardComp; LogosStatCard { label: "Peers"; value: "12"; caption: "now"; interactive: true } }
 
     // A card's shadow is a layer on its background, only while it shows.
-    function checkShadow(background, style, what) {
+    // It is set up as on a GPU: an offscreen run may be Qt Quick's software
+    // renderer, which draws no effect.
+    function checkShadow(card, background, style, what) {
+        card._shadows = true
         verify(background.layer.enabled, what + ": a shadow")
         const effects = findAll(background.parent, i => i.shadowEnabled === true)
         verify(effects.length > 0, what + ": the shadow's effect")
@@ -610,7 +613,7 @@ TestCase {
         same(f.backgroundItem.border.color, t.border, "border")
         compare(f.backgroundItem.border.width, t.borderWidth)
         compare(f.backgroundItem.radius, t.radius)
-        checkShadow(f.backgroundItem, t, "frame")
+        checkShadow(f, f.backgroundItem, t, "frame")
         ThemeManager.select("dark")
         verify(!f.backgroundItem.layer.enabled, "no shadow, no layer")
     }
@@ -633,7 +636,7 @@ TestCase {
         compare(tile.plateItem.border.width, Theme.controls.card.borderWidth)
         compare(tile.plateItem.radius, t.radius)
         same(tile.monogramItem.color, t.text, "monogram")
-        checkShadow(tile.plateItem, t, "tile")
+        checkShadow(tile, tile.plateItem, t, "tile")
         // With artwork the plate shows its states.
         tile.source = "qrc:/test-icon.png"
         tryVerify(() => tile.hasArtwork, 2000, "the artwork loads")
@@ -658,7 +661,7 @@ TestCase {
         same(c.valueItem.color, t.text, "value")
         same(c.labelItem.color, t.textSecondary, "label")
         same(c.captionItem.color, t.textTertiary, "caption")
-        checkShadow(c.backgroundItem, t, "stat card")
+        checkShadow(c, c.backgroundItem, t, "stat card")
         mouseMove(c, c.width / 2, c.height / 2)
         tryVerify(() => Qt.colorEqual(c.backgroundItem.color, t.backgroundHover), 1000, "hovered")
         mousePress(c)

@@ -66,6 +66,8 @@ LogosAbstractButton {
     property bool insetArtwork: true
     property int tileSize: Theme.controls.tile.size
     property real radius: Theme.controls.card.tile.radius
+    // Internal, as LogosFrame's: no shadow where it isn't drawn.
+    property bool _shadows: GraphicsInfo.api !== GraphicsInfo.Software
     property real dimOpacity: 1.0
 
     readonly property bool hasArtwork: source.toString().length > 0
@@ -131,7 +133,7 @@ LogosAbstractButton {
         color: d.plateColor
         border.width: Theme.controls.card.borderWidth
         border.color: d.ringColor
-        layer.enabled: Theme.controls.card.tile.shadow.a > 0
+        layer.enabled: root._shadows && Theme.controls.card.tile.shadow.a > 0
         layer.effect: CardShadow { style: Theme.controls.card.tile }
         Behavior on color { enabled: root.interactive; ColorAnimation { duration: 120 } }
         Behavior on border.color { enabled: root.interactive; ColorAnimation { duration: 120 } }

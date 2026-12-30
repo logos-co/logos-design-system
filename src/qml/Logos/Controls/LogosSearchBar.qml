@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 
 import Logos.Theme
@@ -118,28 +117,14 @@ Control {
     contentItem: RowLayout {
         spacing: Theme.spacing.small
 
-        Item {
+        LogosIcon {
             id: iconHolder
-
             Layout.alignment: Qt.AlignVCenter
             visible: root.iconSource.toString().length > 0
             implicitWidth: Theme.controls.search.iconSize
             implicitHeight: Theme.controls.search.iconSize
-
-            Image {
-                id: iconImg
-                anchors.fill: parent
-                source: root.iconSource
-                sourceSize: Qt.size(parent.width * 2, parent.height * 2)
-                fillMode: Image.PreserveAspectFit
-                visible: false
-            }
-            MultiEffect {
-                anchors.fill: iconImg
-                source: iconImg
-                colorization: 1.0
-                colorizationColor: root.iconColor
-            }
+            source: root.iconSource
+            color: root.iconColor
         }
 
         LogosTextField {

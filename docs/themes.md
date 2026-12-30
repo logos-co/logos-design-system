@@ -491,7 +491,8 @@ keeps the palette's `error`.
 | `shadowOffset` | the same | 4: how far down it falls, in pixels, 0–32 |
 
 A shadow draws its card's background in a layer, which costs a texture per
-card; the built-in themes have none. A stat card's severity keeps the
+card; the built-in themes have none. Qt Quick's software renderer (Basecamp
+and its apps on Linux) draws no shadow. A stat card's severity keeps the
 palette's colours.
 
 ### `dialog`
